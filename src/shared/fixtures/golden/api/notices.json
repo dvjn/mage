@@ -485,6 +485,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:23.000Z",
@@ -1070,6 +1071,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:23.000Z",
@@ -1650,6 +1652,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:23.000Z",

@@ -156,6 +156,6 @@ describe("instructions", () => {
     await worker.idle();
     expect(call.request.instructions).not.toContain("Grace");
     expect(call.request.instructions).not.toMatch(/\bmage\b/i);
-    expect(call.request.instructions).toContain("start with the writer's name in brackets");
+    expect(call.request.instructions).toContain("start with the writer's name and id in brackets");
   });
 });

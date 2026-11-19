@@ -2,6 +2,7 @@
 // the reader may do from each, what waits, and the run. What comes out is kept beside the logs,
 // so a change to how any stored shape reads through the API shows as a diff.
 
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { agentThread } from "@/server/testing/agent-thread.ts";
@@ -39,6 +40,13 @@ async function seeded(name: string) {
     [t.alan.userId, "alan"],
     ...Object.entries(ids).map(([given, stored]): [string, string] => [stored, given]),
   ]);
+  // Handles are given at random as people are made, so each is named by whose it is.
+  const handles = await t.db.execute<{ user_id: string; handle: string }>(
+    sql`select user_id, handle from user_handle`,
+  );
+  for (const { user_id, handle } of handles.rows) {
+    names.set(handle, `handle-${names.get(user_id) ?? user_id}`);
+  }
   const named = (value: unknown) => {
     let text = JSON.stringify(value, null, 2);
     for (const [made, name] of names) text = text.replaceAll(made, name);

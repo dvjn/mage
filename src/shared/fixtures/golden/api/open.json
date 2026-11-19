@@ -20,6 +20,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:01.000Z",
@@ -201,6 +202,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:10.000Z",
@@ -225,6 +227,7 @@
           "kind": "user",
           "userId": "grace",
           "name": "Grace Hopper",
+          "handle": "handle-grace",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:11.000Z",
@@ -245,6 +248,7 @@
           "kind": "user",
           "userId": "grace",
           "name": "Grace Hopper",
+          "handle": "handle-grace",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:12.000Z",
@@ -308,6 +312,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:01.000Z",
@@ -488,6 +493,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:10.000Z",
@@ -508,6 +514,7 @@
           "kind": "user",
           "userId": "grace",
           "name": "Grace Hopper",
+          "handle": "handle-grace",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:11.000Z",
@@ -532,6 +539,7 @@
           "kind": "user",
           "userId": "grace",
           "name": "Grace Hopper",
+          "handle": "handle-grace",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:12.000Z",
@@ -598,6 +606,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:01.000Z",
@@ -759,6 +768,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:10.000Z",
@@ -779,6 +789,7 @@
           "kind": "user",
           "userId": "grace",
           "name": "Grace Hopper",
+          "handle": "handle-grace",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:11.000Z",
@@ -799,6 +810,7 @@
           "kind": "user",
           "userId": "grace",
           "name": "Grace Hopper",
+          "handle": "handle-grace",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:12.000Z",

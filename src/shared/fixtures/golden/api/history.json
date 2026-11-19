@@ -20,6 +20,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:01.000Z",
@@ -40,6 +41,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:02.000Z",
@@ -90,6 +92,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:08.000Z",
@@ -197,6 +200,7 @@
             "kind": "user",
             "userId": "ada",
             "name": "Ada Lovelace",
+            "handle": "handle-ada",
             "former": false
           },
           "seq": 21
@@ -219,6 +223,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:17.000Z",
@@ -281,6 +286,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:29.000Z",
@@ -316,6 +322,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "summary": "The plan, kept.",
@@ -355,6 +362,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:01.000Z",
@@ -375,6 +383,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:02.000Z",
@@ -421,6 +430,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:08.000Z",
@@ -522,6 +532,7 @@
             "kind": "user",
             "userId": "ada",
             "name": "Ada Lovelace",
+            "handle": "handle-ada",
             "former": false
           },
           "seq": 21
@@ -544,6 +555,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:17.000Z",
@@ -602,6 +614,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:29.000Z",
@@ -637,6 +650,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "summary": "The plan, kept.",
@@ -676,6 +690,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:01.000Z",
@@ -696,6 +711,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:02.000Z",
@@ -734,6 +750,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:08.000Z",
@@ -823,6 +840,7 @@
             "kind": "user",
             "userId": "ada",
             "name": "Ada Lovelace",
+            "handle": "handle-ada",
             "former": false
           },
           "seq": 21
@@ -845,6 +863,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:17.000Z",
@@ -895,6 +914,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "postedAt": "2026-01-01T00:00:29.000Z",
@@ -926,6 +946,7 @@
           "kind": "user",
           "userId": "ada",
           "name": "Ada Lovelace",
+          "handle": "handle-ada",
           "former": false
         },
         "summary": "The plan, kept.",
