@@ -6869,6 +6869,9 @@
             },
             "name": {
               "type": "string"
+            },
+            "handle": {
+              "type": "string"
             }
           },
           "required": [
@@ -7765,6 +7768,9 @@
                 "null"
               ]
             },
+            "handle": {
+              "type": "string"
+            },
             "former": {
               "type": "boolean"
             }
@@ -8103,6 +8109,9 @@
               "type": "string"
             },
             "name": {
+              "type": "string"
+            },
+            "handle": {
               "type": "string"
             }
           },

@@ -17,6 +17,7 @@ import type { Thread, ThreadStore } from "@/server/threads/types.ts";
 import type { Transcripts } from "@/server/threads/transcripts.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
+import { handleIn, personLabel } from "@/shared/people.ts";
 import {
   ADD_LIMIT,
   type Task,
@@ -78,7 +79,8 @@ export interface TaskStore {
     >,
   ): Promise<TaskRecord | undefined>;
   remove(ids: string[]): Promise<void>;
-  userName(userId: string): Promise<string | null>;
+  // The user's name and handle; null once they are gone.
+  person(userId: string): Promise<{ name: string; handle: string | null } | null>;
 }
 
 // What the agent is told about them.
@@ -178,10 +180,17 @@ export function createTasks(options: TasksOptions) {
 
   // Who the agent working in the thread is, by name.
   // The agent or person that did something to the tasks.
-  type ByWho = { name: string; threadId?: string; userId?: string };
+  type ByWho = { name: string; threadId?: string; userId?: string; handle?: string };
 
   async function actorOf(by: ByWho): Promise<NoticeActor | undefined> {
-    if (by.userId) return { kind: "person", userId: by.userId, name: by.name };
+    if (by.userId) {
+      return {
+        kind: "person",
+        userId: by.userId,
+        name: by.name,
+        ...(by.handle && { handle: by.handle }),
+      };
+    }
     if (!by.threadId) return undefined;
     return {
       kind: "agent",
@@ -196,18 +205,23 @@ export function createTasks(options: TasksOptions) {
     return { kind: "agent", name: subagent?.name ?? (await agentNameIn(spaceId)) };
   }
 
-  // The people who have written in the list owner's thread, by name, with whether they may post.
+  // The people who have written in the list owner's thread, by name and handle, with whether they
+  // may post.
   async function writersOf(ownerId: string) {
     const thread = await threads.find(ownerId);
     const orgId = thread && (await options.orgOf(thread.spaceId));
     const rows = (await options.transcripts.of(ownerId)).transcript().rows;
-    const seen = new Map<string, { userId: string; name: string; canPost: boolean }>();
+    const seen = new Map<
+      string,
+      { userId: string; name: string; handle?: string; canPost: boolean }
+    >();
     for (const row of rows) {
       if (row.kind !== "human" || seen.has(row.author.userId)) continue;
-      const { userId, name } = row.author;
+      const { userId, name, handle } = row.author;
       seen.set(userId, {
         userId,
         name: name ?? "Someone",
+        ...(handle && { handle }),
         canPost:
           !!thread && !!orgId && (await options.access.can({ userId, orgId }, thread, "post")),
       });
@@ -229,7 +243,7 @@ export function createTasks(options: TasksOptions) {
   }
 
   // The assignee a name the agent gave stands for: agent, a live subagent of the list's owner, or a
-  // person who wrote in the thread and may post in it, by name or id.
+  // person who wrote in the thread and may post in it, by handle, label, name or id.
   async function resolve(
     ownerId: string,
     label: string,
@@ -240,22 +254,28 @@ export function createTasks(options: TasksOptions) {
     const found = live.find((one) => sameName(one.name, label));
     if (found) return { kind: "subagent", ...found };
     const writers = await writersOf(ownerId);
-    const people = writers.filter((one) => one.userId === label.trim());
+    const handle = handleIn(label);
+    const people = writers.filter(
+      (one) => one.userId === label.trim() || (!!handle && one.handle === handle),
+    );
     const named = people.length > 0 ? people : writers.filter((one) => sameName(one.name, label));
     if (named.length > 1) {
       throw new ToolRefusal(
-        `${label} names more than one person: ${named.map((one) => `${one.name} (${one.userId})`).join(", ")}. Give an id.`,
+        `${label} names more than one person: ${named.map(personLabel).join(", ")}. Give the u: id.`,
       );
     }
     const [person] = named;
     if (person) {
-      if (!person.canPost) throw new ToolRefusal(`${person.name} cannot post in this thread.`);
-      return { kind: "person", userId: person.userId, name: person.name };
+      if (!person.canPost) {
+        throw new ToolRefusal(`${personLabel(person)} cannot post in this thread.`);
+      }
+      const { canPost: _canPost, ...assignee } = person;
+      return { kind: "person", ...assignee };
     }
     const names = [
       "agent",
       ...live.map((one) => one.name),
-      ...writers.filter((one) => one.canPost).map((one) => `${one.name} (${one.userId})`),
+      ...writers.filter((one) => one.canPost).map(personLabel),
     ].join(", ");
     throw new ToolRefusal(
       `${label} is not an assignee. Assignees: ${names}. A subagent becomes an assignee once started, by its name; give it tasks at start with ${toolName(START_SUBAGENT)} tasks.`,
@@ -277,7 +297,12 @@ export function createTasks(options: TasksOptions) {
       title,
       status,
       ...(assignee && {
-        assignee: assignee.kind === "agent" ? "agent" : assignee.name,
+        assignee:
+          assignee.kind === "agent"
+            ? "agent"
+            : assignee.kind === "person"
+              ? personLabel(assignee)
+              : assignee.name,
         assigneeKind: assignee.kind,
       }),
     };
@@ -285,7 +310,7 @@ export function createTasks(options: TasksOptions) {
 
   const assigneeField = z.string().min(1).meta({
     title: "Assignee",
-    description: "agent, a subagent's label, or a person who wrote here, by name or id",
+    description: "agent, a subagent's label, or a person who wrote here, by name or u: id",
   });
 
   // The tasks of the list the thread may see: a subagent sharing its starter's list sees its own
@@ -830,12 +855,20 @@ export function createTasks(options: TasksOptions) {
     return (await options.access.require(principal, threadId, action)).thread;
   }
 
-  async function person(principal: Principal): Promise<Influencer> {
+  // The person as one whose words steer agents, with their handle.
+  async function person(principal: Principal): Promise<Influencer & { handle?: string }> {
+    const found = await tasks.person(principal.userId);
     return {
       userId: principal.userId,
-      name: (await tasks.userName(principal.userId)) ?? "Someone",
+      name: found?.name ?? "Someone",
       via: [],
+      ...(found?.handle && { handle: found.handle }),
     };
+  }
+
+  // Who did something to the tasks, from the person.
+  function byPerson({ via: _via, ...who }: Influencer & { handle?: string }) {
+    return { ...who, people: [{ userId: who.userId, name: who.name, via: [] }] };
   }
 
   async function assigneeFor(
@@ -845,8 +878,8 @@ export function createTasks(options: TasksOptions) {
   ) {
     if (input.kind === "agent") return { kind: "agent" as const };
     if (input.kind === "me") {
-      const { userId, name } = await person(principal);
-      return { kind: "person" as const, userId, name };
+      const { via: _via, ...me } = await person(principal);
+      return { kind: "person" as const, ...me };
     }
     if (input.kind === "person") {
       if (input.userId === principal.userId) return assigneeFor(principal, ownerId, { kind: "me" });
@@ -854,7 +887,8 @@ export function createTasks(options: TasksOptions) {
         (one) => one.userId === input.userId && one.canPost,
       );
       if (!found) throw new ServiceError(404, "Person not found");
-      return { kind: "person" as const, userId: found.userId, name: found.name };
+      const { canPost: _canPost, ...assignee } = found;
+      return { kind: "person" as const, ...assignee };
     }
     const found = (await liveSubagents(ownerId)).find((one) => one.threadId === input.threadId);
     if (!found) throw new ServiceError(404, "Subagent not found");
@@ -941,8 +975,8 @@ export function createTasks(options: TasksOptions) {
       if ((await tasks.inThread(ownerId)).length >= TASK_LIMIT) {
         throw new ServiceError(409, `A list holds ${TASK_LIMIT} tasks`);
       }
-      const by = { kind: "user" as const, ...(await person(principal)) };
-      const { via: _via, ...actor } = by;
+      const { via: _via, handle, ...who } = await person(principal);
+      const actor = { kind: "user" as const, ...who };
       const added = await tasks.add([
         {
           id: ulid(),
@@ -950,13 +984,13 @@ export function createTasks(options: TasksOptions) {
           title,
           status: "todo",
           // A task a person adds is theirs until they say otherwise.
-          assignee: { kind: "person", userId: by.userId, name: by.name },
+          assignee: { kind: "person", ...who, ...(handle && { handle }) },
           createdBy: actor,
           updatedBy: actor,
         },
       ]);
       changed(ownerId);
-      await announceAdded(ownerId, { name: actor.name, userId: by.userId }, added);
+      await announceAdded(ownerId, { ...who, ...(handle && { handle }) }, added);
     },
 
     async change(principal: Principal, threadId: string, taskId: string, change: TaskChangeInput) {
@@ -975,13 +1009,7 @@ export function createTasks(options: TasksOptions) {
       });
       changed(ownerId);
       if (next?.assignee?.kind === "subagent") await tasks.share(next.assignee.threadId, ownerId);
-      await announce(
-        ownerId,
-        { name: who.name, userId: who.userId, people: [who] },
-        before,
-        next ?? before,
-        change,
-      );
+      await announce(ownerId, byPerson(who), before, next ?? before, change);
     },
 
     // Archives the list's done tasks, the ones given to the thread's subagent in a thread sharing
@@ -996,11 +1024,7 @@ export function createTasks(options: TasksOptions) {
         shown.filter((record) => record.status === "done"),
         { kind: "user", userId: who.userId, name: who.name },
       );
-      await announceArchive(
-        ownerId,
-        { name: who.name, userId: who.userId, people: [who] },
-        archived,
-      );
+      await announceArchive(ownerId, byPerson(who), archived);
       return archived.length;
     },
 
@@ -1010,14 +1034,7 @@ export function createTasks(options: TasksOptions) {
       const before = await mineOrThrow(taskId, ownerId);
       await tasks.remove([taskId]);
       changed(ownerId);
-      const who = await person(principal);
-      await announce(
-        ownerId,
-        { name: who.name, userId: who.userId, people: [who] },
-        before,
-        null,
-        {},
-      );
+      await announce(ownerId, byPerson(await person(principal)), before, null, {});
     },
   };
 }

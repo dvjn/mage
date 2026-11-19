@@ -122,11 +122,11 @@ export interface GuestStore {
   // the most any gives; null when none does.
   groupRole(threadId: string, userId: string, now: Date): Promise<ThreadRole | null>;
   // Everyone who is a guest of the thread at `now`, by a grant of their own or through a group,
-  // with the most they may do.
+  // with their handle and the most they may do.
   reachedIn(
     threadId: string,
     now: Date,
-  ): Promise<{ userId: string; name: string; role: ThreadRole }[]>;
+  ): Promise<{ userId: string; name: string; handle: string | null; role: ThreadRole }[]>;
   // What the org's members outside the thread's space may do in it.
   orgAccess(threadId: string): Promise<OrgAccess>;
   setOrgAccess(threadId: string, orgAccess: OrgAccess): Promise<void>;

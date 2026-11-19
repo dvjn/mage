@@ -20,7 +20,7 @@ import type { FiredHistory } from "@/shared/schedules-and-webhooks.ts";
 
 import { agentThread } from "./agent-thread.ts";
 import { expireLeases } from "./database.ts";
-import type { Call } from "./scripted-model.ts";
+import { type Call, withoutHandles } from "./scripted-model.ts";
 import { openFeed, openStream } from "./sse.ts";
 import { setup } from "./workspace.ts";
 
@@ -257,8 +257,8 @@ export async function world(
     // Brings the call to a step boundary, where the run takes in what steers it, answering what
     // that adds for the model to read.
     async boundary(call: Call) {
-      return (await Promise.resolve(await call.boundary())).map(
-        (message) => `${message.role}: ${"text" in message ? message.text : ""}`,
+      return (await Promise.resolve(await call.boundary())).map((message) =>
+        withoutHandles(`${message.role}: ${"text" in message ? message.text : ""}`),
       );
     },
 

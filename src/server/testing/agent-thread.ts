@@ -1,13 +1,14 @@
 // A thread in Ada's space, where Grace can post too and Alan can read, with an agent on a model the
 // test drives, and ways to read back what happened in it.
 
+import { sql } from "drizzle-orm";
 import { expect, onTestFinished } from "vite-plus/test";
 
 import { eventSummary } from "@/server/threads/log.ts";
 import { transcriptOf, waitingIn } from "@/shared/transcript.ts";
 
 import { setup } from "./workspace.ts";
-import { personLabel } from "@/shared/people.ts";
+import { personName } from "@/shared/people.ts";
 
 export async function agentThread(
   options: Parameters<typeof setup>[0] = {},
@@ -55,13 +56,13 @@ export async function agentThread(
   async function transcript() {
     return transcriptOf(await events()).rows.map((row) =>
       row.kind === "human"
-        ? `${personLabel(row.author)}: ${row.text}`
+        ? `${personName(row.author)}: ${row.text}`
         : row.kind === "agent"
           ? `Agent (${row.status}): ${row.text}`
           : row.kind === "stop"
             ? `stopped by ${row.by}`
             : row.kind === "tool"
-              ? `${row.toolId} (${row.state}${row.decision ? ` by ${personLabel(row.decision.by)}` : ""})`
+              ? `${row.toolId} (${row.state}${row.decision ? ` by ${personName(row.decision.by)}` : ""})`
               : row.kind,
     );
   }
@@ -75,6 +76,13 @@ export async function agentThread(
       }>("select id, status, reason, attempt from run order by id")
     ).rows;
   }
+  // The person's handle, as the database gave it.
+  async function handleOf(who: { userId: string }) {
+    const { rows } = await workspace.db.execute<{ handle: string }>(
+      sql`select handle from user_handle where user_id = ${who.userId}`,
+    );
+    return rows[0]!.handle;
+  }
   // Starts the worker, and the keeper of jobs, which starts those approved.
   async function start(worker = workspace.worker) {
     await worker.start();
@@ -83,7 +91,7 @@ export async function agentThread(
   }
   async function pending() {
     return waitingIn(await events()).messages.map(
-      (message) => `${personLabel(message.author)} (${message.mode}): ${message.text}`,
+      (message) => `${personName(message.author)} (${message.mode}): ${message.text}`,
     );
   }
   return {
@@ -100,6 +108,7 @@ export async function agentThread(
     transcript,
     pending,
     runs,
+    handleOf,
     start,
   };
 }

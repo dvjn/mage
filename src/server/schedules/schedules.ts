@@ -207,7 +207,8 @@ export function createSchedules(options: SchedulesOptions) {
   // write that did it.
   async function told(reader: Reader, row: ScheduleRow, did: keyof typeof DID) {
     const userId = reader.principal.userId;
-    const who = (await store.userName(userId)) ?? "Someone";
+    const found = await store.person(userId);
+    const who = found?.name ?? "Someone";
     const kind = row.kind === "once" ? "wake-up" : "schedule";
     const name = nameOf(row);
     const [verb, action] = DID[did];
@@ -220,7 +221,7 @@ export function createSchedules(options: SchedulesOptions) {
           who,
           `${who} ${verb} ${kind} ${name}`,
           "schedules",
-          { kind: "person", userId, name: who },
+          { kind: "person", userId, name: who, ...(found?.handle && { handle: found.handle }) },
           { subject: { kind: "schedule", name }, action },
         ),
       },

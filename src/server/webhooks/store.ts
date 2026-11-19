@@ -6,7 +6,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { Db } from "@/server/db/db.ts";
 import type { Cipher } from "@/server/kernel/cipher.ts";
-import { user } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/orgs/schema.ts";
 
 import { webhook, webhookMachine } from "./schema.ts";
 
@@ -116,10 +116,16 @@ export function createWebhookStore(db: Db, cipher: Cipher) {
         .toString();
     },
 
-    async userName(userId: string) {
+    async person(userId: string) {
       return (
-        (await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1))[0]
-          ?.name ?? null
+        (
+          await db
+            .select({ name: user.name, handle: userHandle.handle })
+            .from(user)
+            .leftJoin(userHandle, eq(userHandle.userId, user.id))
+            .where(eq(user.id, userId))
+            .limit(1)
+        )[0] ?? null
       );
     },
   };

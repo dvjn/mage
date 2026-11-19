@@ -176,7 +176,12 @@ export type NoticeSource = z.infer<typeof noticeSourceSchema>;
 // an agent that sent a message or report or made a change, or no one, for an outside or system
 // event. Older notices carry none.
 export const noticeActorSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("person"), userId: z.string(), name: z.string() }),
+  z.object({
+    kind: z.literal("person"),
+    userId: z.string(),
+    name: z.string(),
+    handle: z.string().optional(),
+  }),
   z.object({
     kind: z.literal("agent"),
     threadId: z.string(),
@@ -430,12 +435,14 @@ export type EventDataMap = {
 export type EventType = keyof EventDataMap;
 
 // Who an event is from. `former` marks someone removed from the thread's org; `name` is null once
-// the user is gone altogether.
+// the user is gone altogether, while `handle`, which tells the agent apart people of one name,
+// stays.
 export const actorSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("user"),
     userId: z.string(),
     name: z.string().nullable(),
+    handle: z.string().optional(),
     former: z.boolean(),
   }),
   z.object({ kind: z.literal("agent") }),

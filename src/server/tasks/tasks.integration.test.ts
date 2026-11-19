@@ -487,8 +487,9 @@ describe("tasks", () => {
     expect((await t.tasksOf(t.thread.id)).tasks.map((task) => task.title)).toEqual(["Part"]);
   });
 
-  it("are given to a person who wrote in the thread, by name or id, and to no one else", async () => {
+  it("are given to a person who wrote in the thread, by name or u: id, and to no one else", async () => {
     const t = await taskThread();
+    const graces = await t.handleOf(t.grace);
     await t.start();
     await t.post(t.ada, "Plan it");
     await t.answer(t.thread.id);
@@ -512,14 +513,14 @@ describe("tasks", () => {
     expect(refused.texts.at(-1)).toContain(
       "Alan is not an assignee. Assignees: agent, Ada Lovelace",
     );
-    expect(refused.texts.at(-1)).toContain(`Grace Hopper (${t.grace.userId})`);
+    expect(JSON.stringify(refused.request.messages)).toContain(`Grace Hopper (u:${graces})`);
     expect(refused.texts.at(-1)).not.toContain(t.alan.userId);
     expect((await t.tasksOf(t.thread.id)).tasks).toEqual([]);
 
     await t.post(t.ada, "Again");
     await t.calls(t.thread.id, [
       "thread.add_tasks",
-      { tasks: [{ title: "Review", assignee: "grace hopper" }, { title: "Ship" }] },
+      { tasks: [{ title: "Review", assignee: `Grace Hopper (u:${graces})` }, { title: "Ship" }] },
     ]);
     const added = await t.answer(t.thread.id);
     expect(added.texts.at(-1)).toContain('"assignee":"Grace Hopper","assigneeKind":"person"');
@@ -528,12 +529,16 @@ describe("tasks", () => {
       kind: "person",
       userId: t.grace.userId,
       name: "Grace Hopper",
+      handle: graces,
     });
 
     await t.post(t.ada, "Hand it over");
-    await t.calls(t.thread.id, ["thread.update_task", { id: ship!.id, assignee: t.ada.userId }]);
+    const adas = await t.handleOf(t.ada);
+    await t.calls(t.thread.id, ["thread.update_task", { id: ship!.id, assignee: `u:${adas}` }]);
     const handed = await t.answer(t.thread.id);
-    expect(handed.texts.at(-1)).toContain('"assignee":"Ada Lovelace"');
+    expect(JSON.stringify(handed.request.messages)).toContain(
+      `"assignee":"Ada Lovelace (u:${adas})"`,
+    );
     expect((await t.tasksOf(t.thread.id)).tasks[1]!.assignee).toMatchObject({
       kind: "person",
       userId: t.ada.userId,
@@ -856,6 +861,7 @@ describe("tasks", () => {
       kind: "person",
       userId: t.grace.userId,
       name: "Grace Hopper",
+      handle: await t.handleOf(t.grace),
     });
     // Someone who is not in the thread cannot be given a task.
     expect((await change(write!.id, t.ada, { kind: "person", userId: t.alan.userId })).status).toBe(
@@ -892,6 +898,7 @@ describe("tasks", () => {
       kind: "person",
       userId: t.ada.userId,
       name: "Ada Lovelace",
+      handle: await t.handleOf(t.ada),
     });
     // A task cannot be given to nobody.
     const cleared = await t.api("PATCH", `${base}/${write!.id}`, t.ada.cookie, { assignee: null });

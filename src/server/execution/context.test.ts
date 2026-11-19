@@ -127,6 +127,25 @@ describe("the system prompt", () => {
 });
 
 describe("the agent's request", () => {
+  it("labels people by name and handle, a former member's too, and a person's change", () => {
+    const thread = rowsOf();
+    thread.human({ ...ada, handle: "7KQ2M9" } as unknown as typeof ada, "Plan the launch");
+    thread.human({ ...bob, name: null, handle: "DFVDX7" } as unknown as typeof bob, "Still here");
+    const change = thread.notice("Ada Lovelace paused schedule Weekly check");
+    Object.assign(change, {
+      type: "change",
+      actor: { kind: "person", userId: "u1", name: "Ada Lovelace", handle: "7KQ2M9" },
+    });
+    const texts = contextOf(thread.rows).messages.map((message) =>
+      "text" in message ? message.text : "",
+    );
+    expect(texts).toEqual([
+      "[Ada Lovelace (u:7KQ2M9)] Plan the launch",
+      "[(former member) (u:DFVDX7)] Still here",
+      expect.stringContaining("\n\nAda Lovelace (u:7KQ2M9) paused schedule Weekly check"),
+    ]);
+  });
+
   it("reads a silent notice where the agent took it in, and not before", () => {
     const thread = rowsOf();
     thread.human(ada, "Plan the launch");

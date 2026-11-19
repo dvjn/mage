@@ -17,7 +17,7 @@ import type { Signals } from "@/server/sync/signals.ts";
 import { type Append, eventSummary, type ThreadLog } from "@/server/threads/log.ts";
 import type { ThreadStore } from "@/server/threads/types.ts";
 import type { Delivery, Influencer, ThreadEventSummary } from "@/shared/threads/events.ts";
-import { personLabel } from "@/shared/people.ts";
+import { personName } from "@/shared/people.ts";
 import {
   asksToCompact,
   type PendingMessage,
@@ -515,7 +515,7 @@ export function createQueue(options: QueueOptions) {
       return (await store.words(threadId, branchId)).map((word) => ({
         seq: word.seq,
         userId: word.userId,
-        name: personLabel(word),
+        name: personName(word),
         via: word.via,
       }));
     },

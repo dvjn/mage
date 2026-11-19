@@ -23,7 +23,7 @@ export interface PostsOptions {
   queue: Pick<Queue, "enqueue">;
   access: Pick<ThreadAccess, "require">;
   log: ThreadLog;
-  threads: Pick<ThreadStore, "find" | "hasMessage" | "userName">;
+  threads: Pick<ThreadStore, "find" | "hasMessage" | "person">;
   // Whether compacting the thread, asked for now, has something to do.
   compactable: (threadId: string) => Promise<boolean>;
   // Whether the thread is a retired subagent's, which nobody posts in.
@@ -101,8 +101,12 @@ export function createPosts(options: PostsOptions) {
     if (!(await threads.hasMessage(thread.id))) {
       throw new ServiceError(409, "There is nothing to reload yet");
     }
-    const name = (await threads.userName(principal.userId)) ?? "Someone";
-    const notice = reloadNotice(thread.id, { userId: principal.userId, name });
+    const found = await threads.person(principal.userId);
+    const notice = reloadNotice(thread.id, {
+      userId: principal.userId,
+      name: found?.name ?? "Someone",
+      ...(found?.handle && { handle: found.handle }),
+    });
     const origin = { kind: "person" as const, id: principal.userId };
     const { result } = await log.write(thread.id, async () => {
       const { event } = await queue.enqueue(thread.id, { kind: "notice", notice }, { origin });

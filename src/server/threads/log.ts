@@ -25,7 +25,7 @@ export type ThreadLog = ReturnType<typeof createThreadLog>;
 export type Append = (event: NewEvent, title?: string, branchId?: string) => Promise<StoredEvent>;
 
 export function eventSummary(event: StoredEvent): ThreadEventSummary {
-  const { id, threadId, seq, type, data, actor, actorName, actorFormer } = event;
+  const { id, threadId, seq, type, data, actor, actorName, actorHandle, actorFormer } = event;
   return {
     id,
     threadId,
@@ -38,6 +38,7 @@ export function eventSummary(event: StoredEvent): ThreadEventSummary {
             kind: "user",
             userId: actor.userId,
             name: actorName,
+            ...(actorHandle && { handle: actorHandle }),
             former: actorFormer || actorName === null,
           }
         : actor,

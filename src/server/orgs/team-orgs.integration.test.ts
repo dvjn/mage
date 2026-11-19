@@ -327,6 +327,7 @@ describe("org invites", () => {
       kind: "user",
       userId: grace.userId,
       name: "Grace Hopper",
+      handle: expect.stringMatching(/^[0-9A-Z]{6,}$/),
       former: false,
     });
   });

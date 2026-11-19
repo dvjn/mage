@@ -376,7 +376,7 @@ describe("thread history", () => {
   });
 
   it("answers a side question from the thread up to the row, never in the thread", async () => {
-    const { ada, grace, model, read, rowOf, api, thread, types } = await history();
+    const { ada, grace, model, read, rowOf, api, thread, types, handleOf } = await history();
     const one = rowOf(await read(ada), "One.");
     const before = await types();
     const res = await api("POST", `/threads/${thread.id}/asides`, ada.cookie, {
@@ -394,6 +394,13 @@ describe("thread history", () => {
     expect(call.request.maxSteps).toBe(1);
     expect(call.texts.slice(0, 2)).toEqual(["user: [Ada Lovelace] First?", "assistant: One."]);
     expect(call.texts.at(-1)).toContain("Why one?");
+    // The asker as the model knows them in the thread.
+    const label = `[Ada Lovelace (u:${await handleOf(ada)})]`;
+    const asked = call.request.messages.flatMap((message) =>
+      "text" in message && message.text ? [message.text] : [],
+    );
+    expect(asked[0]).toBe(`${label} First?`);
+    expect(asked.at(-1)!.startsWith(`${label} Asked aside`)).toBe(true);
 
     // Each piece arrives as it is written.
     call.startStep();

@@ -2,7 +2,7 @@
 // instructions, the space's, what Mage's own toolsets on there tell it, what the MCP servers whose
 // tools it is offered say about them, the servers' tools left out until it searches for them and
 // the skills on there, when there are any, and the thread's messages in the order the agent saw
-// them, each person's prefixed with their name, a command they sent read as what it stands for,
+// them, each person's prefixed with their label, a command they sent read as what it stands for,
 // each reply with the tool calls it asked for and what they gave back. Quiet asides are included;
 // replies still being written, and replies cut short that were tried again, are not. Content parts
 // a call gave back read as their text, an image named by its type. A call that did not run gives
@@ -45,8 +45,16 @@ export function humanMessage(row: Pick<HumanRow, "author" | "text" | "command">)
 }
 
 // A notice as the agent reads it: another agent's message named for its sender, the agent
-// that started this subagent or a subagent, and anything else as what it tells.
-export function noticeLine(row: Pick<NoticeRow, "type" | "from" | "text" | "last">) {
+// that started this subagent or a subagent, and anything else as what it tells. A person who
+// made a change is named first in its text, and read by their label there.
+export function noticeLine(
+  row: Pick<NoticeRow, "type" | "from" | "text" | "last" | "actor">,
+): string {
+  const { actor } = row;
+  if (actor?.kind === "person" && actor.handle && row.text.startsWith(`${actor.name} `)) {
+    const text = `${personLabel(actor)}${row.text.slice(actor.name.length)}`;
+    return noticeLine({ ...row, text, actor: undefined });
+  }
   if (row.type === "call.ended")
     return row.last ? `${row.text}\n\nResult:\n\n${row.last}` : row.text;
   if (row.type === "schedule.fired") return row.last ? `${row.text}:\n\n${row.last}` : row.text;
@@ -68,7 +76,7 @@ export const NOTICES_HEADING = "[Notices] From agents and tools, not from a pers
 
 // The notices the agent took in together, as one message.
 export function noticesMessage(
-  rows: readonly Pick<NoticeRow, "type" | "from" | "text">[],
+  rows: readonly Pick<NoticeRow, "type" | "from" | "text" | "last" | "actor">[],
 ): UserMessage {
   return {
     role: "user",
@@ -215,7 +223,8 @@ export function instructionsFor(guidance: Guidance = NO_GUIDANCE) {
   const sections = [
     [
       "You are the agent in a thread shared by several people, who talk with you and with each other.",
-      "People's messages start with the writer's name in brackets, like [Ada Lovelace]; your replies do not start with a name.",
+      "People's messages start with the writer's name and id in brackets, like [Ada Lovelace (u:7KQ2M9)]; your replies do not start with a name.",
+      "Refer to people by name; the u: id tells apart people of one name, and goes in memory you save about a person.",
       `A message starting with ${QUIET_PREFIX} is an aside between people: read it, do not answer it.`,
       "Reply in Markdown.",
     ].join("\n"),

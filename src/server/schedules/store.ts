@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull, lte, notInArray, type SQL } from "drizzl
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import type { Db } from "@/server/db/db.ts";
-import { user } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/orgs/schema.ts";
 
 import { schedule, scheduleMachine } from "./schema.ts";
 
@@ -95,10 +95,16 @@ export function createScheduleStore(db: Db) {
         holds(schedule.nextRunAt, seen.nextRunAt),
       ),
 
-    async userName(userId: string) {
+    async person(userId: string) {
       return (
-        (await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1))[0]
-          ?.name ?? null
+        (
+          await db
+            .select({ name: user.name, handle: userHandle.handle })
+            .from(user)
+            .leftJoin(userHandle, eq(userHandle.userId, user.id))
+            .where(eq(user.id, userId))
+            .limit(1)
+        )[0] ?? null
       );
     },
   };

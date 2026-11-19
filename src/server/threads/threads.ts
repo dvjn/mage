@@ -205,7 +205,8 @@ export function createThreads(options: ThreadsOptions) {
         ...(changes.title !== undefined && { titleSource: "person" as const }),
       });
       signals.changed({ threadId: id });
-      const who = (await threads.userName(principal.userId)) ?? "Someone";
+      const found = await threads.person(principal.userId);
+      const who = found?.name ?? "Someone";
       const did: { text: string; change?: Change }[] = [];
       if (changes.title && changes.title !== before.title) {
         did.push({
@@ -248,7 +249,12 @@ export function createThreads(options: ThreadsOptions) {
               who,
               text,
               undefined,
-              { kind: "person", userId: principal.userId, name: who },
+              {
+                kind: "person",
+                userId: principal.userId,
+                name: who,
+                ...(found?.handle && { handle: found.handle }),
+              },
               change,
             ),
           },

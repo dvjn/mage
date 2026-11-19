@@ -351,7 +351,7 @@ describe("compacting a thread", () => {
   });
 
   it("falls back to a prompt of its own when the model calls a tool or the request is refused", async () => {
-    const { ada, api, thread, post, model, worker, start } = await agentThread();
+    const { ada, api, thread, post, model, worker, start, handleOf } = await agentThread();
     await start();
     await post(ada, "One");
     (await model.next()).reply("First.");
@@ -366,7 +366,12 @@ describe("compacting a thread", () => {
     const own = await model.next();
     expect(own.request.sessionId).toBe(`${thread.id}:compact`);
     expect(own.request.tools).toBeUndefined();
-    expect(own.texts).toEqual(["user: The conversation:\n[Ada Lovelace]: One\n[Agent]: First."]);
+    expect(own.request.messages).toEqual([
+      {
+        role: "user",
+        text: `The conversation:\n[Ada Lovelace (u:${await handleOf(ada)})]: One\n[Agent]: First.`,
+      },
+    ]);
     own.reply("Ada said one.");
     await worker.idle();
 

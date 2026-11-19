@@ -12,8 +12,9 @@ import { modelPart, type ThreadRequest } from "@/server/execution/compaction.ts"
 import type { Db } from "@/server/db/db.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
-import { user } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/orgs/schema.ts";
 import type { ModelMessage, ModelRequest } from "@/server/models/gateway.ts";
+import { personLabel } from "@/shared/people.ts";
 import type { Aside } from "@/shared/threads/history.ts";
 
 import type { Branches } from "./branches.ts";
@@ -25,8 +26,12 @@ import type { Asking, ThreadAsk } from "./types.ts";
 export interface AsideStore {
   // The person's side questions in the thread, oldest first, each with its turns in order.
   of(threadId: string, userId: string): Promise<Aside[]>;
-  // With who asked it, by name.
-  find(id: string): Promise<(Aside & { threadId: string; userId: string; name: string }) | null>;
+  // With who asked it, by name and handle.
+  find(
+    id: string,
+  ): Promise<
+    (Aside & { threadId: string; userId: string; name: string; handle: string | null }) | null
+  >;
   create(input: {
     threadId: string;
     branchId: string;
@@ -102,19 +107,21 @@ export function createAsideStore(db: Db): AsideStore {
     async find(id) {
       const found = (
         await db
-          .select({ aside, name: user.name })
+          .select({ aside, name: user.name, handle: userHandle.handle })
           .from(aside)
           .innerJoin(user, eq(user.id, aside.userId))
+          .leftJoin(userHandle, eq(userHandle.userId, aside.userId))
           .where(eq(aside.id, id))
           .limit(1)
       )[0];
       if (!found) return null;
-      const { aside: row, name } = found;
+      const { aside: row, name, handle } = found;
       return {
         ...shown(row, await turnsOf([id])),
         threadId: row.threadId,
         userId: row.userId,
         name,
+        handle,
       };
     },
 
@@ -138,23 +145,27 @@ export function createAsideStore(db: Db): AsideStore {
 }
 
 // What heads the first side question, so that the model knows it is asked aside.
-export function asideHeading(name: string) {
-  return `[${name}] Asked aside about the conversation so far; only ${name} sees this and the answer. Answer it directly; do not call tools.`;
+export function asideHeading(label: string, name: string) {
+  return `[${label}] Asked aside about the conversation so far; only ${name} sees this and the answer. Answer it directly; do not call tools.`;
 }
 
 // The thread's request with the side conversation after it, for one answer and no tool calls.
 export function asideRequest(
   thread: ThreadRequest,
   turns: readonly Pick<Aside["turns"][number], "role" | "text" | "failure">[],
-  name: string,
+  asker: { name: string; handle: string | null },
 ): Omit<ModelRequest, "model"> {
+  const label = personLabel(asker);
   const said = turns.filter((turn) => !turn.failure);
   const messages: ModelMessage[] = said.map((turn, index) =>
     turn.role === "answer"
       ? { role: "assistant", text: turn.text }
       : {
           role: "user",
-          text: index === 0 ? `${asideHeading(name)}\n\n${turn.text}` : `[${name}] ${turn.text}`,
+          text:
+            index === 0
+              ? `${asideHeading(label, asker.name)}\n\n${turn.text}`
+              : `[${label}] ${turn.text}`,
         },
   );
   return {
@@ -198,6 +209,7 @@ export function createAsides(options: AsidesOptions) {
       threadId: _thread,
       userId: _user,
       name: _name,
+      handle: _handle,
       ...shown
     } = (await store.find(asideId))!;
     return shown;
@@ -219,7 +231,7 @@ export function createAsides(options: AsidesOptions) {
         try {
           const asked = await ask!(side.threadId, side.branchId, side.rowId);
           model = asked.ref;
-          const request = asideRequest(asked.request, side.turns, side.name);
+          const request = asideRequest(asked.request, side.turns, side);
           const ends = AbortSignal.any([stopped, AbortSignal.timeout(120_000)]);
           for await (const event of asked.model.stream(request, ends)) {
             if (event.type !== "delta") continue;

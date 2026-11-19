@@ -82,7 +82,7 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
           people: [
             ...[...writers].map((name) => ({ name, guest: false })),
             ...(await guests.reachedIn(thread.rootThreadId ?? thread.id, now())).map((guest) => ({
-              name: guest.name,
+              name: personLabel(guest),
               guest: true,
             })),
           ],

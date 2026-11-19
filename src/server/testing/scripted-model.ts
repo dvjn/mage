@@ -11,6 +11,11 @@ import type { OpenModel } from "@/server/models/service.ts";
 
 const END = Symbol("end");
 
+// The text with people's handles left out: they come from user ids made afresh each run.
+export function withoutHandles(text: string) {
+  return text.replace(/ \(u:[0-9A-Z]{6,}\)/g, "");
+}
+
 type Item = ModelEvent | Error | typeof END;
 
 export class Call {
@@ -61,13 +66,13 @@ export class Call {
   }
 
   // The texts of the messages the call was given; a reply's tool calls, and what they gave back,
-  // as `tool <id> <input>` and `result <id> <output>`. Changes are left out.
+  // as `tool <id> <input>` and `result <id> <output>`. Changes and people's handles are left out.
   get texts() {
     return this.request.messages.flatMap((message: ModelMessage) => {
       if (message.role === "change") return [];
       if (message.role === "tool") {
-        return message.results.map(
-          (result) => `result ${result.toolId}: ${JSON.stringify(result.output)}`,
+        return message.results.map((result) =>
+          withoutHandles(`result ${result.toolId}: ${JSON.stringify(result.output)}`),
         );
       }
       const calls =
@@ -76,7 +81,10 @@ export class Call {
               (call) => `tool ${call.toolId}: ${JSON.stringify(call.input)}`,
             )
           : [];
-      return [...(message.text ? [`${message.role}: ${message.text}`] : []), ...calls];
+      return [
+        ...(message.text ? [withoutHandles(`${message.role}: ${message.text}`)] : []),
+        ...calls,
+      ];
     });
   }
 

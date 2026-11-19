@@ -2,7 +2,7 @@
 // those whose words other agents' messages carried, each with the agents their words came through.
 // A call carries them to whatever it sets going, and a waiting call shows them.
 
-import { personLabel } from "@/shared/people.ts";
+import { personName } from "@/shared/people.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";
 
@@ -21,10 +21,10 @@ export function influenceIn(rows: readonly TranscriptRow[]): Influencer[] {
   };
   for (const row of rows) {
     if (row.kind === "human")
-      add({ userId: row.author.userId, name: personLabel(row.author), via: [] });
+      add({ userId: row.author.userId, name: personName(row.author), via: [] });
     else if (row.kind === "notice") row.influence.forEach(add);
     else if (row.kind === "tool" && row.answers && row.decision) {
-      add({ userId: row.decision.by.userId, name: personLabel(row.decision.by), via: [] });
+      add({ userId: row.decision.by.userId, name: personName(row.decision.by), via: [] });
     }
   }
   return [...steering.values()];

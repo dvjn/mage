@@ -4,6 +4,7 @@ import * as z from "zod";
 import { createMemoryStore } from "@/server/memory/store.ts";
 import * as schema from "@/server/schema.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
+import { withoutHandles } from "@/server/testing/scripted-model.ts";
 import { MCP_ORIGIN } from "@/server/testing/workspace.ts";
 import { MCP_BEARER_TOKEN } from "../../../mock/mcp.ts";
 import type { AnyToolSpec, Toolset } from "@/server/tools/registry.ts";
@@ -118,7 +119,7 @@ describe("what a thread's agent reads besides the thread", () => {
     expect(after.instructions).toContain("Cite ids.");
     expect(t.toolIds(after)).not.toContain("echo.say");
     expect(JSON.stringify(after.messages)).toContain(
-      "Grace Hopper reloaded the agent's tools and instructions",
+      `Grace Hopper (u:${await t.handleOf(t.grace)}) reloaded the agent's tools and instructions`,
     );
     expect(await t.reasons()).toEqual(["start", "reload"]);
   });
@@ -145,7 +146,7 @@ describe("what a thread's agent reads besides the thread", () => {
     await t.reload(joan);
     const after = await t.exchange("Two");
     expect(after.instructions).toContain("Cite ids.");
-    expect(JSON.stringify(after.messages)).toContain(
+    expect(withoutHandles(JSON.stringify(after.messages))).toContain(
       "Joan Clarke reloaded the agent's tools and instructions",
     );
   });
@@ -265,7 +266,7 @@ describe("what a thread's agent reads besides the thread", () => {
     await restore();
     const carried = await t.exchange("Once more");
     expect(carried.instructions).toContain("Cite ids.");
-    expect(JSON.stringify(carried.messages)).toContain("Ada Lovelace reloaded");
+    expect(withoutHandles(JSON.stringify(carried.messages))).toContain("Ada Lovelace reloaded");
   });
 
   it("names tools whose calls are judged as they are now: off, gone, or reshaped", async () => {

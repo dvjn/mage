@@ -868,4 +868,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("migrations on existing data", (
       ]);
     });
   });
+
+  it("give everyone already there a handle, and anyone made after one too", async () => {
+    await scratch(async (db) => {
+      const before = Array.from({ length: 24 }, (_, n) => String(n).padStart(4, "0"));
+      for (const statement of statements(...before)) await db.query(statement);
+      await db.query(
+        `insert into "user" (id, name, email, created_at)
+         values ('grace', 'Grace', 'g@example.com', now()),
+                ('ada', 'Ada', 'a@example.com', now() - interval '1 day')`,
+      );
+
+      for (const statement of statements("0024")) await db.query(statement);
+      await db.query(
+        `insert into "user" (id, name, email) values ('alan', 'Alan', 'l@example.com')`,
+      );
+
+      const handles = await db.query(
+        `select user_id, handle = left(user_handle_digest(user_id), 6) as six
+           from user_handle order by user_id`,
+      );
+      expect(handles.rows).toEqual([
+        { user_id: "ada", six: true },
+        { user_id: "alan", six: true },
+        { user_id: "grace", six: true },
+      ]);
+    });
+  });
 });

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, or, type SQL, sql } from "driz
 import { ulid } from "ulid";
 
 import type { Db } from "@/server/db/db.ts";
-import { orgFormerMember, user } from "@/server/orgs/schema.ts";
+import { orgFormerMember, user, userHandle } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { spokenText } from "@/shared/plain-text.ts";
 import { LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
@@ -110,12 +110,14 @@ export function createThreadStore(db: Db): ThreadStore {
           actorKind: threadEvent.actorKind,
           actorUserId: threadEvent.actorUserId,
           actorName: user.name,
+          actorHandle: userHandle.handle,
           actorRemovedAt: orgFormerMember.removedAt,
           data: threadEvent.data,
           createdAt: threadEvent.createdAt,
         })
         .from(threadEvent)
         .leftJoin(user, eq(user.id, threadEvent.actorUserId))
+        .leftJoin(userHandle, eq(userHandle.userId, threadEvent.actorUserId))
         .innerJoin(thread, eq(thread.id, threadEvent.threadId))
         .innerJoin(space, eq(space.id, thread.spaceId))
         .leftJoin(
@@ -129,7 +131,7 @@ export function createThreadStore(db: Db): ThreadStore {
         .orderBy(order === "asc" ? asc(threadEvent.seq) : desc(threadEvent.seq))
         .limit(limit ?? -1)
     ).map(
-      ({ actorKind, actorUserId, actorName, actorRemovedAt, type, data, ...rest }) =>
+      ({ actorKind, actorUserId, actorName, actorHandle, actorRemovedAt, type, data, ...rest }) =>
         ({
           ...rest,
           type,
@@ -139,16 +141,23 @@ export function createThreadStore(db: Db): ThreadStore {
               ? { kind: "user", userId: actorUserId }
               : { kind: "agent" },
           actorName: actorName ?? null,
+          actorHandle: actorHandle ?? null,
           actorFormer: actorRemovedAt !== null,
         }) as StoredEvent,
     );
   }
 
   return {
-    async userName(userId) {
+    async person(userId) {
       return (
-        (await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1))[0]
-          ?.name ?? null
+        (
+          await db
+            .select({ name: user.name, handle: userHandle.handle })
+            .from(user)
+            .leftJoin(userHandle, eq(userHandle.userId, user.id))
+            .where(eq(user.id, userId))
+            .limit(1)
+        )[0] ?? null
       );
     },
 

@@ -34,7 +34,7 @@ describe("steering", () => {
   });
 
   it("hands a steer to the model at a boundary between its steps", async () => {
-    const { ada, grace, model, worker, post, transcript, start } = await agentThread();
+    const { ada, grace, model, worker, post, transcript, start, handleOf } = await agentThread();
     await start();
 
     await post(ada, "How do engines compute?");
@@ -42,8 +42,10 @@ describe("steering", () => {
     call.step("With gears.");
     await call.drained();
     await post(grace, "Mention looms too");
+    // Labelled by name and the handle she was given.
+    const handle = await handleOf(grace);
     expect(await call.boundary()).toEqual([
-      { role: "user", text: "[Grace Hopper] Mention looms too" },
+      { role: "user", text: `[Grace Hopper (u:${handle})] Mention looms too` },
     ]);
     call.reply("And looms.");
     await worker.idle();

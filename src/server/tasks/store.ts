@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 
 import type { Db } from "@/server/db/db.ts";
-import { user } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/orgs/schema.ts";
 
 import { taskShare, threadTask } from "./schema.ts";
 import type { TaskAssignee } from "@/shared/tasks.ts";
@@ -88,10 +88,16 @@ export function createTaskStore(db: Db): TaskStore {
       await db.delete(threadTask).where(inArray(threadTask.id, ids));
     },
 
-    async userName(userId) {
+    async person(userId) {
       return (
-        (await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1))[0]
-          ?.name ?? null
+        (
+          await db
+            .select({ name: user.name, handle: userHandle.handle })
+            .from(user)
+            .leftJoin(userHandle, eq(userHandle.userId, user.id))
+            .where(eq(user.id, userId))
+            .limit(1)
+        )[0] ?? null
       );
     },
   };

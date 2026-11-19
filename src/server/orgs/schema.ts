@@ -1,5 +1,13 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, integer, index, primaryKey, boolean } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  integer,
+  index,
+  primaryKey,
+  boolean,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/db/columns.ts";
 
@@ -219,6 +227,18 @@ export const orgFormerMember = pgTable(
     removedAt: at("removed_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.organizationId, table.userId] })],
+);
+
+// Each person's handle, which tells the agent apart people of one name: given by the database as
+// the user is made, unique across all users and never changed. The auth library owns the user
+// table, so it lives beside it, and outlives the user so no one else is given it.
+export const userHandle = pgTable(
+  "user_handle",
+  {
+    userId: text("user_id").primaryKey(),
+    handle: text("handle").notNull(),
+  },
+  (table) => [uniqueIndex("user_handle_handle_idx").on(table.handle)],
 );
 
 // The SCIM directory's tables, as its library keeps them: the connection a directory provisions

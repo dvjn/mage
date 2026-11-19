@@ -137,7 +137,8 @@ export function createWebhooks(options: WebhooksOptions) {
     to?: string,
   ) {
     const userId = reader.principal.userId;
-    const who = (await store.userName(userId)) ?? "Someone";
+    const found = await store.person(userId);
+    const who = found?.name ?? "Someone";
     await queue.enqueue(
       row.threadId,
       {
@@ -147,7 +148,7 @@ export function createWebhooks(options: WebhooksOptions) {
           who,
           `${who} ${did} webhook ${row.name}`,
           "webhooks",
-          { kind: "person", userId, name: who },
+          { kind: "person", userId, name: who, ...(found?.handle && { handle: found.handle }) },
           { subject: { kind: "webhook", name: row.name }, action, ...(to && { to }) },
         ),
       },
@@ -386,7 +387,8 @@ export function createWebhooks(options: WebhooksOptions) {
       await transact(async () => {
         await store.setDeliveryHeader(id, next);
         const userId = reader.principal.userId;
-        const who = (await store.userName(userId)) ?? "Someone";
+        const found = await store.person(userId);
+        const who = found?.name ?? "Someone";
         await queue.enqueue(
           row.threadId,
           {
@@ -398,7 +400,7 @@ export function createWebhooks(options: WebhooksOptions) {
                 ? `${who} set the delivery header of webhook ${row.name} to ${next}`
                 : `${who} cleared the delivery header of webhook ${row.name}`,
               "webhooks",
-              { kind: "person", userId, name: who },
+              { kind: "person", userId, name: who, ...(found?.handle && { handle: found.handle }) },
             ),
           },
           { origin: { kind: "person", id: userId } },

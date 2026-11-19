@@ -169,6 +169,13 @@
       "when": 1795094876510,
       "tag": "0023_learned_skill_enabled",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795126098517,
+      "tag": "0024_user_handle",
+      "breakpoints": true
     }
   ]
 }

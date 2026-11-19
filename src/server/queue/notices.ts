@@ -50,7 +50,10 @@ export function silentChange(
 }
 
 // That the agent reads its space's tools and instructions again, as asked by the person.
-export function reloadNotice(threadId: string, by?: { userId: string; name: string }): Notice {
+export function reloadNotice(
+  threadId: string,
+  by?: { userId: string; name: string; handle?: string },
+): Notice {
   return {
     kind: "reload",
     source: { threadId, name: by?.name ?? "System", main: true },

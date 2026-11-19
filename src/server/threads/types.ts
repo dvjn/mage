@@ -73,6 +73,8 @@ export type StoredEvent = NewEvent & {
   seq: number;
   // The acting user's name, or null once they are gone.
   actorName: string | null;
+  // The acting user's handle, kept even once they are gone.
+  actorHandle: string | null;
   // The acting user was removed from the thread's org.
   actorFormer: boolean;
   createdAt: Date;
@@ -136,7 +138,8 @@ export interface SidebarThreads {
 
 export interface ThreadStore {
   // A person's name, or null when they are gone.
-  userName(userId: string): Promise<string | null>;
+  // The user's name and handle; null once they are gone.
+  person(userId: string): Promise<{ name: string; handle: string | null } | null>;
   // A subagent's thread names the thread that started them all; its subagent row, the thread whose
   // agent started it.
   create(thread: {

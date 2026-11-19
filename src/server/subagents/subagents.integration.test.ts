@@ -408,7 +408,7 @@ describe("subagents", () => {
 
   it("started from a copy read the conversation before their own thread", async () => {
     const workspace = await subagentThread();
-    const { ada, post, thread, start, calls, answer, callIn, subagentNamed } = workspace;
+    const { ada, post, thread, start, calls, answer, callIn, subagentNamed, handleOf } = workspace;
     await start();
     await post(ada, "We chose Postgres");
     await answer(thread.id, "Noted.");
@@ -428,6 +428,10 @@ describe("subagents", () => {
       "assistant: On it.",
       notified("[Agent of We chose Postgres] Compare queues"),
     ]);
+    expect(forked.request.messages[1]).toEqual({
+      role: "user",
+      text: `[Ada Lovelace (u:${await handleOf(ada)})] We chose Postgres`,
+    });
     forked.reply("Done.");
     await workspace.worker.idle();
   });

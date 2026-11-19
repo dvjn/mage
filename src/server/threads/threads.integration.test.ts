@@ -7,6 +7,9 @@ import type { ThreadDetail } from "@/shared/threads/detail.ts";
 
 import { titleFrom } from "./titles.ts";
 
+// Any handle; one stays with a person gone altogether.
+const HANDLE = expect.stringMatching(/^[0-9A-Z]{6,}$/);
+
 describe("threads", () => {
   it("starts untitled on the org's default model", async () => {
     const { models, signUp, yourSpace, createThread } = setup();
@@ -204,9 +207,9 @@ describe("event log", () => {
     );
 
     expect(authors).toEqual([
-      { kind: "user", userId: ada.userId, name: "Ada Lovelace", former: false },
-      { kind: "user", userId: grace.userId, name: null, former: true },
-      { kind: "user", userId: ada.userId, name: "Ada Lovelace", former: false },
+      { kind: "user", userId: ada.userId, name: "Ada Lovelace", handle: HANDLE, former: false },
+      { kind: "user", userId: grace.userId, name: null, handle: HANDLE, former: true },
+      { kind: "user", userId: ada.userId, name: "Ada Lovelace", handle: HANDLE, former: false },
     ]);
   });
 });

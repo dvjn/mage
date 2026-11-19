@@ -20,11 +20,17 @@ export const taskStatusSchema = z.enum(["todo", "doing", "done"]);
 
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 
-// Whom a task is for: the thread's agent, a subagent by its thread, or a person.
+// Whom a task is for: the thread's agent, a subagent by its thread, or a person, with the handle
+// the agent tells them apart by.
 export const taskAssigneeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("agent") }),
   z.object({ kind: z.literal("subagent"), threadId: z.string(), name: z.string() }),
-  z.object({ kind: z.literal("person"), userId: z.string(), name: z.string() }),
+  z.object({
+    kind: z.literal("person"),
+    userId: z.string(),
+    name: z.string(),
+    handle: z.string().optional(),
+  }),
 ]);
 
 export type TaskAssignee = z.infer<typeof taskAssigneeSchema>;

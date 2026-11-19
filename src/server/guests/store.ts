@@ -281,13 +281,14 @@ export function createGuestStore(db: Db): GuestStore {
 
     async reachedIn(threadId, now) {
       const rows = (
-        await db.execute<{ userId: string; name: string; role: ThreadRole }>(
-          sql`select u.id as "userId", u.name as name, g.role as role
+        await db.execute<{ userId: string; name: string; handle: string | null; role: ThreadRole }>(
+          sql`select u.id as "userId", u.name as name, h.handle as handle, g.role as role
               from thread_guest g join "user" u on u.id = g.user_id
+              left join user_handle h on h.user_id = u.id
              where g.thread_id = ${threadId} and g.revoked_at is null
                and (g.access_until is null or g.access_until > ${now})
             union all
-            select u.id, u.name, tg.role
+            select u.id, u.name, h.handle, tg.role
               from thread_group_guest tg
               join thread t on t.id = tg.thread_id
               join space s on s.id = t.space_id
@@ -296,11 +297,15 @@ export function createGuestStore(db: Db): GuestStore {
               join scim_group_member gm on gm.group_id = tg.group_id
               join scim_user su on su.id = gm.scim_user_id and su.active = true
               join "user" u on u.id = su.user_id
+              left join user_handle h on h.user_id = u.id
              where tg.thread_id = ${threadId} and ${grantActive(now)}
                and ${lacksSpaceRole(sql`u.id`)}`,
         )
       ).rows;
-      const found = new Map<string, { userId: string; name: string; role: ThreadRole }>();
+      const found = new Map<
+        string,
+        { userId: string; name: string; handle: string | null; role: ThreadRole }
+      >();
       for (const row of rows) {
         const had = found.get(row.userId);
         if (!had || row.role === "message") found.set(row.userId, row);
