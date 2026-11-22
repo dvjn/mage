@@ -11,6 +11,7 @@ import { ulid } from "ulid";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
+import type { Toolset } from "@/server/tools/registry.ts";
 import {
   type EnvironmentHost,
   type EnvironmentHostList,
@@ -20,6 +21,7 @@ import {
 
 import type { EnvironmentAdapter } from "./adapter.ts";
 import type { EnvironmentStore, HostRow } from "./store.ts";
+import { workspaceToolset } from "./workspaces.ts";
 
 const NOT_FOUND = "Host not found";
 const ORG_ONLY = "Only the organization's owners can do this";
@@ -125,9 +127,14 @@ export function createEnvironments(options: EnvironmentsOptions) {
       return summary((await store.find(host.id))!);
     },
 
+    // Its workspaces go with it; their users stay on the machine.
     async remove(principal: Principal, id: string) {
       await manageable(principal, id);
       await store.remove(id);
+    },
+
+    toolset(): Toolset {
+      return workspaceToolset({ store, adapter, now });
     },
   };
 }

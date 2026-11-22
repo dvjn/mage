@@ -1,4 +1,4 @@
-// Hosts in their table. A host's private key is sealed here, bound to the host,
+// Hosts and workspaces in their tables. A host's private key is sealed here, bound to the host,
 // and opened only to reach it.
 
 import { and, asc, eq, isNull, or } from "drizzle-orm";
@@ -7,7 +7,7 @@ import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
 
 import type { HostTarget } from "./adapter.ts";
-import { environmentHost } from "./schema.ts";
+import { environmentHost, threadWorkspace, workspaceMachine } from "./schema.ts";
 
 export interface HostRow {
   id: string;
@@ -40,6 +40,15 @@ export interface NewHost {
   createdBy: string;
 }
 
+export interface WorkspaceRow {
+  id: string;
+  threadId: string;
+  hostId: string;
+  username: string;
+  home: string | null;
+  status: "opening" | "open";
+}
+
 const hostColumns = {
   id: environmentHost.id,
   orgId: environmentHost.organizationId,
@@ -55,6 +64,15 @@ const hostColumns = {
   error: environmentHost.error,
   checkedAt: environmentHost.checkedAt,
   createdAt: environmentHost.createdAt,
+};
+
+const workspaceColumns = {
+  id: threadWorkspace.id,
+  threadId: threadWorkspace.threadId,
+  hostId: threadWorkspace.hostId,
+  username: threadWorkspace.username,
+  home: threadWorkspace.home,
+  status: threadWorkspace.status,
 };
 
 // What a sealed key is bound to, so one host's key never opens as another's.
@@ -166,6 +184,61 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
 
     async remove(id: string) {
       await db.delete(environmentHost).where(eq(environmentHost.id, id));
+    },
+
+    // The thread's workspaces, with their hosts' names and states.
+    async workspacesOf(
+      threadId: string,
+    ): Promise<(WorkspaceRow & { hostName: string; hostStatus: HostRow["status"] })[]> {
+      return db
+        .select({
+          ...workspaceColumns,
+          hostName: environmentHost.name,
+          hostStatus: environmentHost.status,
+        })
+        .from(threadWorkspace)
+        .innerJoin(environmentHost, eq(environmentHost.id, threadWorkspace.hostId))
+        .where(eq(threadWorkspace.threadId, threadId))
+        .orderBy(asc(threadWorkspace.createdAt));
+    },
+
+    // The thread's workspace on the host, made opening when it has none.
+    async openingOn(input: {
+      id: string;
+      threadId: string;
+      hostId: string;
+      username: string;
+    }): Promise<WorkspaceRow> {
+      await db
+        .insert(threadWorkspace)
+        .values({ ...input, status: "opening" })
+        .onConflictDoNothing();
+      const [row] = await db
+        .select(workspaceColumns)
+        .from(threadWorkspace)
+        .where(
+          and(
+            eq(threadWorkspace.threadId, input.threadId),
+            eq(threadWorkspace.hostId, input.hostId),
+          ),
+        );
+      return row!;
+    },
+
+    async opened(id: string, home: string, at: Date) {
+      await db
+        .update(threadWorkspace)
+        .set({ ...workspaceMachine.to("open"), home, openedAt: at })
+        .where(
+          and(eq(threadWorkspace.id, id), workspaceMachine.from("open", threadWorkspace.status)),
+        );
+    },
+
+    // Drops a workspace whose user could not be made, so the thread may open one elsewhere.
+    async abandon(id: string) {
+      await db
+        .delete(threadWorkspace)
+        .where(and(eq(threadWorkspace.id, id), eq(threadWorkspace.status, "opening")));
     },
   };
 }

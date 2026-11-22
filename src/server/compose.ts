@@ -555,6 +555,7 @@ export function compose(deps: ComposeDeps) {
   tools.register(schedules.toolset(setRule));
   tools.register(webhooks.toolset(setRule));
   tools.register(memory.toolset());
+  tools.register(environments.toolset());
   tools.register(artifacts.toolset());
   for (const toolset of options.toolsets ?? []) tools.register(toolset);
   tools.register({

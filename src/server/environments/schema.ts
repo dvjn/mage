@@ -1,4 +1,5 @@
-// Machines an org or a space added for agents to work on.
+// Machines an org or a space added for agents to work on, and each thread's place on one: a Unix
+// user of its own and that user's home.
 
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
@@ -6,6 +7,8 @@ import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
 import { at, bytes, NOW } from "@/server/db/columns.ts";
 import { organization, user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
+import { machine } from "@/server/sync/machine.ts";
+import { thread } from "@/server/threads/schema.ts";
 
 // A host an org's owners added for all its spaces, or a space's managers for that space alone,
 // with the keypair Mage made for it and the host key it pinned on first contact.
@@ -45,5 +48,43 @@ export const environmentHost = pgTable(
   (table) => [
     uniqueIndex("environment_host_name_idx").on(table.organizationId, sql`lower(${table.name})`),
     index("environment_host_space_idx").on(table.spaceId),
+  ],
+);
+
+export const WORKSPACE_STATES = ["opening", "open"] as const;
+
+export type WorkspaceStatus = (typeof WORKSPACE_STATES)[number];
+
+export const workspaceMachine = machine({
+  states: WORKSPACE_STATES,
+  transitions: {
+    // Its user and home exist on the host.
+    open: { from: ["opening"], to: "open" },
+  },
+});
+
+// A thread's place on a host: a Unix user of its own, with a private home, that its commands run
+// as. A row left opening is finished by the next open.
+export const threadWorkspace = pgTable(
+  "thread_workspace",
+  {
+    id: text("id").primaryKey(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => thread.id, { onDelete: "cascade" }),
+    hostId: text("host_id")
+      .notNull()
+      .references(() => environmentHost.id, { onDelete: "cascade" }),
+    username: text("username").notNull(),
+    // Null until the user is made.
+    home: text("home"),
+    status: text("status", { enum: WORKSPACE_STATES }).notNull(),
+    createdAt: at("created_at").default(NOW).notNull(),
+    openedAt: at("opened_at"),
+  },
+  (table) => [
+    uniqueIndex("thread_workspace_thread_host_idx").on(table.threadId, table.hostId),
+    index("thread_workspace_host_idx").on(table.hostId),
+    workspaceMachine.check("thread_workspace_status_check", table.status),
   ],
 );
