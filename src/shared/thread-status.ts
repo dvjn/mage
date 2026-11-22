@@ -1,8 +1,9 @@
 // The one status a thread shows a reader in its list, from what it holds for them, highest first:
-// the agent waits for a decision they may make; its last run failed after they last looked; the
-// agent is working, or waits for someone else to decide (paused); something new came from someone
-// else; or nothing new. The server works it out for each reader of its lists. A list of threads
-// can show all of them, those that need the reader, or those with something new for them.
+// the agent waits for a decision they may make in a thread they follow; its last run failed after
+// they last looked, in a thread they follow; the agent is working, or waits for a decision
+// (paused); something new came from someone else, in a thread they follow; or nothing new. The
+// server works it out for each reader of its lists. A list of threads can show all of them, those
+// that need the reader, or those with something new for them.
 
 import * as z from "zod";
 
@@ -12,11 +13,13 @@ import type { ThreadStanding, threadStatusSchema } from "@/shared/threads/list.t
 export type ThreadStatus = z.infer<typeof threadStatusSchema>;
 
 export function statusOf(standing: ThreadStanding, me: string): ThreadStatus {
-  const { run, failed, lastSeenSeq } = standing;
-  if (run?.status === "waiting" && standing.needsYou) return "waiting";
-  if (failed && failed.seq > lastSeenSeq) return "failed";
+  const { run, failed, lastSeenSeq, following } = standing;
+  if (run?.status === "waiting" && standing.needsYou && following) return "waiting";
+  if (following && failed && failed.seq > lastSeenSeq) return "failed";
   if (run) return run.status === "waiting" ? "paused" : "working";
-  if (standing.lastNotableSeq > lastSeenSeq && standing.lastNotableBy !== me) return "unread";
+  if (following && standing.lastNotableSeq > lastSeenSeq && standing.lastNotableBy !== me) {
+    return "unread";
+  }
   return "read";
 }
 

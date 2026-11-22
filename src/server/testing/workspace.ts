@@ -407,6 +407,12 @@ export function setup(
     return (await res.json()) as ThreadBody;
   }
 
+  // Has the person follow the thread, or with `following` false, stop following it.
+  async function follow(cookie: string, threadId: string, following = true) {
+    const res = await api("PUT", `/threads/${threadId}/follow`, cookie, { following });
+    expect(res.status).toBe(200);
+  }
+
   const scim = scimClient({
     baseUrl,
     token: SCIM_TOKEN,
@@ -438,5 +444,6 @@ export function setup(
     createSpace,
     yourSpace,
     createThread,
+    follow,
   };
 }

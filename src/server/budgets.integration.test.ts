@@ -28,8 +28,8 @@ const MAX = {
   busyDetail: { owner: 108, guest: 133 },
   // What a page of forty rows reads beyond one of ten: the other threads its rows name.
   longPageMore: 18,
-  // A guest's list feed over two hundred shared threads.
-  guestFeed: { flush: 1618, recheck: 1418 },
+  // A guest's list feed over two hundred shared threads; its flush reads which they follow, once.
+  guestFeed: { flush: 1619, recheck: 1418 },
   // A thread's opening notice of a space's memory.
   memoryNotice: 19,
   // What each call a script makes adds to its run: its two writes, its tool's rules now, and
@@ -182,6 +182,39 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(forty.result.some((row) => row.kind === "notice")).toBe(true);
     expect(forty.result.some((row) => row.state === "waiting")).toBe(true);
     expect(forty.count).toBeLessThanOrEqual(ten.count + MAX.longPageMore);
+  });
+
+  it("of a space's sidebar and list read as often for forty threads as for five, followed or not", async () => {
+    const counted = async (count: number) => {
+      const t = await agentThread({}, { traces: createRunTraces() });
+      const made = await t.app.request("/api/test/seed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ threads: { email: "ada@example.com", count, prefix: "Thread" } }),
+      });
+      expect(made.status).toBe(200);
+      const ids = (await t.threadStore.listInSpace(t.space.id)).map((thread) => thread.id);
+      // Every other one followed.
+      for (const id of ids.filter((_, index) => index % 2 === 0)) await t.follow(t.ada.cookie, id);
+      const read = async (path: string) =>
+        (
+          await queries(async () => {
+            const res = await t.api("GET", path, t.ada.cookie);
+            expect(res.status).toBe(200);
+            await res.text();
+          })
+        ).count;
+      return {
+        sidebar: await read(`/spaces/${t.space.id}/threads/sidebar`),
+        list: await read(`/spaces/${t.space.id}/threads`),
+        unread: await read(`/spaces/${t.space.id}/threads/page?limit=50&show=unread`),
+      };
+    };
+    const few = await counted(5);
+    const many = await counted(40);
+    expect(many.sidebar).toBeLessThanOrEqual(few.sidebar);
+    expect(many.list).toBeLessThanOrEqual(few.list);
+    expect(many.unread).toBeLessThanOrEqual(few.unread);
   });
 
   it("of a tray read as often for twelve idle subagents as for three", async () => {

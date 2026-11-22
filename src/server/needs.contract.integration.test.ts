@@ -7,6 +7,13 @@ import { describe, it } from "vite-plus/test";
 
 import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
 
+// The thread, followed by each of its readers, without which nothing in it needs them.
+async function followed() {
+  const w = await world();
+  for (const who of [w.ada, w.grace, w.alan]) await w.follow(who);
+  return w;
+}
+
 // The three places, for one reader: the waiting rows of the thread with what the reader may do
 // from each, the tray's items that want someone, and the thread's status in its list.
 async function surfaces(w: World, who: Person) {
@@ -49,7 +56,7 @@ async function surfaces(w: World, who: Person) {
 
 describe("a call of the thread's own run that waits for a decision", () => {
   it("needs those who may decide it, and shows the rest that the agent is paused", async () => {
-    const w = await world();
+    const w = await followed();
     await w.post(w.ada, "Do the guarded thing");
     await w.asks(w.threadId, ["probe.guarded", { label: "a" }]);
     await eventually(
@@ -85,7 +92,7 @@ describe("a call of the thread's own run that waits for a decision", () => {
 
 describe("a call of the thread's own run that waits for answers", () => {
   it("needs those who may answer", async () => {
-    const w = await world();
+    const w = await followed();
     await w.post(w.ada, "Ask me");
     await w.asks(w.threadId, [
       "thread.ask",
@@ -116,7 +123,7 @@ describe("a call of the thread's own run that waits for answers", () => {
 
 describe("a job that waits for a decision", () => {
   it("needs those who may decide it, with no run waiting", async () => {
-    const w = await world();
+    const w = await followed();
     await w.post(w.ada, "Start a guarded job");
     await w.asks(w.threadId, ["jobs.start", { tool: "probe.guarded", input: { label: "a" } }]);
     await w.answers(w.threadId, "Asked for.");
@@ -151,7 +158,7 @@ describe("a job that waits for a decision", () => {
 
 describe("a subagent's call that waits for a decision", () => {
   it("needs those who may decide it from the thread that started the subagent too", async () => {
-    const w = await world();
+    const w = await followed();
     await w.post(w.ada, "Get help");
     await w.asks(w.threadId, ["subagents.start", { name: "Researcher", task: "Look into it" }]);
     await w.answers(w.threadId, "Started one.");
@@ -216,7 +223,7 @@ describe("a subagent's call that waits for a decision", () => {
 // N2
 describe("a subagent's call that waits for answers", () => {
   it("shows from the thread that started the subagent as needing an answer", async () => {
-    const w = await world();
+    const w = await followed();
     await w.post(w.ada, "Get help");
     await w.asks(w.threadId, ["subagents.start", { name: "Researcher", task: "Look into it" }]);
     await w.answers(w.threadId, "Started one.");
@@ -270,7 +277,7 @@ describe("a subagent's call that waits for answers", () => {
 
 describe("a subagent's job that waits for a decision", () => {
   it("shows from the thread that started the subagent in its list status alone", async () => {
-    const w = await world();
+    const w = await followed();
     await w.post(w.ada, "Get help");
     await w.asks(w.threadId, ["subagents.start", { name: "Researcher", task: "Look into it" }]);
     await w.answers(w.threadId, "Started one.");

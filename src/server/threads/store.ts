@@ -307,15 +307,17 @@ export function createThreadStore(db: Db): ThreadStore {
       ];
       const seen = sql`(select max(r.seen_at) from thread_read r
                          where r.thread_id = ${thread.id} and r.user_id = ${userId})`;
+      const followed = sql`(select max(f.changed_at) from thread_follow f
+                             where f.thread_id = ${thread.id} and f.user_id = ${userId})`;
       const changed = and(
         visible.length > 0 ? or(...visible) : sql`false`,
-        sql`(${thread.updatedAt} >= ${since} or ${seen} >= ${since})`,
+        sql`(${thread.updatedAt} >= ${since} or ${seen} >= ${since} or ${followed} >= ${since})`,
       );
       const row = (
         await db.execute<{ changes: { id: string; stamp: string }[] | null; at: Date | string }>(
           sql`select (select json_agg(json_build_object(
                          'id', ${thread.id},
-                         'stamp', greatest(${thread.updatedAt}, ${seen})::text))
+                         'stamp', greatest(${thread.updatedAt}, ${seen}, ${followed})::text))
                         from ${thread} where ${changed}) as changes,
                      greatest(
                        least(now(), (select min(xact_start) from pg_stat_activity
@@ -477,9 +479,7 @@ export function createThreadStore(db: Db): ThreadStore {
         select * from placed
          where in_space <= ${limit}
             or (status <> 'read' and in_status = 1)
-            or run_status = 'waiting'
-            or subagent_waiting
-            or job_waiting
+            or may_need
             or (status = 'failed' and in_status <= ${limit})
          ${newestFirst}`)
       ).rows;

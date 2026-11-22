@@ -9,7 +9,8 @@
       "arrange": true,
       "share": true,
       "move": true,
-      "delete": true
+      "delete": true,
+      "follow": true
     },
     "rows": [
       {
@@ -597,7 +598,8 @@
       "arrange": true,
       "share": true,
       "move": false,
-      "delete": false
+      "delete": false,
+      "follow": true
     },
     "rows": [
       {
@@ -1182,7 +1184,8 @@
       "arrange": false,
       "share": false,
       "move": false,
-      "delete": false
+      "delete": false,
+      "follow": true
     },
     "rows": [
       {

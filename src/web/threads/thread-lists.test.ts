@@ -28,6 +28,7 @@ function item(
       failed: null,
       lastSeenSeq: 0,
       needsYou: false,
+      following: true,
     },
     status: "unread",
     ...changes,

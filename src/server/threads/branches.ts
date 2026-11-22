@@ -10,6 +10,7 @@ import type { Tools } from "@/server/tools/registry.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Models } from "@/server/models/service.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
+import type { PostListener } from "@/server/queue/posts.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
 import type { Space } from "@/server/spaces/service.ts";
 import type { Signals } from "@/server/sync/signals.ts";
@@ -50,6 +51,8 @@ export interface BranchesOptions {
   // Whether the thread is a retired subagent's, which nobody posts in.
   retired: (thread: Thread) => Promise<boolean>;
   signals: Pick<Signals, "wake">;
+  // Hears of a message edited and sent again, in the write that stores it, as a post is heard of.
+  posted?: PostListener;
 }
 
 // The branch read, what the reader may do from its rows and which of them have versions.
@@ -62,8 +65,19 @@ export interface BranchHistory {
 export type Branches = ReturnType<typeof createBranches>;
 
 export function createBranches(options: BranchesOptions) {
-  const { threads, transcripts, access, log, queue, execution, models, tools, retired, signals } =
-    options;
+  const {
+    threads,
+    transcripts,
+    access,
+    log,
+    queue,
+    execution,
+    models,
+    tools,
+    retired,
+    signals,
+    posted,
+  } = options;
 
   // The thread's branch with the id, or its current one when none is named.
   async function branchIn(thread: Thread, branchId?: string) {
@@ -294,6 +308,7 @@ export function createBranches(options: BranchesOptions) {
                 quietly: true,
               },
             );
+            await posted?.({ by: principal.userId, threadId: id, seq: event.seq });
             if (!input) return made.id;
             edited = { ...input, seq: event.seq };
           }

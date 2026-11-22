@@ -5,7 +5,7 @@ import { agentThread } from "@/server/testing/agent-thread.ts";
 import { setup } from "@/server/testing/workspace.ts";
 
 // Ada's space with threads made straight in the store, titled as given, each newer than the last
-// unless `at` gives them the same time.
+// unless `at` gives them the same time; Ada and Grace follow each.
 async function space() {
   const workspace = setup();
   const ada = await workspace.signUp("Ada Lovelace", "ada@example.com");
@@ -23,6 +23,8 @@ async function space() {
       createdBy: ada.userId,
     });
     await workspace.threadStore.update(made.id, { title });
+    for (const reader of [ada, grace])
+      await workspace.followStore.set(reader.userId, made.id, true);
     clock += 1000;
     await workspace.db.execute(
       sql`update thread set updated_at = ${new Date(at || clock)} where id = ${made.id}`,

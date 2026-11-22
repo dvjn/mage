@@ -71,6 +71,7 @@ describe("a list item", () => {
   it("tells each reader the status the thread has for them, as it goes through each", async () => {
     const w = await world();
     const hedy = await w.guest("Hedy Lamarr", "hedy@example.com");
+    for (const who of [w.ada, w.alan, hedy]) await w.follow(who);
 
     await w.post(w.grace, "// For everyone");
     const written = {
@@ -139,6 +140,7 @@ describe("a list item", () => {
   it("holds the subagents its agent started, each as its own item, and takes in the most pressing status", async () => {
     const w = await world();
     const hedy = await w.guest("Hedy Lamarr", "hedy@example.com");
+    await w.follow(hedy);
     await w.post(w.ada, "Get help");
     await w.asks(
       w.threadId,
@@ -245,6 +247,9 @@ describe("a list's pages", () => {
     await w.post(w.grace, "// News", "steer", news);
     const notes = await another(w, "Quiet notes");
     await w.post(w.ada, "// Mine", "steer", notes);
+    await w.follow(w.ada, true, news);
+    for (const followed of [news, notes]) await w.follow(w.alan, true, followed);
+    await w.follow(hedy);
     return { w, hedy };
   }
 
@@ -364,6 +369,7 @@ describe("the list feed", () => {
 
   it("tells of a post, a run as it starts, waits and ends, a decision, a rename and the reader's own read", async () => {
     const w = await world();
+    await w.follow(w.ada);
     const feed = await w.feed(w.ada);
     await feed.ready();
 

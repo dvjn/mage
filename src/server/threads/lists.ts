@@ -1,9 +1,11 @@
 // Lists of threads for a reader in SQL: each thread with what it holds for them, worked out from
-// its current branch, its active run, the current branch's first, and how far they have seen it,
-// narrowed by text and by status, most
-// recently active first with ties broken by id. A run waiting on a decision shows here as paused;
-// whether the reader may make the decision, which makes it waiting, is not the database's to say. A
-// thread whose subagents wait on a decision may need the reader too.
+// its current branch, its active run, how far they have seen it and whether they follow it,
+// narrowed by text and by status, most recently active first with ties broken by id. Only a thread
+// they follow fails or has something new for them. A run waiting on a decision shows here as
+// paused; whether the reader may make the decision, which makes it waiting, is not the database's
+// to say. A followed thread that waits on a decision, or whose subagents or jobs do, may need the
+// reader. A thread whose subagents are at work shows as working, as the list's status takes theirs
+// in.
 
 import { type SQL, sql } from "drizzle-orm";
 
@@ -45,6 +47,7 @@ export function statused(
                where r.thread_id = t.id and r.status in ('queued', 'running', 'waiting')
                order by r.branch_id = t.current_branch_id desc limit 1) as run_status,
              coalesce(tr.last_seen_seq, 0) as seen,
+             coalesce(tf.following, false) as following,
              ${newest(sql`e.seq`, ["run.failed"])} as failed_seq,
              ${newest(sql`e.seq`, ["run.created"])} as created_seq,
              ${newest(sql`e.seq`, NOTABLE)} as notable_seq,
@@ -52,23 +55,33 @@ export function statused(
              exists (select 1 from subagent c
                        join run hr on hr.thread_id = c.thread_id and hr.status = 'waiting'
                       where c.parent_thread_id = t.id) as subagent_waiting,
+             exists (select 1 from subagent c
+                       join run hr on hr.thread_id = c.thread_id
+                        and hr.status in ('queued', 'running', 'waiting')
+                      where c.parent_thread_id = t.id and c.archived_at is null) as subagent_busy,
              exists (select 1 from call c
                       where c.thread_id = t.id and c.background and c.status = 'waiting') as job_waiting
              ${columns}
         ${from}
         left join thread_read tr on tr.user_id = ${reader} and tr.thread_id = t.id
+        left join thread_follow tf on tf.user_id = ${reader} and tf.thread_id = t.id
        where ${where}
     ),
     statused as (
       select *,
              case
-               when failed_seq > coalesce(created_seq, 0) and failed_seq > seen then 'failed'
+               when following and failed_seq > coalesce(created_seq, 0) and failed_seq > seen
+                 then 'failed'
                when run_status = 'waiting' then 'paused'
                when run_status is not null then 'working'
-               when notable_seq > seen and (notable_by is null or notable_by <> ${reader})
+               when subagent_busy then 'working'
+               when following and notable_seq > seen
+                    and (notable_by is null or notable_by <> ${reader})
                  then 'unread'
                else 'read'
-             end as status
+             end as status,
+             following and (run_status = 'waiting' or subagent_waiting or job_waiting)
+               as may_need
         from listed
     )`;
 }
@@ -79,7 +92,7 @@ export function kept(filter: ThreadListFilter, ...fields: SQL[]) {
     filter.show === "unread"
       ? sql`status = 'unread'`
       : filter.show === "maybe-needs-you"
-        ? sql`(status = 'failed' or run_status = 'waiting' or subagent_waiting or job_waiting)`
+        ? sql`(status = 'failed' or may_need)`
         : sql`1 = 1`;
   return sql`${show} and ${containing(filter.text, ...fields)}`;
 }

@@ -1,0 +1,37 @@
+// Which threads each person follows: only what happens in a thread they follow needs them or is new
+// to them. They follow or stop following it themselves, and sending a message there follows it. A
+// subagent's thread goes by the thread whose agent started it.
+
+import type { Signals } from "@/server/sync/signals.ts";
+import type { Reader as AccessReader } from "@/server/access/access.ts";
+
+import type { ThreadFollowStore } from "./follow-store.ts";
+
+export interface FollowsOptions {
+  store: ThreadFollowStore;
+  signals: Pick<Signals, "changed">;
+}
+
+export type Follows = ReturnType<typeof createFollows>;
+
+export function createFollows(options: FollowsOptions) {
+  const { store, signals } = options;
+  return {
+    // Those of the threads named the person follows.
+    of: async (userId: string, threadIds: string[]) => store.of(userId, threadIds),
+
+    // Records whether the reader follows the thread, and tells their feeds when that changed.
+    async set(reader: Pick<AccessReader, "principal" | "thread">, following: boolean) {
+      const { principal, thread } = reader;
+      if (await store.set(principal.userId, thread.id, following)) {
+        signals.changed({ threadId: thread.id, follow: { userId: principal.userId } });
+      }
+      return { following };
+    },
+
+    // The author of a post follows its thread, in the write that stores it, which tells their feeds.
+    posted: async (post: { by: string; threadId: string }) => {
+      await store.set(post.by, post.threadId, true);
+    },
+  };
+}

@@ -11,8 +11,9 @@ import { EventEmitter } from "node:events";
 import type { Logger } from "@/server/kernel/logger.ts";
 
 // A thread whose list entry may read differently now; with `read`, only that someone saw it up to
-// a seq; with `gone`, it was deleted from the space, whose members and its guests may hold it;
-// with `tasks`, only its task list changed; with `rows`, only what its rows show.
+// a seq; with `follow`, only whether that person follows it; with `gone`, it was deleted from the
+// space, whose members and its guests may hold it; with `tasks`, only its task list changed; with
+// `rows`, only what its rows show.
 export interface ThreadChange {
   threadId: string;
   tasks?: true;
@@ -21,6 +22,7 @@ export interface ThreadChange {
   // Only what its activity tray shows changed, as an owner deciding what the thread proposed does.
   activity?: true;
   read?: { userId: string; seq: number };
+  follow?: { userId: string };
   gone?: { spaceId: string };
 }
 

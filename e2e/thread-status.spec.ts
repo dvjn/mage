@@ -72,6 +72,18 @@ function sidebarRow(page: Page, title: string) {
     .filter({ hasText: title });
 }
 
+// Picks the item in the thread's row's More menu in the sidebar.
+async function fromRow(page: Page, title: string, item: string) {
+  await page.getByRole("button", { name: `More for ${title}` }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+// Picks the item in the open thread's More menu in its header.
+async function fromHeader(page: Page, item: string) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
 function needsYou(page: Page) {
   return page.getByRole("list", { name: "Needs you" });
 }
@@ -88,6 +100,7 @@ test("opening a thread clears what is new for that person only", async ({
   await joinSpaceOf(adaEmail, graceEmail, "messager");
 
   await grace.goto(page.url());
+  await fromRow(grace, "// Engines", "Follow");
   await expect(sidebarRow(grace, "Engines")).toHaveAttribute("data-status", "unread");
   await expect(sidebarRow(page, "Engines")).toHaveAttribute("data-status", "read");
 
@@ -207,6 +220,10 @@ test("a shared thread shows its status in the same row, also on a phone", async 
   await signUp(hedy, "Hedy Lamarr");
   await hedy.goto(url);
   await expect(hedy.locator("[data-slot=breadcrumb-page]")).toContainText("Gears");
+  await fromHeader(hedy, "Follow");
+  await hedy.getByRole("button", { name: "More", exact: true }).click();
+  await expect(hedy.getByRole("menuitem", { name: "Unfollow" })).toBeVisible();
+  await hedy.keyboard.press("Escape");
   await hedy.goto("/shared");
   const row = hedy
     .getByRole("table", { name: "Shared threads" })
@@ -219,4 +236,36 @@ test("a shared thread shows its status in the same row, also on a phone", async 
   await expect(row.getByRole("img", { name: "New messages" })).toBeVisible();
   await expect(row).toContainText("Ada Lovelace's Space");
   await expect(row).not.toContainText("Another note");
+});
+
+test("only a thread the person follows comes to their unread threads", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const adaEmail = await signUp(page, "Ada Lovelace");
+  const spaceId = spaceIdOf(page);
+  const threadUrl = await startThread(page, "// Pistons");
+  const grace = await someoneElse(browser, testInfo.parallelIndex);
+  const graceEmail = await signUp(grace, "Grace Hopper");
+  await joinSpaceOf(adaEmail, graceEmail, "messager");
+  await grace.goto(page.url());
+  const unread = grace.getByRole("list", { name: "Unread" });
+
+  await openThread(page, threadUrl, "Pistons");
+  await write(page, "// One");
+  await expect(sidebarRow(grace, "Pistons")).toHaveAttribute("data-status", "read");
+
+  await fromRow(grace, "// Pistons", "Follow");
+  await write(page, "// Two");
+  await expect(unread).toContainText("Pistons");
+
+  await openThread(grace, threadUrl, "Pistons");
+  await fromHeader(grace, "Unfollow");
+  await grace.getByRole("button", { name: "More", exact: true }).click();
+  await expect(grace.getByRole("menuitem", { name: "Follow" })).toBeVisible();
+  await grace.keyboard.press("Escape");
+  await grace.goto(`/s/${spaceId}`);
+  await write(page, "// Three");
+  await expect(sidebarRow(grace, "Pistons")).toHaveAttribute("data-status", "read");
+  await expect(unread).toHaveCount(0);
 });

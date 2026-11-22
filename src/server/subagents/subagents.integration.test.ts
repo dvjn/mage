@@ -991,6 +991,7 @@ describe("subagents", () => {
       independent: false,
     });
     await workspace.toolSettings.setInOrg(ada.orgId, ["thread.rename"], policy.id);
+    await workspace.follow(ada.cookie, thread.id);
     await start();
     await post(grace, "Rename the subagent's thread");
     await calls(thread.id, ["subagents.start", { name: "Namer", task: "Rename your thread" }]);
@@ -1360,6 +1361,7 @@ describe("subagents", () => {
       independent: false,
     });
     await workspace.toolSettings.setInOrg(ada.orgId, ["thread.rename"], policy.id);
+    await workspace.follow(ada.cookie, thread.id);
     await start();
     await post(grace, "Rename the subagent's thread");
     await calls(thread.id, ["subagents.start", { name: "Namer", task: "Rename your thread" }]);

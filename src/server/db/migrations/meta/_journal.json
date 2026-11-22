@@ -176,6 +176,13 @@
       "when": 1795126098517,
       "tag": "0024_user_handle",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795389496603,
+      "tag": "0025_thread_follow",
+      "breakpoints": true
     }
   ]
 }

@@ -208,6 +208,7 @@
     "PUT /api/v1/spaces/:id/tool-policies/:policyId",
     "PUT /api/v1/spaces/:id/toolsets/:toolsetId",
     "PUT /api/v1/spaces/:id/toolsets/:toolsetId/options/:option",
+    "PUT /api/v1/threads/:id/follow",
     "PUT /api/v1/threads/:id/group-guests/:groupId/role",
     "PUT /api/v1/threads/:id/guests/:userId/role",
     "PUT /api/v1/threads/:id/invites/:inviteId/role",
@@ -7287,6 +7288,9 @@
         },
         "delete": {
           "type": "boolean"
+        },
+        "follow": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -7294,7 +7298,8 @@
         "arrange",
         "share",
         "move",
-        "delete"
+        "delete",
+        "follow"
       ]
     },
     "threads/detail.ts#threadDefaultsSchema": {
@@ -7371,6 +7376,9 @@
         },
         "can": {
           "$ref": "threads/detail.ts#threadCanSchema"
+        },
+        "following": {
+          "type": "boolean"
         },
         "levels": {
           "type": "object",
@@ -7546,6 +7554,7 @@
         "access",
         "archived",
         "can",
+        "following",
         "levels",
         "tools",
         "defaults",
@@ -7575,6 +7584,9 @@
         },
         "can": {
           "$ref": "threads/detail.ts#threadCanSchema"
+        },
+        "following": {
+          "type": "boolean"
         },
         "levels": {
           "type": "object",
@@ -7699,6 +7711,7 @@
         "access",
         "archived",
         "can",
+        "following",
         "levels",
         "tools",
         "defaults",
@@ -10814,6 +10827,9 @@
         },
         "needsYou": {
           "type": "boolean"
+        },
+        "following": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -10822,7 +10838,8 @@
         "lastNotableBy",
         "failed",
         "lastSeenSeq",
-        "needsYou"
+        "needsYou",
+        "following"
       ]
     },
     "threads/list.ts#threadStatusSchema": {
@@ -10908,6 +10925,18 @@
       },
       "required": [
         "runId"
+      ]
+    },
+    "threads/requests.ts#threadFollowSchema": {
+      "$id": "threads/requests.ts#threadFollowSchema",
+      "type": "object",
+      "properties": {
+        "following": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "following"
       ]
     },
     "threads/requests.ts#threadMoveSchema": {

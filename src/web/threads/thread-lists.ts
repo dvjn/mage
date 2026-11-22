@@ -23,7 +23,7 @@ import { apiClient } from "@/web/api/api-client";
 import { sharedThreadsQuery } from "@/web/guests/queries";
 import { checkServer, useOnline } from "@/web/lib/online";
 import { tabOrg } from "@/web/lib/org-tab";
-import { spaceThreadsQuery } from "@/web/threads/queries";
+import { spaceThreadsQuery, threadQuery } from "@/web/threads/queries";
 
 type Listed = { id: string; updatedAt: string; standing: ThreadStanding; status: ThreadStatus };
 
@@ -103,6 +103,11 @@ export async function markRead(queryClient: QueryClient, threadId: string, seq: 
 }
 
 function patchThread(queryClient: QueryClient, thread: ThreadListItem, shared: boolean) {
+  // Whether they follow it, as they may have chosen in another tab, shows in its open menu too.
+  const { following } = thread.standing;
+  queryClient.setQueryData(threadQuery(thread.id).queryKey, (current) =>
+    current && current.following !== following ? { ...current, following } : current,
+  );
   // A page's rows and their order depend on its search and filters, so the server reads it again.
   void queryClient.invalidateQueries({
     queryKey: ["thread-pages", shared ? "shared" : thread.spaceId],

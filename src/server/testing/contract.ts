@@ -188,6 +188,11 @@ export async function world(
       return { status: res.status, body: (await res.json()) as { id?: string; error?: string } };
     },
 
+    // Has the person follow the thread, or with `following` false, stop following it.
+    async follow(who: Person, following = true, threadId = thread) {
+      await base.follow(who.cookie, threadId, following);
+    },
+
     // Acts on the thread or one of its parts, answering the status.
     async act(who: Person, method: string, path: string, body?: object, threadId = thread) {
       const res = await api(method, `/threads/${threadId}${path}`, who.cookie, body);

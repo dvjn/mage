@@ -155,10 +155,10 @@ export interface ThreadStore {
   }): Promise<Thread>;
   find(id: string): Promise<Thread | null>;
   // The threads in the spaces, or under the threads, that changed at or after `since`, or that
-  // the person read then, each with the stamp of its last change or read; and the time from which
-  // to ask again: the database's time now, or the start of the oldest transaction still open, whose
-  // writes are stamped with it but seen only once it commits, though no further back than
-  // `heldAtMost` milliseconds.
+  // the person read, followed or stopped following then, each with the stamp of its last change,
+  // read or follow; and the time from which to ask again: the database's time now, or the start of
+  // the oldest transaction still open, whose writes are stamped with it but seen only once it
+  // commits, though no further back than `heldAtMost` milliseconds.
   changedSince(input: {
     spaceIds: readonly string[];
     threadIds: readonly string[];

@@ -16,6 +16,7 @@ import type { SpaceRole } from "@/server/spaces/service.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import type { NewEvent, ThreadStore } from "@/server/threads/types.ts";
 import type { ThreadReadStore } from "@/server/views/read-store.ts";
+import type { ThreadFollowStore } from "@/server/views/follow-store.ts";
 import {
   type ActorSummary,
   type AnyThreadEvent,
@@ -32,6 +33,7 @@ export interface SeedOptions {
   threads: Pick<ThreadStore, "create" | "listInSpace">;
   guests: Pick<GuestStore, "grant">;
   reads: Pick<ThreadReadStore, "mark">;
+  follows: Pick<ThreadFollowStore, "set">;
   log: ThreadLog;
   // Fill the rows of the inputs and the calls in a log copied in.
   queue: Pick<Queue, "fromLog">;
@@ -87,7 +89,16 @@ function renamed(value: unknown, names: ReadonlyMap<string, string>, ids = false
   return value;
 }
 
-export function createSeed({ db, threads, guests, reads, log, queue, calls }: SeedOptions) {
+export function createSeed({
+  db,
+  threads,
+  guests,
+  reads,
+  follows,
+  log,
+  queue,
+  calls,
+}: SeedOptions) {
   // When the last thread added here was made; each one added after it is newer by a time of its
   // own, so lists sorted by it come out the same every time.
   let lastAdded = 0;
@@ -205,6 +216,8 @@ export function createSeed({ db, threads, guests, reads, log, queue, calls }: Se
       });
       await queue.fromLog(thread.id);
       await reads.mark(home.userId, thread.id, input.count);
+      // Whoever wrote in it follows it.
+      for (const author of new Set(authors)) await follows.set(author, thread.id, true);
       return { threadId: thread.id };
     },
 
@@ -246,6 +259,14 @@ export function createSeed({ db, threads, guests, reads, log, queue, calls }: Se
         await queue.fromLog(thread.id);
         await calls.fromLog(thread.id);
       });
+      // Its owner follows it, and so does whoever wrote in it.
+      const writers = input.events.flatMap((event) => {
+        const actor = renamed(event.actor, names) as ActorSummary;
+        return event.type === "message" && actor.kind === "user" ? [actor.userId] : [];
+      });
+      for (const writer of new Set([home.userId, ...writers])) {
+        await follows.set(writer, thread.id, true);
+      }
       return { threadId: thread.id, ids };
     },
 

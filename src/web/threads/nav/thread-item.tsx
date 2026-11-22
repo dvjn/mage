@@ -1,7 +1,8 @@
-// A thread's row in the sidebar, with a menu to rename or delete it for those the server lets. A
-// thread whose agent started subagents has a caret on its row that shows them beneath it as
-// rows of their own: open once one of them works, waits or is open, and folded otherwise, until the
-// person chooses; retired subagents stay out of the list, reached from the thread.
+// A thread's row in the sidebar, with a menu to follow it or stop following it, and to rename or
+// delete it for those the server lets. A thread whose agent started subagents has a caret on its
+// row that shows them beneath it as rows of their own: open once one of them works, waits or is
+// open, and folded otherwise, until the person chooses; retired subagents stay out of the list,
+// reached from the thread.
 
 import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
@@ -10,6 +11,7 @@ import { memo, type ReactNode, useReducer } from "react";
 import type { ListedSubagent, ThreadListItem } from "@/shared/threads/list.ts";
 import { MoreMenu } from "@/web/components/more-menu";
 import { SidebarMenuAction, SidebarMenuSub, useSidebar } from "@/web/components/ui/sidebar";
+import { useFollowThread } from "@/web/threads/mutations";
 import { useNav } from "@/web/threads/nav/nav-context";
 import { ThreadMenuItems } from "@/web/threads/thread-menu-items";
 import { ThreadRow } from "@/web/threads/thread-row";
@@ -72,6 +74,9 @@ export const ThreadItem = memo(function ThreadItem({
   activeSubagent: string | undefined;
 }) {
   const nav = useNav();
+  const follow = useFollowThread();
+  const { following } = thread.standing;
+  const setFollowing = (to: boolean) => () => follow.mutate({ id: thread.id, following: to });
   const subagents = (thread.subagents ?? []).filter((subagent) => subagent.state !== "archived");
   const busy = subagents.some(
     (subagent) =>
@@ -107,16 +112,14 @@ export const ThreadItem = memo(function ThreadItem({
             />
           </button>
         )}
-        {(nav.can.post || nav.can.remove) && (
-          <ItemMenu name={thread.title} besideCaret={subagents.length > 0}>
-            <ThreadMenuItems
-              onRename={nav.can.post ? () => nav.act({ kind: "rename-thread", thread }) : undefined}
-              onDelete={
-                nav.can.remove ? () => nav.act({ kind: "delete-thread", thread }) : undefined
-              }
-            />
-          </ItemMenu>
-        )}
+        <ItemMenu name={thread.title} besideCaret={subagents.length > 0}>
+          <ThreadMenuItems
+            onFollow={following ? undefined : setFollowing(true)}
+            onUnfollow={following ? setFollowing(false) : undefined}
+            onRename={nav.can.post ? () => nav.act({ kind: "rename-thread", thread }) : undefined}
+            onDelete={nav.can.remove ? () => nav.act({ kind: "delete-thread", thread }) : undefined}
+          />
+        </ItemMenu>
       </ThreadRow>
       {open && (
         <li aria-label={`Subagents of ${thread.title}`}>

@@ -1587,8 +1587,10 @@ describe("thread lists", () => {
       thread,
       toolSettings,
       policy,
+      follow,
     } = await toolThread();
     await toolSettings.setInSpace(space.id, ["thread.rename"], (await policy()).id);
+    await follow(hedy.cookie, thread.id);
     await start();
     await post(ada, "Rename it");
     await calls(["thread.rename", { title: "Looms" }]);

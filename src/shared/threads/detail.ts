@@ -54,6 +54,7 @@ export const threadCanSchema = z.object({
   share: z.boolean(),
   move: z.boolean(),
   delete: z.boolean(),
+  follow: z.boolean(),
 });
 
 export type ThreadCan = z.infer<typeof threadCanSchema>;
@@ -74,6 +75,8 @@ export const threadHeadSchema = z.object({
   // Its space is archived: it can be read, moved out and deleted, nothing more.
   archived: z.boolean(),
   can: threadCanSchema,
+  // Whether the reader follows it, or for a subagent's thread, the thread that started it.
+  following: z.boolean(),
   // The reader's level for each tool here: whether they may run it, and so decide on its calls.
   levels: z.record(z.string(), z.enum(["run", "approve"])),
   // Every tool's definition, by which its calls show.

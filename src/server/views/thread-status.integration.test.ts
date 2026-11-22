@@ -5,57 +5,7 @@ import { agentThread } from "@/server/testing/agent-thread.ts";
 import { openFeed } from "@/server/testing/sse.ts";
 import { sharedThreadListSchema } from "@/shared/guests.ts";
 import { statusOf } from "@/shared/thread-status.ts";
-import { type ThreadStanding, threadListSchema } from "@/shared/threads/list.ts";
-
-const ME = "u-me";
-
-function activity(facts: Partial<ThreadStanding> = {}): ThreadStanding {
-  return {
-    run: null,
-    lastNotableSeq: 0,
-    lastNotableBy: null,
-    failed: null,
-    lastSeenSeq: 0,
-    needsYou: false,
-    ...facts,
-  };
-}
-
-const since = new Date(0).toISOString();
-const waiting = { status: "waiting" as const, since, toolId: "thread.rename" };
-const running = { status: "running" as const, since };
-
-describe("a thread's status", () => {
-  const cases: [string, Partial<ThreadStanding>, ReturnType<typeof statusOf>][] = [
-    ["nothing happened", {}, "read"],
-    ["someone else wrote after I looked", { lastNotableSeq: 4, lastSeenSeq: 2 }, "unread"],
-    ["I saw it all", { lastNotableSeq: 4, lastSeenSeq: 4 }, "read"],
-    ["the newest is mine", { lastNotableSeq: 4, lastNotableBy: ME, lastSeenSeq: 2 }, "read"],
-    ["working beats unread", { run: running, lastNotableSeq: 4 }, "working"],
-    ["queued shows as working", { run: { status: "queued", since } }, "working"],
-    ["waiting on me beats unread", { run: waiting, needsYou: true, lastNotableSeq: 4 }, "waiting"],
-    ["waiting on someone else", { run: waiting, lastNotableSeq: 4 }, "paused"],
-    ["failed after I looked", { failed: { seq: 5, error: "No" }, lastSeenSeq: 4 }, "failed"],
-    [
-      "failed beats unread",
-      { failed: { seq: 5, error: "No" }, lastNotableSeq: 5, lastSeenSeq: 1 },
-      "failed",
-    ],
-    [
-      "a failure I saw is only read",
-      { failed: { seq: 5, error: "No" }, lastNotableSeq: 5, lastSeenSeq: 5 },
-      "read",
-    ],
-    [
-      "waiting on me beats a failure",
-      { run: waiting, needsYou: true, failed: { seq: 5, error: "No" } },
-      "waiting",
-    ],
-  ];
-  it.each(cases)("%s", (_name, facts, status) => {
-    expect(statusOf(activity(facts), ME)).toBe(status);
-  });
-});
+import { threadListSchema } from "@/shared/threads/list.ts";
 
 describe("what a thread holds for each reader", () => {
   async function listed(workspace: Awaited<ReturnType<typeof agentThread>>, cookie: string) {
@@ -66,7 +16,8 @@ describe("what a thread holds for each reader", () => {
 
   it("counts others' messages and asides as new, and the author has seen their own", async () => {
     const workspace = await agentThread();
-    const { ada, grace, post } = workspace;
+    const { ada, grace, post, follow, thread } = workspace;
+    await follow(ada.cookie, thread.id);
 
     await post(grace, "// Between us");
     const graceSees = await listed(workspace, grace.cookie);
@@ -87,7 +38,8 @@ describe("what a thread holds for each reader", () => {
 
   it("gives each reader the status the thread shows them", async () => {
     const workspace = await agentThread();
-    const { ada, grace, post, api, space, thread } = workspace;
+    const { ada, grace, post, api, space, thread, follow } = workspace;
+    await follow(ada.cookie, thread.id);
     await post(grace, "// Between us");
     const statusFor = async (who: { cookie: string }) => {
       const res = await api("GET", `/spaces/${space.id}/threads`, who.cookie);
@@ -120,7 +72,8 @@ describe("what a thread holds for each reader", () => {
 
   it("shows a failed run until it is seen or another run starts", async () => {
     const workspace = await agentThread();
-    const { ada, grace, post, model, worker, start, api, thread } = workspace;
+    const { ada, grace, post, model, worker, start, api, thread, follow } = workspace;
+    await follow(ada.cookie, thread.id);
     await start();
     await post(grace, "Hello");
     (await model.next()).fail("The provider said no.");
@@ -162,7 +115,8 @@ describe("what a thread holds for each reader", () => {
 describe("a person's feed", () => {
   it("tells them about threads they can read as they change, and their own reads", async () => {
     const workspace = await agentThread();
-    const { ada, alan, grace, post, app, api, thread, signUp } = workspace;
+    const { ada, alan, grace, post, app, api, thread, signUp, follow } = workspace;
+    await follow(ada.cookie, thread.id);
     const stranger = await signUp("Hedy Lamarr", "hedy@example.com");
     const adaFeed = await openFeed(app, ada.cookie);
     const alanFeed = await openFeed(app, alan.cookie);

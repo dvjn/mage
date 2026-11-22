@@ -219,6 +219,7 @@ describe("a reader following a thread", () => {
 describe("a reader's list feed", () => {
   it("is told of a thread that changed on an instance this one did not hear at its next beat, while no gap is told", async () => {
     const w = await world();
+    await w.follow(w.ada);
     const other = await w.deaf();
     const feed = await w.feed(w.ada);
     await feed.ready();

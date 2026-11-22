@@ -4,6 +4,8 @@
 import {
   ArchiveRestoreIcon,
   ArrowRightLeftIcon,
+  BellIcon,
+  BellOffIcon,
   LinkIcon,
   PencilIcon,
   Trash2Icon,
@@ -12,21 +14,37 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/web/components/ui/dropdown-menu";
 
 export function ThreadMenuItems({
+  onFollow,
+  onUnfollow,
   onUnarchive,
   onRename,
   onMove,
   onCopyLink,
   onDelete,
 }: {
+  onFollow?: () => void;
+  onUnfollow?: () => void;
   onUnarchive?: () => void;
   onRename?: () => void;
   onMove?: () => void;
   onCopyLink?: () => void;
   onDelete?: () => void;
 }) {
-  const others = onUnarchive || onRename || onMove || onCopyLink;
+  const others = onFollow || onUnfollow || onUnarchive || onRename || onMove || onCopyLink;
   return (
     <>
+      {onFollow && (
+        <DropdownMenuItem onClick={onFollow}>
+          <BellIcon />
+          Follow
+        </DropdownMenuItem>
+      )}
+      {onUnfollow && (
+        <DropdownMenuItem onClick={onUnfollow}>
+          <BellOffIcon />
+          Unfollow
+        </DropdownMenuItem>
+      )}
       {onUnarchive && (
         <DropdownMenuItem onClick={onUnarchive}>
           <ArchiveRestoreIcon />

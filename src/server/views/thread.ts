@@ -58,6 +58,7 @@ import { rowActions } from "@/server/threads/history.ts";
 import type { Transcripts } from "@/server/threads/transcripts.ts";
 
 import type { Needs } from "./needs.ts";
+import type { Follows } from "./follows.ts";
 import type { Reads } from "./reads.ts";
 import type { Activity } from "./activity.ts";
 import { threadSummary } from "@/server/threads/threads.ts";
@@ -78,6 +79,7 @@ export interface ThreadViewsOptions {
   retired: (thread: Thread) => Promise<boolean>;
   needs: Pick<Needs, "of" | "waitsFor">;
   reads: Pick<Reads, "seen">;
+  follows: Pick<Follows, "of">;
   activity: Pick<Activity, "of">;
   // The traceparent of a run's span while it runs, which its readers' traces link to; none while
   // tracing is off.
@@ -267,6 +269,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
     retired,
     needs,
     reads,
+    follows,
     activity,
     tools,
     subagents,
@@ -324,6 +327,9 @@ export function createThreadViews(options: ThreadViewsOptions) {
       share: may.can("share"),
       move: may.can("move"),
       delete: may.can("delete"),
+      // Anyone who reads a thread may follow it, outside an archived space; a subagent's goes by
+      // the thread that started it.
+      follow: !thread.rootThreadId && !may.space?.archived,
     };
   }
 
@@ -731,6 +737,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
       access: via,
       archived: !!space?.archived,
       can: await canIn(principal, thread, read),
+      following: (await follows.of(principal.userId, [thread.id])).has(thread.id),
       levels: shown?.levels ?? {},
       tools: shown?.definitions ?? [],
       defaults: { ...defaults, used: used && { ...used.used, effort: used.effort } },

@@ -1,6 +1,6 @@
 // Changes to threads: starting one, posting to it and changing or withdrawing a waiting message,
 // stopping and retrying its runs, deciding on and answering its tool calls, its model and effort,
-// and renaming, moving to another space, and deleting it. What they change in the
+// following it, and renaming, moving to another space, and deleting it. What they change in the
 // thread's rows arrives with its live stream; a failure that only an action of the moment can show
 // goes to a toast. Starting a thread, posting, retrying, deciding and answering are traced while
 // tracing is on.
@@ -284,6 +284,27 @@ export function useMoveThreadToSpace(thread: { id: string; spaceId: string }) {
         queryClient.invalidateQueries({ queryKey: ["spaces", thread.spaceId] }),
         queryClient.invalidateQueries({ queryKey: ["spaces", spaceId] }),
       ]),
+  });
+}
+
+// Follows the thread or stops following it. The open thread's menu says so at once; the lists hear
+// it from the feed.
+export function useFollowThread() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: async ({ id, following }: { id: string; following: boolean }) => {
+      const res = await apiClient.v1.threads[":id"].follow.$put({
+        param: { id },
+        json: { following },
+      });
+      if (!res.ok) throw new Error(await errorOf(res));
+    },
+    onSuccess: (_, { id, following }) =>
+      queryClient.setQueryData(threadQuery(id).queryKey, (current) =>
+        current ? { ...current, following } : current,
+      ),
+    onError: (failed) => toast(failed.message),
   });
 }
 

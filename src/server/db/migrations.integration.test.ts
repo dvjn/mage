@@ -895,4 +895,48 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("migrations on existing data", (
       ]);
     });
   });
+
+  // Ada wrote in a thread and in a subagent's under it, Grace only in the subagent's, Alan read
+  // both and wrote nothing; a person who has gone wrote in it too, and a notice came there. Alan
+  // forked it, which copied Ada's message, and then wrote in the fork.
+  it("have everyone who wrote in a thread, or in a subagent's under it, follow it", async () => {
+    await scratch(async (db) => {
+      const before = Array.from({ length: 25 }, (_, n) => String(n).padStart(4, "0"));
+      for (const statement of statements(...before)) await db.query(statement);
+      await db.query("set session_replication_role = replica");
+      await db.query(
+        `insert into "user" (id, name, email)
+         values ('ada', 'Ada', 'ada@example.com'), ('grace', 'Grace', 'grace@example.com'),
+                ('alan', 'Alan', 'alan@example.com')`,
+      );
+      await db.query(
+        `insert into thread (id, space_id, current_branch_id, root_thread_id)
+         values ('T', 'S', 'T', null), ('U', 'S', 'U', 'T'), ('F', 'S', 'F', null)`,
+      );
+      await db.query(
+        `insert into thread_event (id, thread_id, branch_id, seq, type, actor_kind, actor_user_id, data)
+         values ('e1', 'T', 'T', 1, 'message', 'user', 'ada', '{}'),
+                ('e2', 'T', 'T', 2, 'message', 'user', 'ada', '{}'),
+                ('e3', 'T', 'T', 3, 'message', 'user', 'gone', '{}'),
+                ('e4', 'T', 'T', 4, 'notice', 'agent', null, '{}'),
+                ('e5', 'U', 'U', 1, 'message', 'user', 'grace', '{}'),
+                ('e6', 'U', 'U', 2, 'message', 'user', 'ada', '{}'),
+                ('f1', 'F', 'F', 1, 'message', 'user', 'ada', '{}'),
+                ('f2', 'F', 'F', 2, 'thread.forked', 'user', 'alan', '{}'),
+                ('f3', 'F', 'F', 3, 'message', 'user', 'alan', '{}')`,
+      );
+      await db.query("set session_replication_role = default");
+
+      for (const statement of statements("0025")) await db.query(statement);
+
+      const follows = await db.query(
+        `select user_id, thread_id, following from thread_follow order by thread_id, user_id`,
+      );
+      expect(follows.rows).toEqual([
+        { user_id: "alan", thread_id: "F", following: true },
+        { user_id: "ada", thread_id: "T", following: true },
+        { user_id: "grace", thread_id: "T", following: true },
+      ]);
+    });
+  });
 });

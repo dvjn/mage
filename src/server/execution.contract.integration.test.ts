@@ -558,6 +558,7 @@ describe("a person's stop where the agent started subagents", () => {
 describe("trying again", () => {
   it("runs a failed run's input again, when a person asks", async () => {
     const w = await world();
+    await w.follow(w.grace);
     await w.post(w.ada, "Go");
     (await w.next(w.threadId)).fail("boom");
     await w.settled();

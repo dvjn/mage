@@ -78,9 +78,12 @@ test("a viewer sees no write actions, and a failed delete says why in its dialog
   await expect(alan.getByRole("group", { name: "Joined spaces" })).toContainText("View");
   await alan.keyboard.press("Escape");
   await expect(sidebar(alan).getByRole("button", { name: "New thread" })).toHaveCount(0);
-  await expect(
-    sidebar(alan).getByRole("button", { name: "More for How do engines compute?" }),
-  ).toHaveCount(0);
+  // The row's menu offers a viewer only to follow the thread.
+  await sidebar(alan).getByRole("button", { name: "More for How do engines compute?" }).click();
+  await expect(alan.getByRole("menuitem", { name: "Follow" })).toBeVisible();
+  await expect(alan.getByRole("menuitem", { name: "Rename" })).toHaveCount(0);
+  await expect(alan.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+  await alan.keyboard.press("Escape");
   await expect(sidebar(alan).getByRole("link", { name: "Space settings" })).toHaveCount(0);
   // The header's menu offers a viewer no rename, move or delete.
   await alan.getByRole("button", { name: "More", exact: true }).click();

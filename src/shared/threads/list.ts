@@ -10,8 +10,9 @@ import { threadSchema } from "@/shared/threads/thread.ts";
 // What a thread holds for one reader: the agent's active run (queued, replying, or waiting for a
 // decision on a tool call, since when and on which tool), its newest notable event (a person's
 // message, a finished reply or a failed run) and who wrote it (null for the agent), its last run's
-// failure while nothing has run since, how far the reader has seen, and whether they may decide on
-// the call the run waits for.
+// failure while nothing has run since, how far the reader has seen, whether they may decide on
+// the call the run waits for, and whether they follow the thread, without which nothing in it needs
+// them or is new to them.
 export const threadStandingSchema = z.object({
   run: z
     .object({
@@ -25,6 +26,7 @@ export const threadStandingSchema = z.object({
   failed: z.object({ seq: z.number().int().positive(), error: z.string() }).nullable(),
   lastSeenSeq: z.number().int().nonnegative(),
   needsYou: z.boolean(),
+  following: z.boolean(),
 });
 
 export type ThreadStanding = z.infer<typeof threadStandingSchema>;

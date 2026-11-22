@@ -15,7 +15,7 @@ import { withSignatures } from "@/server/calls/scripts.ts";
 import { createCallStore } from "@/server/calls/store.ts";
 import { createQueue, type Queue } from "@/server/queue/queue.ts";
 import { createQueueStore } from "@/server/queue/store.ts";
-import { createPosts } from "@/server/queue/posts.ts";
+import { createPosts, type PostListener } from "@/server/queue/posts.ts";
 import { createTasks } from "@/server/tasks/tasks.ts";
 import { createTaskStore } from "@/server/tasks/store.ts";
 import { createSubagentStore } from "@/server/subagents/store.ts";
@@ -91,6 +91,8 @@ import { createActivity } from "@/server/views/activity.ts";
 import { createLists } from "@/server/views/lists.ts";
 import { createNeeds } from "@/server/views/needs.ts";
 import { createThreadReadStore } from "@/server/views/read-store.ts";
+import { createThreadFollowStore } from "@/server/views/follow-store.ts";
+import { createFollows } from "@/server/views/follows.ts";
 import { createReads } from "@/server/views/reads.ts";
 import type { Views } from "@/server/views/routes.ts";
 import { createThreadViews } from "@/server/views/thread.ts";
@@ -121,6 +123,7 @@ export interface SeedDeps {
   threads: ReturnType<typeof createThreadStore>;
   guests: ReturnType<typeof createGuestStore>;
   reads: ReturnType<typeof createThreadReadStore>;
+  follows: ReturnType<typeof createThreadFollowStore>;
   log: ThreadLog;
   queue: Pick<Queue, "fromLog">;
   calls: Pick<Calls, "fromLog">;
@@ -271,6 +274,7 @@ export function compose(deps: ComposeDeps) {
   });
   const guestStore = createGuestStore(db);
   const readStore = createThreadReadStore(db);
+  const followStore = createThreadFollowStore(db);
   const access = createAccess({
     spaceStore,
     spaces,
@@ -631,8 +635,14 @@ export function compose(deps: ComposeDeps) {
     }),
   });
   const reads = createReads({ store: readStore, signals });
-  // The author has seen what they posted.
-  posts.onPosted(async (post) => reads.posted(post));
+  const follows = createFollows({ store: followStore, signals });
+  // A person who sends a message, posted or edited and sent again, has seen what they answered
+  // and follows the thread.
+  const sent: PostListener = async (post) => {
+    await reads.posted(post);
+    await follows.posted(post);
+  };
+  posts.onPosted(sent);
   // A thread opens with what its space's memory holds, and is told it again once compacted.
   posts.opens(async (thread) => memory.opening(thread));
   execution.contribute({ reopens: async (thread) => posts.openingsOf(thread) });
@@ -647,6 +657,7 @@ export function compose(deps: ComposeDeps) {
     tools,
     retired,
     signals,
+    posted: sent,
   });
   const ask: ThreadAsk = (threadId, branchId, rowId) => worker.requestAt(threadId, branchId, rowId);
   const asides = createAsides({
@@ -684,6 +695,7 @@ export function compose(deps: ComposeDeps) {
   });
   const views: Views = {
     reads,
+    follows,
     activity,
     lists: createLists({
       spaces,
@@ -696,6 +708,7 @@ export function compose(deps: ComposeDeps) {
       signals,
       needs,
       reads,
+      follows,
       subagents,
     }),
     thread: createThreadViews({
@@ -710,6 +723,7 @@ export function compose(deps: ComposeDeps) {
       retired,
       needs,
       reads,
+      follows,
       activity,
       tools,
       subagents,
@@ -781,6 +795,7 @@ export function compose(deps: ComposeDeps) {
         threads: threadStore,
         guests: guestStore,
         reads: readStore,
+        follows: followStore,
         log,
         queue,
         calls,
@@ -831,6 +846,7 @@ export function compose(deps: ComposeDeps) {
     settingStore,
     guestStore,
     readStore,
+    followStore,
     toolSettings,
     toolPolicyStore,
     tools,

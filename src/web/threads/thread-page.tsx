@@ -699,6 +699,7 @@ export function ThreadPage() {
           <ThreadMenu
             thread={thread}
             can={can}
+            following={!!detail.data?.following}
             archived={archived}
             onUnarchive={subagent?.canUnarchive ? () => unarchiving.mutate() : undefined}
           />

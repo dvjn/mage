@@ -1,6 +1,6 @@
 // What a reader is shown, as routes: thread lists, the sidebar, search and the shared threads; a
-// thread with its rows and its tray; the live streams of a thread and of the reader's lists; and
-// how far the reader has seen a thread.
+// thread with its rows and its tray; the live streams of a thread and of the reader's lists; how
+// far the reader has seen a thread, and whether they follow it.
 
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -16,11 +16,12 @@ import { activitySeenSchema } from "@/shared/jobs.ts";
 import { pageParams } from "@/shared/paging.ts";
 import type { STREAMS } from "@/shared/streams.ts";
 import { threadPageQuerySchema } from "@/shared/thread-status.ts";
-import { threadReadSchema } from "@/shared/threads/requests.ts";
+import { threadFollowSchema, threadReadSchema } from "@/shared/threads/requests.ts";
 import { rowsQuerySchema } from "@/shared/threads/rows.ts";
 import { threadSearchSchema } from "@/shared/threads/search.ts";
 
 import type { Activity } from "./activity.ts";
+import type { Follows } from "./follows.ts";
 import type { Lists } from "./lists.ts";
 import type { Reads } from "./reads.ts";
 import type { ThreadFollowItem, ThreadViews } from "./thread.ts";
@@ -31,6 +32,7 @@ export interface Views {
   lists: Lists;
   activity: Activity;
   reads: Reads;
+  follows: Follows;
 }
 
 // A followed thread's item as the message the stream sends. Every kind is handled, so a new one
@@ -72,6 +74,8 @@ const branchQuery = validator("query", (value: { branch?: string }) => ({
 }));
 
 const threadRead = jsonBody(threadReadSchema, "seq is required");
+
+const threadFollow = jsonBody(threadFollowSchema, "following is required");
 
 const threadPageQuery = queryOf(threadPageQuerySchema);
 
@@ -297,6 +301,11 @@ export function viewRoutes(options: {
         const { seq } = c.req.valid("json");
         const reader = await access!.require(signedIn(c.var.principal), c.req.param("id"));
         return c.json(await views!.reads.mark(reader, seq), 200);
+      })
+      .put("/v1/threads/:id/follow", threadFollow, async (c) => {
+        const { following } = c.req.valid("json");
+        const reader = await access!.require(signedIn(c.var.principal), c.req.param("id"));
+        return c.json(await views!.follows.set(reader, following), 200);
       })
   );
 }

@@ -53,5 +53,8 @@ export const toolDecisionSchema = z.object({
 // How far into the thread the reader has seen.
 export const threadReadSchema = z.object({ seq: z.number().int().nonnegative() });
 
+// Whether the reader follows the thread.
+export const threadFollowSchema = z.object({ following: z.boolean() });
+
 // The run whose reply to try again.
 export const retrySchema = z.object({ runId: z.string().min(1) });

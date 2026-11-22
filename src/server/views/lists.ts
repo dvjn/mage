@@ -1,10 +1,11 @@
 // The threads a reader's lists show, in a space, among those shared with them, and found by
 // title: each with its model and its provider, who has written in it and what it holds for the
 // reader: what the agent is doing in it, whether they may decide on the call it waits for, its
-// newest notable event, its last run's failure, how far they have seen it, and the one status all
-// that shows them. A subagent's thread is listed under the thread whose agent started it, which
-// takes in the most pressing of its subagents' statuses. The list feed follows those changes for
-// every thread the reader can read. Threads of an archived space stay out of search and the feed.
+// newest notable event, its last run's failure, how far they have seen it, whether they follow it,
+// and the one status all that shows them. A subagent's thread is listed under the thread whose
+// agent started it, which takes in the most pressing of its subagents' statuses. The list feed
+// follows those changes for every thread the reader can read. Threads of an archived space stay
+// out of search and the feed.
 
 import { filterAsync } from "@/server/kernel/async.ts";
 import type { Subagents } from "@/server/subagents/subagents.ts";
@@ -44,6 +45,7 @@ import type {
 
 import { threadSummary } from "@/server/threads/threads.ts";
 import type { Needs } from "./needs.ts";
+import type { Follows } from "./follows.ts";
 import type { Reads } from "./reads.ts";
 
 export interface ListsOptions {
@@ -58,6 +60,7 @@ export interface ListsOptions {
   signals: Signals;
   needs: Pick<Needs, "of" | "standing">;
   reads: Pick<Reads, "seen">;
+  follows: Pick<Follows, "of">;
   // The subagents threads' agents start, when given.
   subagents?: Pick<Subagents, "ofParents">;
   now?: () => Date;
@@ -114,6 +117,7 @@ export function createLists(options: ListsOptions) {
     signals,
     needs,
     reads,
+    follows,
     subagents,
   } = options;
   const now = options.now ?? (() => new Date());
@@ -201,6 +205,8 @@ export function createLists(options: ListsOptions) {
     const facts = await threads.facts(ids);
     const writers = await threads.writers(ids);
     const seen = await reads.seen(userId, ids);
+    // A subagent's thread goes by its root's following.
+    const followed = await follows.of(userId, ids);
     const runOf = new Map(active.map((run) => [run.threadId, run]));
     const waiting = await needs.of({ userId }, ids);
     const under = nested ? await subagentsUnder(userId, list) : new Map<string, ListedSubagent[]>();
@@ -216,6 +222,7 @@ export function createLists(options: ListsOptions) {
           lastNotableBy: fact?.notable?.by ?? null,
           failed: fact?.failed ?? null,
           lastSeenSeq: seen.get(thread.id) ?? 0,
+          following: followed.has(thread.id),
         };
         const subagentsOf = under.get(thread.id);
         const status = statusOf(standing, userId);
@@ -542,6 +549,8 @@ export function createLists(options: ListsOptions) {
       const unsubscribe = signals.onChanged((change) => {
         const { threadId, read, gone } = change;
         if (change.tasks || change.rows || change.activity) return;
+        // Whether someone else follows it changes nothing for them.
+        if (change.follow && change.follow.userId !== principal.userId) return;
         if (read) {
           if (read.userId !== principal.userId) return;
           later(async () => deliver({ kind: "read", threadId, seq: read.seq }));
