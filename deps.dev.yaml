@@ -1,4 +1,5 @@
-# What the dev server depends on: Postgres for its data, and Jaeger keeping its traces in memory.
+# What the dev server depends on: Postgres for its data, Jaeger keeping its traces in memory, and
+# an sshd to add as a host.
 name: mage-dev
 
 services:
@@ -22,6 +23,14 @@ services:
     ports:
       - "16686:16686"
       - "4318:4318"
+
+  # A machine to add as a host; tests reach it as TEST_SSH_URL.
+  sshd:
+    build:
+      context: configs/sshd
+      dockerfile: Containerfile
+    ports:
+      - "4822:22"
 
 volumes:
   postgres:

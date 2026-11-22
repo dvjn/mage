@@ -1,0 +1,29 @@
+# A machine to add as a host while developing and testing: sshd with key login only, `admin` with
+# passwordless sudo and `plain` without, both authorizing the tests' fixed key. Their password is
+# unset rather than locked, so key login works.
+FROM docker.io/library/debian:13-slim
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssh-server sudo procps \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /run/sshd \
+  && ssh-keygen -A
+
+RUN printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' \
+    > /etc/ssh/sshd_config.d/keys-only.conf \
+  && for name in admin plain; do \
+    useradd --create-home --shell /bin/bash "$name" \
+    && usermod -p '*' "$name" \
+    && install -d -m 700 -o "$name" -g "$name" "/home/$name/.ssh"; \
+  done \
+  && echo 'admin ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/admin \
+  && chmod 440 /etc/sudoers.d/admin
+
+COPY authorized_keys /tmp/authorized_keys
+RUN for name in admin plain; do \
+    install -m 600 -o "$name" -g "$name" /tmp/authorized_keys "/home/$name/.ssh/authorized_keys"; \
+  done \
+  && rm /tmp/authorized_keys
+
+EXPOSE 22
+CMD ["/usr/sbin/sshd", "-D", "-e"]

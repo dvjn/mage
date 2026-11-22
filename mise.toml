@@ -113,6 +113,14 @@ run = "pnpm exec vp test run --project integration"
 [tasks."test:pg".env]
 REQUIRE_PG = "1"
 
+[tasks."test:ssh"]
+description = "Run the tests that use a database, with the local sshd as a host, failing without one"
+run = "pnpm exec vp test run --project integration"
+
+[tasks."test:ssh".env]
+TEST_SSH_URL = "ssh://admin@localhost:4822"
+REQUIRE_SSH = "1"
+
 [tasks.e2e]
 description = "Run the browser journeys"
 run = "pnpm e2e"

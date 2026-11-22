@@ -1,8 +1,9 @@
 // Runs once before the tests: migrates an empty database and keeps it where each test's own
 // database starts from. On a real server, when the tests run on one, that is a template database.
 // With REQUIRE_PG set, a run without a real server fails rather than skipping the tests that need
-// one.
+// one; with REQUIRE_SSH set, likewise for a reachable sshd.
 
+import { connect } from "node:net";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,6 +24,7 @@ export default async function setup(project: TestProject) {
   if (process.env.REQUIRE_PG === "1" && !server) {
     throw new Error("REQUIRE_PG is set but TEST_DATABASE_URL names no server.");
   }
+  if (process.env.REQUIRE_SSH === "1") await sshAnswers();
   if (server) return template(project, server);
   const client = new PGlite();
   await migrate(drizzle({ client }), { migrationsFolder: MIGRATIONS });
@@ -33,6 +35,20 @@ export default async function setup(project: TestProject) {
   writeFileSync(file, Buffer.from(await snapshot.arrayBuffer()));
   project.provide("databaseSnapshot", file);
   return () => rmSync(dir, { recursive: true, force: true });
+}
+
+async function sshAnswers() {
+  const url = process.env.TEST_SSH_URL;
+  if (!url) throw new Error("REQUIRE_SSH is set but TEST_SSH_URL names no sshd.");
+  const { hostname, port } = new URL(url);
+  await new Promise<void>((resolve, reject) => {
+    const socket = connect({ host: hostname, port: Number(port || 22) }, () => {
+      socket.end();
+      resolve();
+    }).on("error", (error) =>
+      reject(new Error(`REQUIRE_SSH is set but no sshd answers at ${url}`, { cause: error })),
+    );
+  });
 }
 
 async function template(project: TestProject, server: string) {
