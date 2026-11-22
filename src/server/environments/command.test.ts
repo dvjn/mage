@@ -1,0 +1,60 @@
+import { execFileSync } from "node:child_process";
+
+import { describe, expect, test } from "vite-plus/test";
+
+import { asUser, outputBuffer, shellQuote, usernameFor } from "./command.ts";
+
+function throughShell(word: string): string {
+  return execFileSync("sh", ["-c", `printf '%s' ${word}`]).toString();
+}
+
+describe("shell quoting", () => {
+  test.each([
+    ["plain"],
+    ["it's"],
+    ["'''"],
+    ["a\nb"],
+    ["$HOME `id` $(id)"],
+    ['"double" \\ back'],
+    [""],
+  ])("%j reaches the shell unchanged", (text) => {
+    expect(throughShell(shellQuote(text))).toBe(text);
+  });
+});
+
+describe("workspace user names", () => {
+  test("are a valid Unix name that fits useradd", () => {
+    const name = usernameFor("01KAZ8Y5T3X9V2QH7M4N6P8R0S");
+    expect(name).toBe("ws-01kaz8y5t3x9v2qh7m4n6p8r0s");
+    expect(name).toMatch(/^[a-z_][a-z0-9_-]*$/);
+    expect(name.length).toBeLessThanOrEqual(32);
+  });
+
+  test("anything else is refused before it reaches a shell", () => {
+    expect(() => asUser("root; id", "true", 1)).toThrow();
+  });
+});
+
+describe("running as a user", () => {
+  test("sudo runs the quoted command in the user's home under a timeout", () => {
+    expect(asUser("ws-a", "echo 'hi'", 120)).toBe(
+      "sudo -n -H -u ws-a -- timeout --signal=TERM --kill-after=5 120 " +
+        `bash -c 'cd "$HOME" && exec bash -lc "$0"' 'echo '\\''hi'\\'''`,
+    );
+  });
+});
+
+describe("output", () => {
+  test("is kept whole under the limit", () => {
+    const buffer = outputBuffer(10);
+    buffer.push("abc");
+    buffer.push("def");
+    expect(buffer.result()).toEqual({ output: "abcdef", cut: false });
+  });
+
+  test("keeps the start and the end over the limit", () => {
+    const buffer = outputBuffer(10);
+    for (const chunk of ["0123", "4567", "89ab", "cdef"]) buffer.push(chunk);
+    expect(buffer.result()).toEqual({ output: "01234\n[output cut]\nbcdef", cut: true });
+  });
+});

@@ -9,6 +9,7 @@
     "DELETE /api/v1/artifacts/:id/groups/:groupId",
     "DELETE /api/v1/artifacts/:id/people/:userId",
     "DELETE /api/v1/connections/:id",
+    "DELETE /api/v1/environment-hosts/:id",
     "DELETE /api/v1/mcp-servers/:id",
     "DELETE /api/v1/mcp-servers/:id/connection",
     "DELETE /api/v1/org",
@@ -52,6 +53,7 @@
     "GET /api/v1/models",
     "GET /api/v1/org/agent",
     "GET /api/v1/org/artifacts/settings",
+    "GET /api/v1/org/environment-hosts",
     "GET /api/v1/org/groups",
     "GET /api/v1/org/groups/:id",
     "GET /api/v1/org/groups/:id/members",
@@ -76,6 +78,7 @@
     "GET /api/v1/spaces",
     "GET /api/v1/spaces/:id/artifacts/settings",
     "GET /api/v1/spaces/:id/commands",
+    "GET /api/v1/spaces/:id/environment-hosts",
     "GET /api/v1/spaces/:id/instructions",
     "GET /api/v1/spaces/:id/mcp-servers",
     "GET /api/v1/spaces/:id/members",
@@ -129,11 +132,13 @@
     "POST /api/v1/connections/claude/authorization",
     "POST /api/v1/connections/codex/attempts/:id/cancel",
     "POST /api/v1/connections/codex/device",
+    "POST /api/v1/environment-hosts/:id/check",
     "POST /api/v1/invites/accept",
     "POST /api/v1/mcp-servers/:id/authorize",
     "POST /api/v1/mcp-servers/:id/connection/authorize",
     "POST /api/v1/mcp-servers/:id/refresh",
     "POST /api/v1/org-invites/accept",
+    "POST /api/v1/org/environment-hosts",
     "POST /api/v1/org/groups",
     "POST /api/v1/org/invites",
     "POST /api/v1/org/mcp-servers",
@@ -145,6 +150,7 @@
     "POST /api/v1/orgs",
     "POST /api/v1/skill-sources/:id/refresh",
     "POST /api/v1/spaces",
+    "POST /api/v1/spaces/:id/environment-hosts",
     "POST /api/v1/spaces/:id/mcp-servers",
     "POST /api/v1/spaces/:id/skill-sources",
     "POST /api/v1/spaces/:id/skills",
@@ -1620,6 +1626,148 @@
       "required": [
         "baseUrl",
         "headerNames"
+      ]
+    },
+    "environments.ts#environmentHostListSchema": {
+      "$id": "environments.ts#environmentHostListSchema",
+      "type": "object",
+      "properties": {
+        "org": {
+          "type": "array",
+          "items": {
+            "$ref": "environments.ts#environmentHostSchema"
+          }
+        },
+        "own": {
+          "type": "array",
+          "items": {
+            "$ref": "environments.ts#environmentHostSchema"
+          }
+        },
+        "canManage": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "org",
+        "own",
+        "canManage"
+      ]
+    },
+    "environments.ts#environmentHostSchema": {
+      "$id": "environments.ts#environmentHostSchema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "spaceId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number"
+        },
+        "login": {
+          "type": "string"
+        },
+        "publicKey": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "environments.ts#environmentHostStatusSchema"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checkedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "id",
+        "spaceId",
+        "name",
+        "description",
+        "address",
+        "port",
+        "login",
+        "publicKey",
+        "status",
+        "error",
+        "checkedAt",
+        "createdAt"
+      ]
+    },
+    "environments.ts#environmentHostStatusSchema": {
+      "$id": "environments.ts#environmentHostStatusSchema",
+      "type": "string",
+      "enum": [
+        "pending",
+        "ready",
+        "failed"
+      ]
+    },
+    "environments.ts#newEnvironmentHostSchema": {
+      "$id": "environments.ts#newEnvironmentHostSchema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+        },
+        "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.:[\\]_-]{1,253}$"
+        },
+        "port": {
+          "default": 22,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "login": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
+        }
+      },
+      "required": [
+        "name",
+        "address",
+        "login"
       ]
     },
     "guests.ts#acceptedInviteSchema": {

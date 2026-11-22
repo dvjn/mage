@@ -8,6 +8,7 @@ import type { ToolDecisions } from "@/server/tools/registry.ts";
 import type { Guests } from "@/server/guests/service.ts";
 import type { Instructions } from "@/server/instructions/service.ts";
 import { createLogger } from "@/server/kernel/logger.ts";
+import type { Environments } from "@/server/environments/service.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
 import type { Connections } from "@/server/models/connections.ts";
 import type { Models } from "@/server/models/service.ts";
@@ -52,6 +53,7 @@ describe("request logging", () => {
       tools: {} as ToolDecisions,
       toolPolicies: {} as ToolPolicies,
       mcp: {} as McpServers,
+      environments: {} as Environments,
       instructions: {} as Instructions,
       skills: {} as Skills,
       memory: {} as Memory,

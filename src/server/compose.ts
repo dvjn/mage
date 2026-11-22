@@ -51,6 +51,10 @@ import { type AfterCommit, createSync, type Listen } from "@/server/sync/sync.ts
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { TraceRelay } from "@/server/kernel/trace-relay.ts";
 import type { RunTraces } from "@/server/kernel/tracing.ts";
+import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
+import { createEnvironments } from "@/server/environments/service.ts";
+import { createSshAdapter, generateKeypair } from "@/server/environments/ssh.ts";
+import { createEnvironmentStore } from "@/server/environments/store.ts";
 import { createMcpClient, mcpOAuthClientAt } from "@/server/mcp/client.ts";
 import { createMcpServers } from "@/server/mcp/service.ts";
 import { createMcpCredentialStore, createMcpServerStore } from "@/server/mcp/store.ts";
@@ -158,6 +162,9 @@ export interface ComposeDeps {
     gateways?: Record<HostId, ModelGateway>;
     mcpFetch?: typeof fetch;
     gitFetch?: typeof fetch;
+    // How hosts are reached, and the keypairs made for new ones.
+    environments?: EnvironmentAdapter;
+    hostKeypairs?: typeof generateKeypair;
   };
   options?: {
     // Names this server instance among those sharing the database.
@@ -317,6 +324,18 @@ export function compose(deps: ComposeDeps) {
     settings: settingStore,
     logger,
     hooks,
+  });
+  const hostAdapter = ports.environments ?? createSshAdapter();
+  const environments = createEnvironments({
+    store: createEnvironmentStore(db, cipher),
+    spaces,
+    // Each call to a host goes across the network.
+    adapter: {
+      check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
+      ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
+      exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),
+    },
+    generateKeypair: ports.hostKeypairs ?? generateKeypair,
   });
   const instructions = createInstructions({ store: createInstructionStore(db), spaces });
   const skillStore = createSkillStore(db, cipher);
@@ -772,6 +791,7 @@ export function compose(deps: ComposeDeps) {
       directory,
     }),
     mcp,
+    environments,
     instructions,
     skills,
     memory,
@@ -866,6 +886,7 @@ export function compose(deps: ComposeDeps) {
     live,
     mcp,
     mcpServerStore,
+    environments,
     instructions,
     skills,
     skillStore,

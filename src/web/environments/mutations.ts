@@ -1,0 +1,54 @@
+// Changes to hosts: adding one, checking its connection, and removing it.
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { environmentHostSchema, type NewEnvironmentHost } from "@/shared/environments.ts";
+import { apiClient } from "@/web/api/api-client";
+import { errorOf } from "@/web/api/api-errors";
+import type { Scope } from "@/web/shell/scope";
+
+function useHostsChanged() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ["environment-hosts"] });
+}
+
+export function useAddHost(scope: Scope) {
+  const changed = useHostsChanged();
+  return useMutation({
+    mutationFn: async (json: NewEnvironmentHost) => {
+      const res =
+        scope.kind === "org"
+          ? await apiClient.v1.org["environment-hosts"].$post({ json })
+          : await apiClient.v1.spaces[":id"]["environment-hosts"].$post({
+              param: { id: scope.spaceId },
+              json,
+            });
+      if (!res.ok) throw new Error(await errorOf(res));
+      return environmentHostSchema.parse(await res.json());
+    },
+    onSuccess: changed,
+  });
+}
+
+export function useCheckHost() {
+  const changed = useHostsChanged();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.v1["environment-hosts"][":id"].check.$post({ param: { id } });
+      if (!res.ok) throw new Error(await errorOf(res));
+      return environmentHostSchema.parse(await res.json());
+    },
+    onSuccess: changed,
+  });
+}
+
+export function useRemoveHost() {
+  const changed = useHostsChanged();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.v1["environment-hosts"][":id"].$delete({ param: { id } });
+      if (!res.ok) throw new Error(await errorOf(res));
+    },
+    onSuccess: changed,
+  });
+}

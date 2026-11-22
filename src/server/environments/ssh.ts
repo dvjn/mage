@@ -1,0 +1,219 @@
+// The adapter for machines reached over SSH: key login as the host's user, its host key pinned,
+// and every command for a workspace run through sudo as the workspace's user. A connection is
+// made per call.
+
+import { StringDecoder } from "node:string_decoder";
+
+import ssh2, { type Client } from "ssh2";
+
+// A CommonJS module: its parts are read off its default export.
+const { Client: SshClient, utils } = ssh2;
+
+import type { EnvironmentAdapter, ExecResult, HostTarget } from "./adapter.ts";
+import { HostError } from "./adapter.ts";
+import {
+  OUTPUT_LIMIT,
+  TIMED_OUT,
+  asUser,
+  ensureUserScript,
+  killUser,
+  outputBuffer,
+} from "./command.ts";
+
+const READY_TIMEOUT_MS = 10_000;
+// How long past the command's own timeout the server waits before giving up on the host.
+const GRACE_MS = 15_000;
+// How long ending a user's processes is waited for.
+const KILL_WAIT_MS = 5_000;
+
+// A new keypair for a host: the private key in OpenSSH form, the public key as one line.
+export function generateKeypair(comment = "mage"): { privateKey: string; publicKey: string } {
+  const pair = utils.generateKeyPairSync("ed25519", { comment });
+  return { privateKey: pair.private, publicKey: pair.public };
+}
+
+// `<type> <base64>` of a host key as the server sent it; its type is the blob's first string.
+function hostKeyText(key: Buffer): string {
+  const length = key.readUInt32BE(0);
+  return `${key.subarray(4, 4 + length).toString()} ${key.toString("base64")}`;
+}
+
+interface Connection {
+  client: Client;
+  hostKey: string;
+}
+
+function connect(target: HostTarget): Promise<Connection> {
+  return new Promise((resolve, reject) => {
+    const client = new SshClient();
+    let seen: string | null = null;
+    let changed = false;
+    client
+      .on("ready", () => resolve({ client, hostKey: seen! }))
+      .on("error", (error: Error & { level?: string; code?: string }) => {
+        client.end();
+        reject(new HostError(reason(error, changed), { cause: error }));
+      });
+    try {
+      client.connect({
+        host: target.address,
+        port: target.port,
+        username: target.login,
+        privateKey: target.privateKey,
+        readyTimeout: READY_TIMEOUT_MS,
+        hostVerifier: (key: Buffer) => {
+          seen = hostKeyText(key);
+          changed = target.hostKey !== null && target.hostKey !== seen;
+          return !changed;
+        },
+      });
+    } catch (error) {
+      reject(new HostError("The key could not be read", { cause: error }));
+    }
+  });
+}
+
+function reason(error: Error & { level?: string }, hostKeyChanged: boolean): string {
+  if (hostKeyChanged) return "The host key changed";
+  if (error.level === "client-authentication") return "The host refused the key";
+  if (error.level === "client-timeout") return "The host did not answer";
+  return `The host is unreachable: ${error.message}`;
+}
+
+interface Run {
+  timeoutMs: number;
+  signal?: AbortSignal;
+  onOutput?(text: string): void;
+}
+
+// Runs a command on its own channel and waits for it to end, at most so long; what it prints and
+// whether it worked are not wanted.
+function quietly(client: Client, command: string, waitMs = KILL_WAIT_MS): Promise<void> {
+  return new Promise((resolve) => {
+    const done = setTimeout(resolve, waitMs);
+    client.exec(command, (error, stream) => {
+      if (error) {
+        clearTimeout(done);
+        return resolve();
+      }
+      stream.on("close", () => {
+        clearTimeout(done);
+        resolve();
+      });
+      stream.resume();
+      stream.stderr.resume();
+    });
+  });
+}
+
+// Runs one command on an open connection, stdout and stderr merged as they arrive; its stdout
+// alone is kept beside, for the server's own commands that print what they found.
+function run(client: Client, command: string, opts: Run): Promise<ExecResult & { stdout: string }> {
+  const stopped = { exitCode: null, output: "", cut: false, timedOut: false, stdout: "" };
+  return new Promise((resolve, reject) => {
+    if (opts.signal?.aborted) return resolve(stopped);
+    client.exec(command, (error, stream) => {
+      if (error) {
+        reject(new HostError(`The host refused the command: ${error.message}`, { cause: error }));
+        return;
+      }
+      const buffer = outputBuffer();
+      let stdout = "";
+      let timedOut = false;
+      let settled = false;
+      const take = (decoder: StringDecoder, out: boolean) => (chunk: Buffer) => {
+        const text = decoder.write(chunk);
+        if (!text) return;
+        if (out && stdout.length < OUTPUT_LIMIT) stdout += text;
+        buffer.push(text);
+        opts.onOutput?.(text);
+      };
+      stream.on("data", take(new StringDecoder("utf8"), true));
+      stream.stderr.on("data", take(new StringDecoder("utf8"), false));
+      const finish = (exitCode: number | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        opts.signal?.removeEventListener("abort", stop);
+        resolve({
+          exitCode,
+          ...buffer.result(),
+          timedOut: timedOut || exitCode === TIMED_OUT,
+          stdout,
+        });
+      };
+      // Closes the channel; what it left running is the caller's to end.
+      function stop() {
+        finish(null);
+        stream.close();
+      }
+      const guard = setTimeout(() => {
+        timedOut = true;
+        stop();
+      }, opts.timeoutMs + GRACE_MS);
+      stream.on("close", (code: number | null | undefined) => finish(code ?? null));
+      // Stopped while the channel opened.
+      if (opts.signal?.aborted) return stop();
+      opts.signal?.addEventListener("abort", stop, { once: true });
+    });
+  });
+}
+
+async function withConnection<T>(target: HostTarget, work: (c: Connection) => Promise<T>) {
+  const connection = await connect(target);
+  try {
+    return await work(connection);
+  } finally {
+    connection.client.end();
+  }
+}
+
+export function createSshAdapter(): EnvironmentAdapter {
+  return {
+    async check(target) {
+      let hostKey: string | undefined;
+      try {
+        return await withConnection(target, async (connection) => {
+          hostKey = connection.hostKey;
+          const sudo = await run(connection.client, "sudo -n true", { timeoutMs: 10_000 });
+          if (sudo.exitCode !== 0) {
+            return { ok: false, error: "The user has no passwordless sudo", hostKey };
+          }
+          return { ok: true, hostKey: connection.hostKey };
+        });
+      } catch (error) {
+        if (!(error instanceof HostError)) throw error;
+        return { ok: false, error: error.message, ...(hostKey ? { hostKey } : {}) };
+      }
+    },
+
+    async ensureUser(target, username) {
+      return withConnection(target, async ({ client }) => {
+        const made = await run(client, ensureUserScript(username), { timeoutMs: 30_000 });
+        // Sudo may warn on stderr; the home is what the script prints.
+        if (made.exitCode !== 0 || !made.stdout.startsWith("/")) {
+          throw new HostError(`The user could not be made: ${made.output.trim()}`);
+        }
+        return { home: made.stdout };
+      });
+    },
+
+    // Ends whatever the user still runs before the command, which a server that died may have
+    // left, and after it, so nothing it started outlives it.
+    async exec(target, as, command, opts) {
+      return withConnection(target, async ({ client }) => {
+        await quietly(client, killUser(as));
+        try {
+          const { stdout: _, ...result } = await run(
+            client,
+            asUser(as, command, opts.timeoutMs / 1000),
+            opts,
+          );
+          return result;
+        } finally {
+          await quietly(client, killUser(as));
+        }
+      });
+    },
+  };
+}

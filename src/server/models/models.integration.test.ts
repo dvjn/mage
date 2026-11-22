@@ -14,6 +14,7 @@ import type { Instructions } from "@/server/instructions/service.ts";
 import { createCipher } from "@/server/kernel/cipher.ts";
 import { createHooks } from "@/server/kernel/hooks.ts";
 import { createLogger } from "@/server/kernel/logger.ts";
+import type { Environments } from "@/server/environments/service.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
 import { createAnthropicKeyCatalog } from "@/server/models/hosts/anthropic-api.ts";
 import { createOpenAIKeyCatalog } from "@/server/models/hosts/openai-api.ts";
@@ -304,6 +305,7 @@ function setup(usage?: ModelUsage, shared?: ReturnType<typeof openStoreDatabase>
     tools: {} as ToolDecisions,
     toolPolicies: {} as ToolPolicies,
     mcp: {} as McpServers,
+    environments: {} as Environments,
     instructions: {} as Instructions,
     skills: {} as Skills,
     memory: {} as Memory,

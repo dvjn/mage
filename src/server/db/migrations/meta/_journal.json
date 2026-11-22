@@ -183,6 +183,13 @@
       "when": 1795389496603,
       "tag": "0025_thread_follow",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795391293352,
+      "tag": "0026_environment_host",
+      "breakpoints": true
     }
   ]
 }

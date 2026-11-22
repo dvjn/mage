@@ -4,6 +4,7 @@ export * from "@/server/orgs/schema.ts";
 export * from "@/server/models/schema.ts";
 export * from "@/server/spaces/schema.ts";
 export * from "@/server/mcp/schema.ts";
+export * from "@/server/environments/schema.ts";
 export * from "@/server/instructions/schema.ts";
 export * from "@/server/skills/schema.ts";
 export * from "@/server/tools/schema.ts";

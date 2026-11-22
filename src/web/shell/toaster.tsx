@@ -1,5 +1,6 @@
 // Short messages about something that just happened, as an action that failed, shown at the foot
-// of the window for a few seconds each and read out to screen readers.
+// of the window for a few seconds each and read out to screen readers; among them, that a value
+// was copied from somewhere with no button to show it.
 
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
@@ -80,4 +81,12 @@ export function Toaster({ children }: { children: ReactNode }) {
       </ol>
     </ToastContext>
   );
+}
+
+// Copies a value from where no button can show it was copied, such as a menu, saying so in a toast
+// that names what was copied.
+export function useCopy() {
+  const toast = useToast();
+  return (value: string, what: string) =>
+    void navigator.clipboard.writeText(value).then(() => toast(`${what} copied`, "info"));
 }

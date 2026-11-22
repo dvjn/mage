@@ -12,7 +12,14 @@
 import { AllowPublicArtifacts } from "@/web/artifacts/public-setting";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Navigate, Outlet, useNavigate } from "@tanstack/react-router";
-import { BrainIcon, Settings2Icon, FileTextIcon, UsersIcon, WrenchIcon } from "lucide-react";
+import {
+  BrainIcon,
+  FileTextIcon,
+  HardDriveIcon,
+  Settings2Icon,
+  UsersIcon,
+  WrenchIcon,
+} from "lucide-react";
 import { useEffect } from "react";
 
 import { namedForPerson, type SpaceSummary } from "@/shared/spaces.ts";
@@ -22,6 +29,7 @@ import { EFFORT_LABELS, EffortField, modelName, ModelField } from "@/web/models/
 import { SpaceInstructions } from "@/web/instructions/instructions";
 import { SpaceSkills } from "@/web/skills/pages";
 import { SpaceMemory } from "@/web/memory/space-memory";
+import { HostsPage } from "@/web/environments/hosts-page";
 import { SettingsCard, SettingsTitle } from "@/web/shell/settings-page";
 import { PressLink } from "@/web/components/press-link";
 import { SettingsShell, settingsNavLink } from "@/web/shell/settings-shell";
@@ -214,6 +222,12 @@ export function SpaceSettingsShell() {
             </PressLink>
           </li>
           <li className="shrink-0">
+            <PressLink to="/s/$spaceId/settings/hosts" params={params} className={settingsNavLink}>
+              <HardDriveIcon className="size-4" />
+              Hosts
+            </PressLink>
+          </li>
+          <li className="shrink-0">
             <PressLink to="/s/$spaceId/settings/memory" params={params} className={settingsNavLink}>
               <BrainIcon className="size-4" />
               Memory
@@ -264,6 +278,13 @@ export function SpaceSkillsPage() {
   const { space } = useSettingsSpace();
   if (!space) return null;
   return <SpaceSkills spaceId={space.id} />;
+}
+
+// The machines the agent works on in the space.
+export function SpaceHostsPage() {
+  const { space } = useSettingsSpace();
+  if (!space) return null;
+  return <HostsPage scope={{ kind: "space", spaceId: space.id }} />;
 }
 
 // What the agent keeps for the space's later threads.

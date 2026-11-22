@@ -11,6 +11,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, expect } from "vite-plus/test";
 
 import type { ArtifactPreviewer } from "@/server/artifacts/preview.ts";
+import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
 import type { RunWorkerOptions } from "@/server/execution/worker.ts";
 import type { AfterCommit } from "@/server/sync/sync.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
@@ -227,6 +228,11 @@ export function setup(
     // The web as the instance reaches it, providers' sign-in endpoints among it; unreachable when
     // not given.
     fetch: web = undefined as typeof fetch | undefined,
+    // How hosts are reached and their keypairs made; over SSH, with new keys, when not given.
+    hosts = {} as {
+      adapter?: EnvironmentAdapter;
+      keypairs?: () => { privateKey: string; publicKey: string };
+    },
   } = {},
 ) {
   const shared = database ?? openTestDatabase();
@@ -291,6 +297,8 @@ export function setup(
       catalogs: providers.catalogs,
       gateways: providers.gateways,
       mcpFetch: mcpFetch as typeof fetch,
+      ...(hosts.adapter && { environments: hosts.adapter }),
+      ...(hosts.keypairs && { hostKeypairs: hosts.keypairs }),
       gitFetch: outside
         ? ((async (input: string | URL | Request, init?: RequestInit) => {
             await outside();

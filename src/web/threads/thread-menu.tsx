@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { ThreadCan } from "@/shared/threads/detail.ts";
 import type { ThreadSummary } from "@/shared/threads/thread.ts";
 import { MoreMenu } from "@/web/components/more-menu";
-import { useToast } from "@/web/shell/toaster";
+import { useCopy } from "@/web/shell/toaster";
 import { MoveThreadDialog } from "@/web/threads/move-thread-dialog";
 import { useFollowThread } from "@/web/threads/mutations";
 import { ThreadDialogs, type ThreadAction } from "@/web/threads/thread-dialogs";
@@ -27,7 +27,7 @@ export function ThreadMenu({
   archived: boolean;
   onUnarchive?: () => void;
 }) {
-  const toast = useToast();
+  const copy = useCopy();
   const [action, setAction] = useState<ThreadAction | null>(null);
   const [moving, setMoving] = useState(false);
   const follow = useFollowThread();
@@ -41,11 +41,7 @@ export function ThreadMenu({
           onUnarchive={onUnarchive}
           onRename={can.arrange ? () => setAction({ kind: "rename-thread", thread }) : undefined}
           onMove={archived && can.move ? () => setMoving(true) : undefined}
-          onCopyLink={() =>
-            void navigator.clipboard
-              .writeText(`${window.location.origin}/t/${thread.id}`)
-              .then(() => toast("Link copied", "info"))
-          }
+          onCopyLink={() => copy(`${window.location.origin}/t/${thread.id}`, "Link")}
           onDelete={can.delete ? () => setAction({ kind: "delete-thread", thread }) : undefined}
         />
       </MoreMenu>

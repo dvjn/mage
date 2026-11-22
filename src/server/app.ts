@@ -26,6 +26,8 @@ import type { Instructions } from "@/server/instructions/service.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { TraceRelay } from "@/server/kernel/trace-relay.ts";
+import { environmentRoutes } from "@/server/environments/routes.ts";
+import type { Environments } from "@/server/environments/service.ts";
 import { mcpRoutes } from "@/server/mcp/routes.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
 import { ConnectionError, type Connections } from "@/server/models/connections.ts";
@@ -105,6 +107,8 @@ export interface AppOptions {
   toolPolicies: ToolPolicies;
   // The MCP servers orgs and spaces add, and authorizing Mage with them.
   mcp: McpServers;
+  // The hosts orgs and spaces add for their agents to work on.
+  environments: Environments;
   // The instructions orgs and spaces give the agent.
   instructions: Instructions;
   // The skills orgs and spaces give the agent.
@@ -190,6 +194,7 @@ function createApi(options: AppOptions) {
     .route("/", scheduleRoutes({ schedules: options.schedules, access: options.access! }))
     .route("/", webhookRoutes({ webhooks: options.webhooks, access: options.access! }))
     .route("/", mcpRoutes(options))
+    .route("/", environmentRoutes(options))
     .route("/", instructionRoutes(options))
     .route("/", skillRoutes(options))
     .route("/", memoryRoutes(options))
