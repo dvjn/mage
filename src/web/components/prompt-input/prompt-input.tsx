@@ -41,7 +41,7 @@ interface PromptInputMessage {
 }
 
 type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" | "onError"> & {
-  // e.g., "image/*" or leave undefined for any
+  // e.g., "image/*"; pasted files are taken only when it is set.
   accept?: string;
   multiple?: boolean;
   // When true, accepts drops anywhere on document. Default false (opt-in).
@@ -345,6 +345,7 @@ export const PromptInput = ({
 
   const attachmentsCtx = useMemo<AttachmentsContext>(
     () => ({
+      accept,
       add,
       clear: clearAttachments,
       fileInputRef: inputRef,
@@ -352,7 +353,7 @@ export const PromptInput = ({
       openFileDialog,
       remove,
     }),
-    [files, add, remove, clearAttachments, openFileDialog],
+    [accept, files, add, remove, clearAttachments, openFileDialog],
   );
 
   const refsCtx = useMemo<ReferencedSourcesContext>(

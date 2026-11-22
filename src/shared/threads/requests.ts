@@ -2,18 +2,26 @@
 
 import * as z from "zod";
 
+import { MAX_FILES_PER_MESSAGE } from "@/shared/files.ts";
 import { commandInputSchema } from "@/shared/threads/commands.ts";
 import { deliverySchema, toolScopeSchema } from "@/shared/threads/events.ts";
 import { effortSchema } from "@/shared/threads/thread.ts";
 
 const messageTextSchema = z.string().trim().min(1).max(100_000);
 
-export const messageInputSchema = z.object({
-  text: messageTextSchema,
-  mode: deliverySchema.default("steer"),
-  // The command the text starts with, when it is sent as one.
-  command: commandInputSchema.optional(),
-});
+// The files a message carries, by the ids they were uploaded as.
+const messageFilesSchema = z.array(z.string().min(1)).max(MAX_FILES_PER_MESSAGE).optional();
+
+// A message has text, files or both.
+export const messageInputSchema = z
+  .object({
+    text: z.string().trim().max(100_000).default(""),
+    mode: deliverySchema.default("steer"),
+    // The command the text starts with, when it is sent as one.
+    command: commandInputSchema.optional(),
+    files: messageFilesSchema,
+  })
+  .refine((input) => input.text.length > 0 || (input.files?.length ?? 0) > 0);
 
 // A change to a message still waiting: its text, or steering instead of queueing or back.
 export const pendingChangeSchema = z
@@ -31,6 +39,7 @@ export const newThreadSchema = z.object({
   effort: effortSchema.optional(),
   // The command the text starts with, when it is sent as one.
   command: commandInputSchema.optional(),
+  files: messageFilesSchema,
 });
 
 export const threadUpdateSchema = z.object({

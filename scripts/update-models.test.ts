@@ -91,6 +91,31 @@ describe("the model data", () => {
     });
   });
 
+  it("says a model takes images when any of its entries says it does", () => {
+    const data = modelData(
+      {
+        "claude-sees": { mode: "chat", litellm_provider: "anthropic", supports_vision: true },
+        "claude-blind": { mode: "chat", litellm_provider: "anthropic", supports_vision: false },
+        "claude-quiet": { mode: "chat", litellm_provider: "anthropic" },
+        "bedrock/anthropic.claude-sees": { mode: "chat", litellm_provider: "bedrock" },
+        "anthropic.claude-sees": {
+          mode: "chat",
+          litellm_provider: "bedrock",
+          supports_vision: true,
+        },
+        "gemini/gemini-sees": { mode: "chat", litellm_provider: "gemini", supports_vision: true },
+      },
+      "2026-10-25",
+    );
+    expect(data.anthropic).toEqual({
+      "claude-sees": { images: true },
+      "claude-blind": {},
+      "claude-quiet": {},
+    });
+    expect(data.bedrock).toEqual({ "anthropic.claude-sees": { images: true } });
+    expect(data.google).toEqual({ "gemini-sees": { images: true } });
+  });
+
   it("strips only a route LiteLLM adds, keeping a host's own segments", () => {
     expect(hostModelId("groq/openai/gpt-oss-120b", "groq")).toBe("openai/gpt-oss-120b");
     expect(hostModelId("vertex_ai/meta/llama-maas", "vertex_ai-llama_models")).toBe(

@@ -6,6 +6,7 @@
     },
     "can": {
       "post": true,
+      "attach": true,
       "arrange": true,
       "share": true,
       "move": true,
@@ -299,6 +300,7 @@
     },
     "can": {
       "post": true,
+      "attach": true,
       "arrange": true,
       "share": true,
       "move": false,
@@ -594,6 +596,7 @@
     },
     "can": {
       "post": false,
+      "attach": false,
       "arrange": false,
       "share": false,
       "move": false,

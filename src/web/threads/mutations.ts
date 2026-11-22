@@ -30,11 +30,13 @@ export function useCreateThread(spaceId: string) {
       model,
       effort,
       command,
+      files,
     }: {
       text: string;
       model?: string | null;
       effort?: Effort | null;
       command?: CommandInput;
+      files?: string[];
     }) =>
       traced(
         "start thread",
@@ -43,10 +45,11 @@ export function useCreateThread(spaceId: string) {
           const res = await apiClient.v1.spaces[":id"].threads.$post({
             param: { id: spaceId },
             json: {
-              text,
+              ...(text && { text }),
               ...(model && { model }),
               ...(effort && { effort }),
               ...(command && { command }),
+              ...(files?.length && { files }),
             },
           });
           if (!res.ok) throw new Error(await errorOf(res));
@@ -68,15 +71,17 @@ export function usePostMessage(threadId: string) {
       text,
       mode,
       command,
+      files,
     }: {
       text: string;
       mode: Delivery;
       command?: CommandInput;
+      files?: string[];
     }) =>
       traced("send message", threadId, async () => {
         const res = await apiClient.v1.threads[":id"].messages.$post({
           param: { id: threadId },
-          json: { text, mode, ...(command && { command }) },
+          json: { text, mode, ...(command && { command }), ...(files?.length && { files }) },
         });
         if (!res.ok) throw new Error(await errorOf(res));
       }),

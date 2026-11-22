@@ -5,6 +5,7 @@
 import * as z from "zod";
 
 import { askAnswersSchema } from "@/shared/ask.ts";
+import { filePartSchema } from "@/shared/files.ts";
 import { workSchema } from "@/shared/jobs.ts";
 import { subagentSummarySchema } from "@/shared/subagents.ts";
 import {
@@ -95,6 +96,8 @@ const humanRowSchema = z.object({
   // Written by a guest of the thread.
   guest: z.literal(true).optional(),
   command: sentCommandSchema.optional(),
+  // The files it carries.
+  files: z.array(filePartSchema).optional(),
 });
 
 const agentRowSchema = z.object({

@@ -1,5 +1,5 @@
-// The prompt input's parts: its body, textarea, footer, tools and submit button, and the look its
-// selects share.
+// The prompt input's parts: its body, the files attached to it, its textarea, footer, tools and
+// submit button, and the look its selects share.
 
 import type { ChatStatus } from "ai";
 import { cn } from "cn";
@@ -22,13 +22,45 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/web/components/ui/input-group";
+import { Button } from "@/web/components/ui/button";
 import { Spinner } from "@/web/components/ui/spinner";
+import { WithTooltip } from "@/web/components/with-tooltip";
 
 type PromptInputBodyProps = HTMLAttributes<HTMLDivElement>;
 
 export const PromptInputBody = ({ className, ...props }: PromptInputBodyProps) => (
   <div className={cn("contents", className)} {...props} />
 );
+
+// The files attached so far, each a square thumbnail with a button that removes it.
+export const PromptInputAttachments = ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => {
+  const attachments = usePromptInputAttachments();
+  if (attachments.files.length === 0) return null;
+  return (
+    <InputGroupAddon align="block-start" className={cn("flex-wrap", className)} {...props}>
+      {attachments.files.map((file) => (
+        <div
+          key={file.id}
+          className="relative size-14 shrink-0 overflow-hidden rounded-md surface-raised"
+        >
+          <img src={file.url} alt={file.filename ?? "Image"} className="size-full object-cover" />
+          <WithTooltip label="Remove">
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="secondary"
+              aria-label={`Remove ${file.filename ?? "image"}`}
+              className="absolute top-0.5 right-0.5"
+              onClick={() => attachments.remove(file.id)}
+            >
+              <XIcon />
+            </Button>
+          </WithTooltip>
+        </div>
+      ))}
+    </InputGroupAddon>
+  );
+};
 
 type PromptInputTextareaProps = ComponentProps<typeof InputGroupTextarea>;
 
@@ -87,7 +119,8 @@ export const PromptInputTextarea = ({
     (event) => {
       const items = event.clipboardData?.items;
 
-      if (!items) {
+      // An input that takes no files lets a paste through as text.
+      if (!items || !attachments.accept) {
         return;
       }
 

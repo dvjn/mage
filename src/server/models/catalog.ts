@@ -13,6 +13,8 @@ export interface CatalogModel {
   contextWindow?: number;
   // Whether the model can think before answering, when the provider says.
   reasoning?: boolean;
+  // Whether the model takes images, when the provider says.
+  images?: boolean;
   pricing?: ModelPricing;
   // Who makes it, when the host says.
   maker?: MakerId | null;

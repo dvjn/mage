@@ -173,8 +173,15 @@ function sdkMessages(
         });
         return providerOptions ? [{ role: "system", content: "", providerOptions }] : [];
       }
-      case "user":
-        return [{ role: "user", content: message.text }];
+      case "user": {
+        // Files reach a host only with their bytes.
+        const files = (message.files ?? []).flatMap((file) =>
+          file.data ? [{ type: "file" as const, data: file.data, mediaType: file.mediaType }] : [],
+        );
+        if (files.length === 0) return [{ role: "user", content: message.text }];
+        const text = message.text ? [{ type: "text" as const, text: message.text }] : [];
+        return [{ role: "user", content: [...text, ...files] }];
+      }
       case "assistant": {
         const calls = (message.toolCalls ?? []).map((call) => ({
           type: "tool-call" as const,

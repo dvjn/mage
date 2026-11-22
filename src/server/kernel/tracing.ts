@@ -84,6 +84,37 @@ export function contentRecorded() {
   return recordsContent;
 }
 
+// Messages as a span records them: a file's bytes are named by their kind and size, never kept.
+export function withoutFileBytes<T>(messages: T): T {
+  if (!Array.isArray(messages)) return messages;
+  return messages.map((message: unknown) => {
+    const content = (message as { content?: unknown }).content;
+    if (!Array.isArray(content)) return message;
+    return {
+      ...(message as object),
+      content: content.map((part: unknown) => {
+        const { type, mediaType, data } = (part ?? {}) as {
+          type?: unknown;
+          mediaType?: unknown;
+          data?: unknown;
+        };
+        if (type !== "file" && type !== "image") return part;
+        return {
+          ...(part as object),
+          data: `[${typeof mediaType === "string" ? mediaType : "file"}, ${sizeOf(data)}]`,
+        };
+      }),
+    };
+  }) as T;
+}
+
+function sizeOf(data: unknown): string {
+  if (data instanceof Uint8Array || data instanceof ArrayBuffer) return `${data.byteLength} bytes`;
+  if (typeof data === "string") return `${Math.floor((data.length * 3) / 4)} bytes`;
+  const inner = (data as { data?: unknown } | null)?.data;
+  return inner === undefined ? "unknown size" : sizeOf(inner);
+}
+
 // The AI SDK's telemetry settings for a model call.
 export function modelTelemetry() {
   return { recordInputs: recordsContent, recordOutputs: recordsContent };

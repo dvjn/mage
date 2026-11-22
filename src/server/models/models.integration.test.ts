@@ -68,6 +68,7 @@ const codexModels = {
       priority: 5,
       context_window: 128000,
       supported_reasoning_levels: [],
+      input_modalities: ["text"],
     },
     {
       slug: "gpt-big",
@@ -424,6 +425,7 @@ describe("model lists", () => {
         connectionName: null,
         contextWindow: 272000,
         reasoning: true,
+        images: true,
       },
       {
         ref: "codex/gpt-mini",
@@ -438,6 +440,7 @@ describe("model lists", () => {
         connectionName: null,
         contextWindow: 128000,
         reasoning: false,
+        images: false,
       },
     ]);
     expect(requests).toHaveLength(1);

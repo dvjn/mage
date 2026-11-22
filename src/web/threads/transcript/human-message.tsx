@@ -1,9 +1,11 @@
 // A person's message: an avatar, who wrote it and when, noted when its author was a guest of the
 // thread or was removed from its org, then its text as markdown, or the command it was sent as and
-// what followed it, with what can be done from it below, the reader's side question about it among
-// that; the signed-in person's own rows carry their avatar in the accent colour. Their own message can be edited in place and sent again.
+// what followed it, and the images it carries, with what can be done from it below, the reader's
+// side question about it among that; the signed-in person's own rows carry their avatar in the
+// accent colour. Their own message can be edited in place and sent again.
 
 import { useQuery } from "@tanstack/react-query";
+import { useParams } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
 
@@ -14,6 +16,7 @@ import { Button } from "@/web/components/ui/button";
 import { Textarea } from "@/web/components/ui/textarea";
 import { initialsOf } from "@/web/lib/initials";
 import { Time } from "@/web/components/time";
+import { MessageFiles } from "@/web/threads/transcript/message-files";
 import { TranscriptRowFrame } from "@/web/threads/transcript/row-frame";
 import { OWN_MARK, SourceCard } from "@/web/threads/transcript/source-card";
 import { RowToolbar, RowHistoryFooter } from "@/web/threads/transcript/row-history";
@@ -28,6 +31,8 @@ export function HumanMessage({
   onEdit?: (text: string) => Promise<void>;
 }) {
   const me = useQuery(meQuery);
+  // The thread shown, which holds the message's files.
+  const { threadId } = useParams({ strict: false });
   const author = displayName(row.author);
   const mine = row.author.userId === me.data?.user.id;
   const [editing, setEditing] = useState<string | null>(null);
@@ -77,6 +82,7 @@ export function HumanMessage({
     >
       {editing !== null ? (
         <div className="flex flex-col gap-2">
+          {threadId && row.files && <MessageFiles threadId={threadId} files={row.files} />}
           <Textarea
             aria-label="Edit message"
             value={editing}
@@ -115,8 +121,9 @@ export function HumanMessage({
               {row.command.args && ` ${row.command.args}`}
             </p>
           ) : (
-            <MessageResponse>{row.text}</MessageResponse>
+            row.text && <MessageResponse>{row.text}</MessageResponse>
           )}
+          {threadId && row.files && <MessageFiles threadId={threadId} files={row.files} />}
         </div>
       )}
     </TranscriptRowFrame>

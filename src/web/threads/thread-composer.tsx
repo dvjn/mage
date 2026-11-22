@@ -5,17 +5,21 @@
 // switch them between steering and queueing, or remove them. While the agent waits for a decision
 // on a tool call, the composer says so. A message starting with a slash opens the menu of the
 // commands the reader may send, and one whose first word names one of them is sent as it; one that
-// needs the reader's own connection to an MCP server offers to connect first. Viewers only read, as
+// needs the reader's own connection to an MCP server offers to connect first. Where the reader may
+// attach files, images pasted in are shown above the text and sent with it. Viewers only read, as
 // does everyone in an archived space, and a line where the composer would be says so. Offline,
 // nothing sends or stops until the app is back online.
 
 import { ChevronDownIcon, EyeIcon, SquareIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 
+import { IMAGE_TYPES, MAX_FILE_BYTES, MAX_FILES_PER_MESSAGE } from "@/shared/files.ts";
 import { type CommandInput, commandOf, type ThreadCommand } from "@/shared/threads/commands.ts";
 import type { Delivery } from "@/shared/threads/events.ts";
 import type { HumanRow, WaitingRow } from "@/shared/threads/rows.ts";
+import { uploadFile } from "@/web/api/api-client";
 import {
+  PromptInputAttachments,
   PromptInputBody,
   PromptInputFooter,
   PromptInputSubmit,
@@ -44,6 +48,7 @@ import {
   matchingCommands,
 } from "@/web/threads/command-menu";
 import { useWaitingMessage } from "@/web/threads/mutations";
+import { MessageFiles } from "@/web/threads/transcript/message-files";
 import { displayName } from "@/web/lib/people.ts";
 
 export function Composer({
@@ -58,6 +63,7 @@ export function Composer({
   tools,
   commands = [],
   onConnected,
+  canAttach = false,
 }: {
   running: boolean;
   // What the agent waits for from people, if anything.
@@ -67,19 +73,23 @@ export function Composer({
   notice?: string;
   sending: boolean;
   stopping: boolean;
-  // Throws when the message is not posted, so the composer keeps the text.
-  onSend: (text: string, mode: Delivery, command?: CommandInput) => Promise<void>;
+  // Throws when the message is not posted, so the composer keeps the text and files.
+  onSend: (text: string, mode: Delivery, command?: CommandInput, files?: string[]) => Promise<void>;
   onStop: () => void;
   tools?: ReactNode;
   // The commands the reader may send.
   commands?: readonly ThreadCommand[];
   // Called once the reader connected to a server one of the commands needs.
   onConnected?: () => Promise<unknown>;
+  // Whether the reader may attach files to what they send.
+  canAttach?: boolean;
 }) {
   const mode = useRef<Delivery>("steer");
   const textarea = useRef<HTMLTextAreaElement>(null);
   const online = useOnline();
   const [draft, setDraft] = useState("");
+  // Why the files pasted or sent were refused.
+  const [fileError, setFileError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   // The text the menu was closed on, which keeps it closed until the text changes.
   const [closedOn, setClosedOn] = useState<string | null>(null);
@@ -174,17 +184,30 @@ export function Composer({
       )}
       <PromptInput
         className="rounded-lg"
-        onSubmit={(message) => {
+        {...(canAttach && {
+          accept: IMAGE_TYPES.join(","),
+          multiple: true,
+          maxFiles: MAX_FILES_PER_MESSAGE,
+          maxFileSize: MAX_FILE_BYTES,
+          onError: ({ code }) => setFileError(FILE_ERRORS[code]),
+        })}
+        onSubmit={async (message) => {
           const delivery = mode.current;
           mode.current = "steer";
           const command = commandOf(message.text);
           const known = command && commands.some((found) => found.name === command.name);
+          setFileError(null);
+          const files = await uploaded(message.files).catch((err: unknown) => {
+            setFileError(err instanceof Error ? err.message : "The image was not sent");
+            throw err;
+          });
           // The text leaves the composer once it is posted, unless the reader changed it meanwhile.
-          return onSend(message.text, delivery, known ? command : undefined).then(() => {
+          return onSend(message.text, delivery, known ? command : undefined, files).then(() => {
             if (textarea.current?.value === message.text) show("");
           });
         }}
       >
+        <PromptInputAttachments />
         <PromptInputBody>
           <PromptInputTextarea
             ref={textarea}
@@ -254,6 +277,7 @@ export function Composer({
           </ButtonGroup>
         </PromptInputFooter>
       </PromptInput>
+      <FieldError>{fileError}</FieldError>
       {!online && (
         <p className="px-3 pb-2 text-xs text-muted-foreground">
           You can send once you are back online.
@@ -261,6 +285,23 @@ export function Composer({
       )}
     </div>
   );
+}
+
+// What a file refused as it is pasted says.
+const FILE_ERRORS = {
+  accept: "Only PNG, JPEG and WebP images",
+  max_file_size: "Image is larger than 3.75 MB",
+  max_files: `At most ${MAX_FILES_PER_MESSAGE} images`,
+} as const;
+
+// Uploads the files attached, in order, answering their ids.
+async function uploaded(files: readonly { url: string; filename?: string }[]) {
+  const ids: string[] = [];
+  for (const file of files) {
+    const blob = await (await fetch(file.url)).blob();
+    ids.push((await uploadFile(blob, file.filename)).id);
+  }
+  return ids;
 }
 
 // Says the agent is being stopped, between pressing Stop and the run ending.
@@ -367,8 +408,9 @@ function WaitingItem({ threadId, message }: { threadId: string; message: HumanRo
           </span>
         </form>
       ) : (
-        <p className="line-clamp-3 whitespace-pre-wrap">{message.text}</p>
+        message.text && <p className="line-clamp-3 whitespace-pre-wrap">{message.text}</p>
       )}
+      {message.files && <MessageFiles threadId={threadId} files={message.files} size="sm" />}
       <FieldError>{waiting.error?.message}</FieldError>
     </li>
   );

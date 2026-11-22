@@ -28,7 +28,10 @@ const modelsSchema = z.object({
       display_name: z.string().min(1),
       max_input_tokens: z.number().int().positive().nullish(),
       capabilities: z
-        .object({ thinking: z.object({ supported: z.boolean() }).nullish() })
+        .object({
+          thinking: z.object({ supported: z.boolean() }).nullish(),
+          image_input: z.object({ supported: z.boolean() }).nullish(),
+        })
         .nullish(),
     }),
   ),
@@ -71,6 +74,9 @@ export function anthropicCatalog(
         name: model.display_name,
         ...(model.max_input_tokens && { contextWindow: model.max_input_tokens }),
         ...(model.capabilities?.thinking && { reasoning: model.capabilities.thinking.supported }),
+        ...(model.capabilities?.image_input && {
+          images: model.capabilities.image_input.supported,
+        }),
       }));
     },
   };

@@ -85,6 +85,27 @@ describe("loadConfig", () => {
     );
   });
 
+  it("reads object storage from all four of its variables, or none", () => {
+    const storage = {
+      STORAGE_URL: "http://localhost:9000/mage/",
+      STORAGE_REGION: "us-east-1",
+      STORAGE_ACCESS_KEY_ID: "key",
+      STORAGE_SECRET_ACCESS_KEY: "secret",
+    };
+    expect(loadConfig(valid).storage).toBeNull();
+    expect(loadConfig({ ...valid, ...storage }).storage).toEqual({
+      url: "http://localhost:9000/mage",
+      region: "us-east-1",
+      accessKeyId: "key",
+      secretAccessKey: "secret",
+    });
+    expect(() => loadConfig({ ...valid, ...storage, STORAGE_REGION: "" })).toThrow(/together/);
+    expect(() => loadConfig({ ...valid, STORAGE_URL: storage.STORAGE_URL })).toThrow(/together/);
+    expect(() => loadConfig({ ...valid, ...storage, STORAGE_URL: "s3://mage" })).toThrow(
+      /STORAGE_URL/,
+    );
+  });
+
   it("rejects a non-numeric PORT", () => {
     expect(() => loadConfig({ ...valid, PORT: "abc" })).toThrow(/PORT/);
   });

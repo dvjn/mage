@@ -142,6 +142,22 @@ describe("createFold", () => {
     expect(fold.turnAt(0)).toBeNull();
   });
 
+  it("carries a message's files while it waits, after its text changes, and once taken in", () => {
+    seq = 0;
+    const file = { type: "file", fileId: "f1", mediaType: "image/png", name: "a.png", size: 3 };
+    const fold = createFold();
+    fold.add(event("message", { parts: [file], quiet: false, mode: "steer" }, ada));
+    expect(fold.waiting().messages[0]).toMatchObject({ text: "", files: [file] });
+    fold.add(
+      event("message.changed", { messageId: "e1", parts: [{ type: "text", text: "Look" }] }, ada),
+    );
+    expect(fold.waiting().messages[0]).toMatchObject({ text: "Look", files: [file] });
+    fold.add(event("message.admitted", { ...run, messageIds: ["e1"] }));
+    expect(fold.transcript().rows[0]).toMatchObject({ kind: "human", text: "Look", files: [file] });
+    fold.add(message("Plain"));
+    expect(fold.waiting().messages[0]).not.toHaveProperty("files");
+  });
+
   it("changes a call as it is decided and runs, and the turn of the calls before a reply", () => {
     seq = 0;
     const requested = (callId: string) =>

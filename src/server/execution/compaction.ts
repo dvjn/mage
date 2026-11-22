@@ -187,8 +187,11 @@ export function conversationText(
   const lines: string[] = [];
   for (const row of rows) {
     if (row.kind === "human") {
-      if (!asksToCompact(row))
+      if (!asksToCompact(row)) {
         lines.push(`[${personLabel(row.author)}]: ${row.command?.text ?? row.text}`);
+        // The summary knows an image was there, not what it showed.
+        for (const file of row.files ?? []) lines.push(`[image: ${file.name ?? "Image"}]`);
+      }
     } else if (row.kind === "notice") {
       lines.push(noticeLine(row));
     } else if (row.kind === "agent") {

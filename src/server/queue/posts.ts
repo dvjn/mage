@@ -1,11 +1,12 @@
-// A person's posts in a thread: a message, or a message sent as one of the thread's commands, kept
-// with what the agent reads for it. A message that is not quiet starts the agent when it is idle;
-// while a run is under way it waits to steer that run or to start the next one, and an interrupt
-// also asks the run under way to stop. A retired subagent's thread takes no posts, the first post
-// names an untitled thread and brings the notices that open it ahead of it, and whoever hears of
-// posts does so in the write that stores them.
+// A person's posts in a thread: a message, with any files it carries, or a message sent as one of
+// the thread's commands, kept with what the agent reads for it. A message that is not quiet starts
+// the agent when it is idle; while a run is under way it waits to steer that run or to start the
+// next one, and an interrupt also asks the run under way to stop. A retired subagent's thread takes
+// no posts, the first post names an untitled thread and brings the notices that open it ahead of
+// it, and whoever hears of posts does so in the write that stores them.
 
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
+import type { Files } from "@/server/files/service.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Space } from "@/server/spaces/service.ts";
@@ -38,6 +39,8 @@ export interface PostsOptions {
   ) => Promise<string | null>;
   // Names threads after their first message, when given.
   titles?: Pick<Titles, "name">;
+  // Has a thread hold the files its message carries; without it, messages carry none.
+  attach?: Pick<Files, "attach">;
 }
 
 // What hears of a person's post, in the write that stores it.
@@ -50,7 +53,7 @@ export type Opening = (thread: Thread) => Promise<Notice | null>;
 export type Posts = ReturnType<typeof createPosts>;
 
 export function createPosts(options: PostsOptions) {
-  const { queue, access, log, threads, compactable, retired, expand, titles } = options;
+  const { queue, access, log, threads, compactable, retired, expand, titles, attach } = options;
   const listeners: PostListener[] = [];
   const openings: Opening[] = [];
 
@@ -61,8 +64,10 @@ export function createPosts(options: PostsOptions) {
     mode: Delivery,
     guest: boolean,
     command?: SentCommand,
+    fileIds: readonly string[] = [],
   ) {
     if (await retired(thread)) throw new ServiceError(409, "This subagent is archived");
+    if (fileIds.length > 0 && !attach) throw new ServiceError(404, "Attaching files is off");
     const quiet = !command && text.startsWith(QUIET_PREFIX);
     const opening = (await threads.hasMessage(thread.id)) ? [] : await openingsOf(thread);
     let first = false;
@@ -71,6 +76,7 @@ export function createPosts(options: PostsOptions) {
       if (opening.length > 0 && !(await threads.hasMessage(thread.id))) {
         for (const notice of opening) await queue.enqueue(thread.id, { kind: "notice", notice });
       }
+      const files = attach ? await attach.attach(thread.id, principal.userId, fileIds) : [];
       const { event } = await queue.enqueue(
         thread.id,
         {
@@ -79,18 +85,22 @@ export function createPosts(options: PostsOptions) {
           text,
           delivery: mode,
           quiet,
+          ...(files.length > 0 && { files }),
           ...(guest && { guest }),
           ...(command && { command }),
         },
         // Names the thread when nothing has yet.
-        { origin: { kind: "person", id: principal.userId }, title: titleFrom(text) },
+        {
+          origin: { kind: "person", id: principal.userId },
+          title: titleFrom(text || files[0]?.name || "Image"),
+        },
       );
       for (const listener of listeners) {
         await listener({ by: principal.userId, threadId: thread.id, seq: event.seq });
       }
       return event;
     });
-    if (first) void titles?.name(principal.orgId, thread.id, text);
+    if (first && text) void titles?.name(principal.orgId, thread.id, text);
     return event;
   }
 
@@ -131,8 +141,17 @@ export function createPosts(options: PostsOptions) {
       reader: Pick<Reader, "principal" | "thread" | "via">,
       text: string,
       delivery: Delivery = "steer",
+      files: readonly string[] = [],
     ) {
-      return post(reader.principal, reader.thread, text, delivery, reader.via?.via === "guest");
+      return post(
+        reader.principal,
+        reader.thread,
+        text,
+        delivery,
+        reader.via?.via === "guest",
+        undefined,
+        files,
+      );
     },
 
     // Posts the message as the command it starts with, kept with what the agent reads for it; one

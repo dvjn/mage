@@ -338,8 +338,8 @@ export function ThreadPage() {
   }, [queryClient, threadId, before, viewing, newFrom]);
 
   // Throws when the message is not posted, so the composer keeps the text.
-  async function send(text: string, mode: Delivery, command?: CommandInput) {
-    if (!text.trim()) return;
+  async function send(text: string, mode: Delivery, command?: CommandInput, files?: string[]) {
+    if (!text.trim() && !files?.length) return;
     // A side question about the last message is asked aside, never posted.
     if (command?.name === BTW) {
       if (!lastMessage || !command.args.trim()) return;
@@ -347,7 +347,7 @@ export function ThreadPage() {
       await asides.ask(lastMessage.id, command.args.trim());
       return;
     }
-    await posting.mutateAsync({ text, mode, ...(command && { command }) });
+    await posting.mutateAsync({ text, mode, ...(command && { command }), ...(files && { files }) });
     setVisit((shown) => shown && { ...shown, newFrom: undefined });
     refreshList();
   }
@@ -874,6 +874,7 @@ export function ThreadPage() {
                     stopping={!!run && run.id === stopped}
                     onSend={send}
                     onStop={stop}
+                    canAttach={!!can?.attach}
                     commands={can?.post ? commands.data : undefined}
                     onConnected={() => commands.refetch()}
                     tools={

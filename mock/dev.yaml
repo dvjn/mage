@@ -59,3 +59,9 @@ mcp:
 # Skills repositories at http://localhost:4803, such as acme/agent-skills.git.
 git:
   port: 4803
+
+# The bucket at STORAGE_URL, its objects kept across restarts.
+storage:
+  port: 4805
+  accessKeyId: ${STORAGE_ACCESS_KEY_ID}
+  dir: data/storage

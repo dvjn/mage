@@ -51,11 +51,20 @@ export interface ModelChange {
   effort?: Effort;
 }
 
-// A person's words, the model's answer with the calls it asked for, what those calls gave back, or
-// what changed at that point.
+// A file a person's message carries. Hosts are sent only files with their bytes.
+export interface ModelFile {
+  id: string;
+  mediaType: string;
+  name?: string;
+  size?: number;
+  data?: Uint8Array;
+}
+
+// A person's words with the files they carry, the model's answer with the calls it asked for, what
+// those calls gave back, or what changed at that point.
 export type ModelMessage =
   // `clock` marks the line telling the time, which goes last and is not a message from anyone.
-  | { role: "user"; text: string }
+  | { role: "user"; text: string; files?: ModelFile[] }
   | { role: "assistant"; text: string; toolCalls?: ModelToolCall[] }
   | { role: "tool"; results: ModelToolResult[] }
   | ({ role: "change" } & ModelChange);

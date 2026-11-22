@@ -50,6 +50,8 @@ export type ThreadDefaults = z.infer<typeof threadDefaultsSchema>;
 // change its model; share it with guests; and move it to another space or delete it.
 export const threadCanSchema = z.object({
   post: z.boolean(),
+  // Attach files to what they post.
+  attach: z.boolean(),
   arrange: z.boolean(),
   share: z.boolean(),
   move: z.boolean(),

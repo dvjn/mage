@@ -353,6 +353,38 @@ describe("Anthropic API key gateway", () => {
     });
   });
 
+  it("sends a person's image as an image block with its bytes in base64", async () => {
+    const { fetchFn, requests } = recordingFetch([sse(reply(["A chart."]))]);
+    const data = new Uint8Array([137, 80, 78, 71]);
+    const messages = [
+      {
+        role: "user" as const,
+        text: "[Ada Lovelace] Look",
+        files: [{ id: "f1", mediaType: "image/png", data }],
+      },
+    ];
+    await collect(
+      createAnthropicKeyGateway(fetchFn).stream(
+        token,
+        { ...request, messages },
+        new AbortController().signal,
+      ),
+    );
+    expect(requests[0]?.body.messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "[Ada Lovelace] Look" },
+          {
+            type: "image",
+            source: { type: "base64", media_type: "image/png", data: "iVBORw==" },
+            cache_control: { type: "ephemeral" },
+          },
+        ],
+      },
+    ]);
+  });
+
   it("asks a connection's proxy instead, with its headers added", async () => {
     const { fetchFn, requests } = recordingFetch([sse(reply(["Hi"]))]);
     const proxy = { baseUrl: "https://proxy.example.com/v1", headers: { "x-team": "blue" } };

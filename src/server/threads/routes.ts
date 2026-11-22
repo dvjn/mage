@@ -27,7 +27,7 @@ import {
 import type { Asides } from "./asides.ts";
 import type { Branches } from "./branches.ts";
 import type { Commands } from "./commands.ts";
-import type { Threads } from "./threads.ts";
+import { COMMAND_FILES, type Threads } from "./threads.ts";
 import type { Asking } from "./types.ts";
 
 const newThread = jsonBody(
@@ -41,7 +41,7 @@ const threadMove = jsonBody(threadMoveSchema, "Give a space");
 
 const message = jsonBody(
   messageInputSchema,
-  "text is required; mode is steer, queue or interrupt; command a name and args",
+  "text or files are required; mode is steer, queue or interrupt; command a name and args",
 );
 
 const pendingChange = jsonBody(pendingChangeSchema, "Give a text, or a mode of steer or queue");
@@ -168,12 +168,13 @@ export function threadRoutes(options: {
       return c.json(await commands!.inThread(signedIn(c.var.principal), c.req.param("id")), 200);
     })
     .post("/v1/threads/:id/messages", message, async (c) => {
-      const { text, mode, command } = c.req.valid("json");
+      const { text, mode, command, files } = c.req.valid("json");
       const principal = signedIn(c.var.principal);
       const id = c.req.param("id");
+      if (command && files?.length) return c.json({ error: COMMAND_FILES }, 400);
       const posted = command
         ? await posts!.command(principal, id, text, mode, command)
-        : await posts!.message(await access!.require(principal, id, "post"), text, mode);
+        : await posts!.message(await access!.require(principal, id, "post"), text, mode, files);
       return c.json(posted, 202);
     })
     .patch("/v1/threads/:id/messages/:messageId", pendingChange, async (c) => {

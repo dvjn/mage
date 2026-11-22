@@ -23,6 +23,8 @@ export const spaceSchema = z.object({
   role: spaceRoleSchema.nullable(),
   // The reader may start threads and post in them.
   post: z.boolean(),
+  // The reader may attach files to what they post.
+  attach: z.boolean(),
   // The reader may change its settings and who is in it.
   manage: z.boolean(),
   // The reader may delete its threads and move them out.

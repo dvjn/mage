@@ -1,5 +1,6 @@
 // What Mage knows about hosts' models from the vendored model data: the models a host with no list
-// serves, and the context window and thinking of models whose host's list leaves them out.
+// serves, and the context window, thinking and image input of models whose host's list leaves them
+// out.
 
 import data from "./data/models.json" with { type: "json" };
 import type { HostId } from "@/shared/hosts.ts";
@@ -10,7 +11,10 @@ import type { CatalogModel } from "./catalog.ts";
 type Known = Partial<
   Record<
     HostId,
-    Record<string, { contextWindow?: number; reasoning?: boolean; pricing?: ModelPricing }>
+    Record<
+      string,
+      { contextWindow?: number; reasoning?: boolean; images?: boolean; pricing?: ModelPricing }
+    >
   >
 >;
 
@@ -18,6 +22,11 @@ const known: Known = data;
 
 export function pricingOf(host: HostId, id: string): ModelPricing | undefined {
   return known[host]?.[id]?.pricing;
+}
+
+// Whether the vendored data says the model takes images; a model it does not know takes none.
+export function takesImages(host: HostId, id: string): boolean {
+  return known[host]?.[id]?.images === true;
 }
 
 // The host's models in the vendored data, named by their ids.
@@ -37,6 +46,7 @@ export function described(host: HostId, model: CatalogModel): CatalogModel {
         contextWindow: extra.contextWindow,
       }),
     ...(model.reasoning === undefined && extra.reasoning && { reasoning: true }),
+    ...(model.images === undefined && extra.images && { images: true }),
   };
 }
 

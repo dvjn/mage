@@ -66,9 +66,9 @@ export function NewThreadComposer({ spaceId }: { spaceId: string }) {
   // What replies while the model named is turned off or gone: the space's default, then the org's.
   const used = replying({ model, effort });
 
-  async function send(text: string, _mode: Delivery, command?: CommandInput) {
-    if (!text.trim()) return;
-    await create.mutateAsync({ text, model, effort, ...(command && { command }) });
+  async function send(text: string, _mode: Delivery, command?: CommandInput, files?: string[]) {
+    if (!text.trim() && !files?.length) return;
+    await create.mutateAsync({ text, model, effort, ...(command && { command }), files });
   }
 
   return (
@@ -80,6 +80,7 @@ export function NewThreadComposer({ spaceId }: { spaceId: string }) {
         stopping={false}
         onSend={send}
         onStop={() => {}}
+        canAttach={!!space?.attach}
         commands={commands.data}
         onConnected={() => commands.refetch()}
         tools={

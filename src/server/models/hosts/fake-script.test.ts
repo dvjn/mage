@@ -26,6 +26,17 @@ describe("the stand-in model's script", () => {
     expect(said.reasoning).toEqual([]);
   });
 
+  it("says how many images the newest message carries, with their types and sizes", () => {
+    const files = [
+      { id: "a", mediaType: "image/png", data: new Uint8Array(68) },
+      { id: "b", mediaType: "image/jpeg", data: new Uint8Array(5) },
+    ];
+    const one = step("", { messages: [{ role: "user", text: "Look", files: files.slice(0, 1) }] });
+    expect(one.text.join("")).toMatch(/^I have read 1 message, 1 image: image\/png, 68 bytes; and/);
+    const two = step("", { messages: [{ role: "user", text: "Look", files }] });
+    expect(two.text.join("")).toContain("2 images: image/png, 68 bytes; image/jpeg, 5 bytes;");
+  });
+
   it("counts only people's words, not what it was given ahead of them", () => {
     const said = scriptStep({
       instructions: "",

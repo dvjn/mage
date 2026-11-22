@@ -11,7 +11,8 @@
 // is in no picker and does not reply.
 
 import { ServiceError } from "@/server/kernel/errors.ts";
-import { pricingOf } from "./model-data.ts";
+import { withFiles } from "./attachments.ts";
+import { pricingOf, takesImages } from "./model-data.ts";
 import { pricedUsage } from "./usage.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
@@ -130,11 +131,16 @@ export interface ModelsOptions {
   signals?: Pick<Signals, "catalogChanged" | "onCatalogChanged" | "onGap">;
   logger: Logger;
   now?: () => Date;
+  // The bytes of a file people's messages carry, null once they are gone; without it, models are
+  // shown no files.
+  files?: (id: string) => Promise<Uint8Array | null>;
 }
 
-// A model ready to stream a reply from, with its context window in tokens when known.
+// A model ready to stream a reply from, with its context window in tokens when known, and whether
+// it takes images.
 export interface OpenModel {
   contextWindow?: number;
+  images?: boolean;
   stream(request: Omit<ModelRequest, "model">, signal: AbortSignal): AsyncIterable<ModelEvent>;
 }
 
@@ -245,6 +251,7 @@ export function createModels(options: ModelsOptions) {
     );
     return models.map((model) => ({
       ...model,
+      ...((model.images ?? takesImages(connection.host, model.id)) && { images: true }),
       ...(connection.authKind !== "oauth" &&
         pricingOf(connection.host, model.id) && {
           pricing: model.pricing ?? pricingOf(connection.host, model.id),
@@ -557,9 +564,15 @@ export function createModels(options: ModelsOptions) {
       const listed = (await withChoices(connection, catalog, slug)).find((m) => m.id === model);
       if (listed && !listed.enabled) throw new ModelTurnedOff(listed.name);
       const gateway = gateways[connection.host];
+      const images = listed?.images ?? takesImages(connection.host, model);
+      const load = options.files ?? (async () => null);
       return {
         ...(listed?.contextWindow && { contextWindow: listed.contextWindow }),
-        stream: async function* ({ effort, ...request }, signal) {
+        ...(images && { images }),
+        stream: async function* ({ effort, ...asked }, signal) {
+          // Every request, from runs, compactions, titles, side questions and subagents alike, has
+          // its files made ready for this model here.
+          const request = await withFiles(asked, images, load);
           const pricing =
             connection.authKind === "oauth"
               ? undefined

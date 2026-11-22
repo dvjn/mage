@@ -40,6 +40,9 @@ import {
   type UseTest,
 } from "@/server/tools/registry.ts";
 import { type Db, pingDatabase } from "@/server/db/db.ts";
+import { createFiles, fileBytes } from "@/server/files/service.ts";
+import { createS3Storage, type ObjectStorage } from "@/server/files/storage.ts";
+import { createFileStore } from "@/server/files/store.ts";
 import { createGuests } from "@/server/guests/service.ts";
 import { createGuestStore } from "@/server/guests/store.ts";
 import { createInstructions } from "@/server/instructions/service.ts";
@@ -72,6 +75,7 @@ import {
 } from "@/server/models/hosts/fake-gateway.ts";
 import { createClaudeOAuth } from "@/server/models/hosts/anthropic-claude.ts";
 import { createCodexOAuth } from "@/server/models/hosts/openai-codex.ts";
+import { withFiles } from "@/server/models/attachments.ts";
 import { createModels, type Models, type OpenModel } from "@/server/models/service.ts";
 import { createAuth, createIdentity } from "@/server/orgs/auth.ts";
 import { createDirectory } from "@/server/orgs/directory-store.ts";
@@ -146,6 +150,7 @@ export interface ComposeDeps {
     | "teamOrgs"
     | "operatorEmails"
     | "fakeModels"
+    | "storage"
   >;
   cipher: Cipher;
   logger: Logger;
@@ -165,6 +170,8 @@ export interface ComposeDeps {
     // How hosts are reached, and the keypairs made for new ones.
     environments?: EnvironmentAdapter;
     hostKeypairs?: typeof generateKeypair;
+    // Where files' bytes are kept, in place of the configured storage.
+    storage?: ObjectStorage;
   };
   options?: {
     // Names this server instance among those sharing the database.
@@ -245,6 +252,16 @@ export function compose(deps: ComposeDeps) {
   const threadStore = createThreadStore(db);
   const directory = createDirectory(db, auth);
   const settingStore = createOrgSettingStore(db);
+  // Where files people attach are kept, when there is storage for them.
+  const configured =
+    ports.storage ?? (config.storage && createS3Storage(config.storage, deps.fetch));
+  const storage: ObjectStorage | null = configured
+    ? {
+        put: sync.outside("storage put", configured.put.bind(configured)),
+        get: sync.outside("storage get", configured.get.bind(configured)),
+        remove: sync.outside("storage remove", configured.remove.bind(configured)),
+      }
+    : null;
   const hosts = createHostAdapters(fetch);
   // Connections are checked against the stand-in's lists when replies come from it, but for
   // servers people run, whose lists are read where they say.
@@ -259,6 +276,7 @@ export function compose(deps: ComposeDeps) {
     gateways: ports.gateways ?? hosts.gateways,
     signals: sync.signals,
     logger,
+    files: fileBytes(storage),
   });
   const runStore = createRunStore(db);
   const deltaStore = createDeltaStore(db);
@@ -278,6 +296,7 @@ export function compose(deps: ComposeDeps) {
     directory,
     settings: settingStore,
     hooks,
+    attaching: storage !== null,
   });
   const guestStore = createGuestStore(db);
   const readStore = createThreadReadStore(db);
@@ -289,6 +308,13 @@ export function compose(deps: ComposeDeps) {
     guests: guestStore,
     directory,
     settings: settingStore,
+  });
+  const files = createFiles({
+    store: createFileStore(db),
+    storage,
+    access,
+    logger,
+    ...(options.now && { now: options.now }),
   });
   const toolSettings = createToolSettingStore(db);
   const toolPolicyStore = createToolPolicyStore(db);
@@ -453,7 +479,10 @@ export function compose(deps: ComposeDeps) {
   // Whether the space uses any MCP server, which Mage's own MCP tools need.
   const usesServers: UseTest = (_space, { added }) => added.inSpace.length > 0;
 
-  const runModels = opened("model", config.fakeModels ? fakeRunModels(models) : models);
+  const runModels = opened(
+    "model",
+    config.fakeModels ? fakeRunModels(models, fileBytes(storage)) : models,
+  );
   // The agent's runs: started, stopped and ended in one place, offered and told what the other
   // systems contribute, and held back where the subagents' limits say.
   const execution: Execution = createExecution({
@@ -649,6 +678,7 @@ export function compose(deps: ComposeDeps) {
     compactable: async (threadId) => execution.compactable(threadId),
     retired,
     expand: async (space, userId, command, text) => commands.expand(space, userId, command, text),
+    ...(files.enabled && { attach: files }),
     // The stand-in model answers every request alike, so it names no threads.
     ...(titleModels && {
       titles: createTitles({ models: titleModels, threads: threadStore, log, logger }),
@@ -700,6 +730,7 @@ export function compose(deps: ComposeDeps) {
     branches,
     transcripts,
     calls,
+    files,
     ask,
   });
   // What readers are shown: built from the systems above, and read by routes alone.
@@ -749,6 +780,7 @@ export function compose(deps: ComposeDeps) {
       subagents,
       tasks,
       live,
+      attaching: files.enabled,
       ...(deps.traces && {
         runTrace: (runId: string) => deps.traces!.traceparent(runId),
       }),
@@ -797,6 +829,7 @@ export function compose(deps: ComposeDeps) {
     skills,
     memory,
     artifacts,
+    files,
     guests: createGuests({
       access,
       guests: guestStore,
@@ -834,6 +867,17 @@ export function compose(deps: ComposeDeps) {
     async () => {
       const deleted = await spaces.sweep();
       if (deleted > 0) logger.info({ deleted }, "deleted expired spaces");
+    },
+    60 * 60 * 1000,
+    { singleton: true },
+  );
+
+  // Files no thread holds are deleted on start and then every hour, by one instance at a time.
+  const fileSweep = sync.ticker(
+    "file-sweep",
+    async () => {
+      const deleted = await files.sweep();
+      if (deleted > 0) logger.info({ deleted }, "deleted unattached files");
     },
     60 * 60 * 1000,
     { singleton: true },
@@ -895,6 +939,8 @@ export function compose(deps: ComposeDeps) {
     artifacts,
     orgs,
     spaceSweep: sweep,
+    files,
+    fileSweep,
 
     // Begins the background work: what other instances send, runs and background calls a stopped
     // server left, the run worker, timers and schedules, and the sweep of expired spaces.
@@ -912,6 +958,7 @@ export function compose(deps: ComposeDeps) {
       // Device sign-ins are asked about on every instance, whoever reads where they stand.
       await connections.start();
       await sweep.start();
+      if (files.enabled) await fileSweep.start();
     },
 
     // Stops the background work and lets runs and background calls go, for recovery here or
@@ -926,8 +973,11 @@ export function compose(deps: ComposeDeps) {
   };
 }
 
-// The stand-in model answers every thread, whatever model it names.
-function fakeRunModels(models: Models): Pick<Models, "open" | "replyModel"> {
+// The stand-in model answers every thread, whatever model it names, and takes images.
+function fakeRunModels(
+  models: Models,
+  load: (id: string) => Promise<Uint8Array | null>,
+): Pick<Models, "open" | "replyModel"> {
   const fakeGateway = createFakeGateway();
   const fakeModel = { ref: FAKE_MODEL_REF, name: "echo", status: "ok" as const };
   return {
@@ -940,12 +990,14 @@ function fakeRunModels(models: Models): Pick<Models, "open" | "replyModel"> {
       },
     open: () =>
       Promise.resolve({
-        stream: (request, signal) =>
-          fakeGateway.stream(
+        images: true,
+        stream: async function* (request, signal) {
+          yield* fakeGateway.stream(
             { access: "", accountId: null },
-            { ...request, model: "echo" },
+            { ...(await withFiles(request, true, load)), model: "echo" },
             signal,
-          ),
+          );
+        },
       }),
   };
 }

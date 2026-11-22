@@ -72,9 +72,9 @@ export function createFakeGateway(): ModelGateway {
   };
 }
 
-// The stand-in's list for a host: Echo and Echo Mini, and, for a host serving many makers, a model
-// of another maker's by the ids that host gives, so their marks show. A key must start with `sk-`
-// and other secrets must not start with `wrong`.
+// The stand-in's list for a host: Echo, which takes images, and Echo Mini, which does not, and, for
+// a host serving many makers, a model of another maker's by the ids that host gives, so their marks
+// show. A key must start with `sk-` and other secrets must not start with `wrong`.
 function fakeCatalog(host: HostId): Catalog {
   const many = !hostOf(host).maker;
   const others =
@@ -97,8 +97,8 @@ function fakeCatalog(host: HostId): Catalog {
         return Promise.reject(new Error("403 invalid credentials"));
       }
       return Promise.resolve([
-        { id: "echo", name: "Echo", reasoning: true },
-        { id: "echo-mini", name: "Echo Mini", reasoning: false },
+        { id: "echo", name: "Echo", reasoning: true, images: true },
+        { id: "echo-mini", name: "Echo Mini", reasoning: false, images: false },
         ...(many ? others : []),
       ]);
     },

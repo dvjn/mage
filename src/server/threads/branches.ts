@@ -291,6 +291,8 @@ export function createBranches(options: BranchesOptions) {
           let edited: QueuedInput | null = null;
           if (action.action === "edit") {
             const quiet = row.kind === "human" && row.quiet;
+            // The edit changes the text; the files stay, held by the thread already.
+            const files = row.kind === "human" ? row.files : undefined;
             // The run below takes the message in, so it starts nothing itself.
             const { event, input } = await queue.enqueue(
               id,
@@ -300,6 +302,7 @@ export function createBranches(options: BranchesOptions) {
                 text: action.text,
                 delivery: "steer",
                 quiet,
+                ...(files && { files }),
                 ...(guest && { guest }),
               },
               {

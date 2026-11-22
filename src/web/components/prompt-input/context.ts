@@ -6,6 +6,8 @@ import { createContext, useContext } from "react";
 
 export interface AttachmentsContext {
   files: (FileUIPart & { id: string })[];
+  // The kinds of file the input takes; none when it takes no files.
+  accept?: string;
   add: (files: File[] | FileList) => void;
   remove: (id: string) => void;
   clear: () => void;

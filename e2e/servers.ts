@@ -1,7 +1,7 @@
 // Where the journeys' servers listen: Mage with passwords, the same Mage signing in only through the
 // stand-in identity provider, the same Mage with its real model providers, and the mock's stand-ins:
-// that identity provider, a model provider, an MCP server with its own authorization server, and a
-// git host of skills repositories. The mock's e2e config gives it the same ports. Also how Mage is
+// that identity provider, a model provider, an MCP server with its own authorization server, a
+// git host of skills repositories and an object store. The mock's e2e config gives it the same ports. Also how Mage is
 // run for them, and where a journey that runs servers of its own puts them.
 
 // Where the journeys' Postgres listens, and the databases in it: one the password and identity
@@ -23,6 +23,10 @@ export const serverEnv = {
   AUTH_SECRET: "mage-browser-journeys-secret-0123456789",
   CREDENTIAL_KEY: "WFnQPvVJ7j8limmjR6tFVpYWlTRqy8Rf8i6UJnaIaQg=",
   DATABASE_URL: databases.mage,
+  STORAGE_URL: "http://localhost:4787/mage",
+  STORAGE_REGION: "us-east-1",
+  STORAGE_ACCESS_KEY_ID: "e2e-storage-key",
+  STORAGE_SECRET_ACCESS_KEY: "e2e-storage-secret",
 };
 
 export const passwordServer = "http://localhost:4793";

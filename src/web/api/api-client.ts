@@ -6,8 +6,10 @@
 import { hc } from "hono/client";
 
 import type { Api } from "@/server/app.ts";
+import type { FileSummary } from "@/shared/files.ts";
+import { errorOf } from "@/web/api/api-errors";
 import { followServer, writesSayOffline } from "@/web/lib/online";
-import { orgFetch } from "@/web/lib/org-tab";
+import { orgFetch, tabOrg } from "@/web/lib/org-tab";
 
 let sessionLost = () => {};
 
@@ -24,6 +26,25 @@ function noticeSessionLost(fetcher: typeof fetch): typeof fetch {
   };
 }
 
-export const apiClient = hc<Api>("/api", {
-  fetch: writesSayOffline(noticeSessionLost(followServer(orgFetch as typeof fetch))),
-});
+const apiFetch = writesSayOffline(noticeSessionLost(followServer(orgFetch as typeof fetch)));
+
+export const apiClient = hc<Api>("/api", { fetch: apiFetch });
+
+// Uploads a file's bytes as they are, to be sent with a message; throws what the server refused.
+export async function uploadFile(blob: Blob, name?: string): Promise<FileSummary> {
+  const query = name ? `?name=${encodeURIComponent(name)}` : "";
+  const res = await apiFetch(`/api/v1/files${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: blob,
+  });
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as FileSummary;
+}
+
+// Where a file a thread holds is read from, naming the tab's org, as an image's source does not
+// send headers.
+export function fileUrl(threadId: string, fileId: string) {
+  const org = tabOrg();
+  return `/api/v1/threads/${threadId}/files/${fileId}${org ? `?org=${org}` : ""}`;
+}

@@ -17,6 +17,7 @@ import type { Signals } from "@/server/sync/signals.ts";
 import { type Append, eventSummary, type ThreadLog } from "@/server/threads/log.ts";
 import type { ThreadStore } from "@/server/threads/types.ts";
 import type { Delivery, Influencer, ThreadEventSummary } from "@/shared/threads/events.ts";
+import type { FilePart } from "@/shared/files.ts";
 import { personName } from "@/shared/people.ts";
 import {
   asksToCompact,
@@ -43,6 +44,7 @@ export type Input =
       quiet?: boolean;
       guest?: boolean;
       command?: SentCommand;
+      files?: FilePart[];
     }
   | { kind: "notice"; notice: Notice };
 
@@ -372,7 +374,10 @@ export function createQueue(options: QueueOptions) {
                       type: "message",
                       actor: { kind: "user", userId: input.by },
                       data: {
-                        parts: [{ type: "text", text: input.text }],
+                        parts: [
+                          ...(input.text ? [{ type: "text" as const, text: input.text }] : []),
+                          ...(input.files ?? []),
+                        ],
                         quiet: !!input.quiet,
                         mode: input.delivery,
                         ...(input.guest && { guest: input.guest }),

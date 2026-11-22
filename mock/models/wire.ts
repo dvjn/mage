@@ -51,8 +51,10 @@ export function conversationBuilder() {
   const names = new Map<string, string>();
   return {
     messages,
-    user(text: string) {
-      if (text) messages.push({ role: "user", text });
+    user(text: string, files: { mediaType: string; data: Uint8Array }[] = []) {
+      if (!text && files.length === 0) return;
+      const sent = files.map((file, index) => ({ id: `image-${index}`, ...file }));
+      messages.push({ role: "user", text, ...(sent.length > 0 && { files: sent }) });
     },
     assistant(text: string, calls: { id: string; name: string; input: unknown }[] = []) {
       for (const call of calls) names.set(call.id, call.name);

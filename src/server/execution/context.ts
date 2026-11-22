@@ -1,21 +1,21 @@
-// What the agent is given to reply from: a short system prompt about the shared thread, followed by the org's
-// instructions, the space's, what Mage's own toolsets on there tell it, what the MCP servers whose
-// tools it is offered say about them, the servers' tools left out until it searches for them and
-// the skills on there, when there are any, and the thread's messages in the order the agent saw
-// them, each person's prefixed with their label, a command they sent read as what it stands for,
-// each reply with the tool calls it asked for and what they gave back. Quiet asides are included;
-// replies still being written, and replies cut short that were tried again, are not. Content parts
-// a call gave back read as their text, an image named by its type. A call that did not run gives
-// back only that it was not approved, or that its questions were skipped. Once the thread is
-// compacted, the summary is the first message and the rest start where the compaction cut it. The
-// notices the agent took in together read as one message saying they are not a person's
-// instructions, other agents' messages among them named for the agent that sent them; subagents
-// that ended runs, as older threads were told, read as one line each. The system prompt depends
-// only on settings and on whether the agent is a subagent; a subagent's first message says who it
-// is, who started it and what it was told beside its task, and it may read next the conversation
-// of the thread that started it, as it was when it started. Tools turned on by searching for them,
-// and changes to the effort replies are asked for, are told in the conversation where they
-// happened, so the request's start stays the same for providers that take them so.
+// What the agent is given to reply from: a short system prompt about the shared thread, followed by
+// the org's instructions, the space's, what Mage's own toolsets on there tell it, what the MCP
+// servers whose tools it is offered say about them, the servers' tools left out until it searches
+// for them and the skills on there, when there are any, and the thread's messages in the order the
+// agent saw them, each person's prefixed with their label, a command they sent read as what it
+// stands for, the files they carry named, each reply with the tool calls it asked for and what they
+// gave back. Quiet asides are included; replies still being written, and replies cut short that
+// were tried again, are not. Content parts a call gave back read as their text, an image named by
+// its type. A call that did not run gives back only that it was not approved, or that its questions
+// were skipped. Once the thread is compacted, the summary is the first message and the rest start
+// where the compaction cut it. The notices the agent took in together read as one message saying
+// they are not a person's instructions, other agents' messages among them named for the agent that
+// sent them; subagents that ended runs, as older threads were told, read as one line each. The
+// system prompt depends only on settings and on whether the agent is a subagent; a subagent's first
+// message says who it is, who started it and what it was told beside its task, and it may read next
+// the conversation of the thread that started it, as it was when it started. Tools turned on by
+// searching for them, and changes to the effort replies are asked for, are told in the conversation
+// where they happened, so the request's start stays the same for providers that take them so.
 
 import type { Effort, ModelMessage, ModelToolResult } from "@/server/models/gateway.ts";
 import { TOOL_SEARCH } from "@/server/tools/search.ts";
@@ -39,9 +39,22 @@ export interface Context {
 }
 
 // A person's message as the agent reads it: what a command they sent stands for, or what they
-// wrote.
-export function humanMessage(row: Pick<HumanRow, "author" | "text" | "command">): ModelMessage {
-  return { role: "user", text: `[${personLabel(row.author)}] ${row.command?.text ?? row.text}` };
+// wrote, with the files it carries named, their bytes loaded only as the model is called.
+export function humanMessage(
+  row: Pick<HumanRow, "author" | "text" | "command" | "files">,
+): ModelMessage {
+  const text = `[${personLabel(row.author)}] ${row.command?.text ?? row.text}`;
+  if (!row.files?.length) return { role: "user", text };
+  return {
+    role: "user",
+    text,
+    files: row.files.map((file) => ({
+      id: file.fileId,
+      mediaType: file.mediaType,
+      ...(file.name && { name: file.name }),
+      size: file.size,
+    })),
+  };
 }
 
 // A notice as the agent reads it: another agent's message named for its sender, the agent

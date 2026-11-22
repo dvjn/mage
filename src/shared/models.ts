@@ -28,6 +28,8 @@ export const modelSchema = z.object({
   connectionName: z.string().nullable(),
   contextWindow: z.number().optional(),
   reasoning: z.boolean().optional(),
+  // Whether it takes images; unknown models take none.
+  images: z.boolean().optional(),
   pricing: modelPricingSchema.optional(),
 });
 

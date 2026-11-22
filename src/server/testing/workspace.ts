@@ -12,6 +12,7 @@ import { afterEach, expect } from "vite-plus/test";
 
 import type { ArtifactPreviewer } from "@/server/artifacts/preview.ts";
 import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
+import type { Bytes, ObjectStorage } from "@/server/files/storage.ts";
 import type { RunWorkerOptions } from "@/server/execution/worker.ts";
 import type { AfterCommit } from "@/server/sync/sync.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
@@ -35,6 +36,7 @@ import { influenceIn, influenceOf } from "@/server/calls/influence.ts";
 import { createSeed, joinSpace, seedRoutes } from "./seed.ts";
 import { standInModels } from "./models.ts";
 import { scriptedModel } from "./scripted-model.ts";
+import { memoryStorage } from "./storage.ts";
 
 const baseUrl = "http://localhost:4783";
 export const ARTIFACT_ORIGIN = "http://localhost:4784";
@@ -233,6 +235,8 @@ export function setup(
       adapter?: EnvironmentAdapter;
       keypairs?: () => { privateKey: string; publicKey: string };
     },
+    // Where files' bytes are kept; null turns files off.
+    storage = memoryStorage() as (ObjectStorage & { objects?: Map<string, Bytes> }) | null,
   } = {},
 ) {
   const shared = database ?? openTestDatabase();
@@ -282,6 +286,7 @@ export function setup(
       teamOrgs,
       operatorEmails,
       fakeModels: false,
+      storage: null,
     },
     cipher,
     logger,
@@ -305,6 +310,7 @@ export function setup(
             return gitFetch(input, init);
           }) as typeof fetch)
         : gitFetch,
+      ...(storage && { storage }),
     },
     options: {
       now: () => clock.now,
@@ -445,6 +451,7 @@ export function setup(
     listening,
     clock,
     mcpNetwork,
+    storage,
     signUp,
     join,
     api,
@@ -455,3 +462,5 @@ export function setup(
     follow,
   };
 }
+
+export type Workspace = ReturnType<typeof setup>;

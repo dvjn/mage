@@ -20,6 +20,7 @@ interface Block {
   tool_use_id?: string;
   content?: unknown;
   is_error?: boolean;
+  source?: { type?: string; media_type?: string; data?: string };
 }
 
 interface MessagesRequest {
@@ -61,7 +62,17 @@ function read(body: unknown): Conversation {
       }
       conversation.result(block.tool_use_id ?? "", output, block.is_error === true);
     }
-    conversation.user(text);
+    const images = blocks.flatMap((block) =>
+      block.type === "image" && block.source?.type === "base64"
+        ? [
+            {
+              mediaType: block.source.media_type ?? "",
+              data: new Uint8Array(Buffer.from(block.source.data ?? "", "base64")),
+            },
+          ]
+        : [],
+    );
+    conversation.user(text, images);
   }
   return {
     model: request.model ?? "",

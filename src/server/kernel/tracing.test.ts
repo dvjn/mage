@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { recordedHeaders, requestHeaderPairs, responseHeaderPairs } from "./tracing.ts";
+import {
+  recordedHeaders,
+  requestHeaderPairs,
+  responseHeaderPairs,
+  withoutFileBytes,
+} from "./tracing.ts";
 
 const credentials = {
   authorization: "Bearer secret",
@@ -68,6 +73,33 @@ describe("recorded headers", () => {
     const bytes = (text: string) => new TextEncoder().encode(text);
     expect(responseHeaderPairs([bytes("request-id"), bytes("req_1")])).toEqual([
       ["request-id", "req_1"],
+    ]);
+  });
+});
+
+describe("recorded model input", () => {
+  it("names a file by its kind and size in place of its bytes", () => {
+    const messages = [
+      { role: "system", content: "Be brief." },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Look" },
+          { type: "file", mediaType: "image/png", data: new Uint8Array(70) },
+          { type: "file", mediaType: "image/jpeg", data: { type: "data", data: "AAAA" } },
+        ],
+      },
+    ];
+    expect(withoutFileBytes(messages)).toEqual([
+      { role: "system", content: "Be brief." },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Look" },
+          { type: "file", mediaType: "image/png", data: "[image/png, 70 bytes]" },
+          { type: "file", mediaType: "image/jpeg", data: "[image/jpeg, 3 bytes]" },
+        ],
+      },
     ]);
   });
 });

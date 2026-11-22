@@ -8,6 +8,7 @@ import { summarise, tokensOf } from "@/server/execution/compaction.ts";
 import type { RunReads } from "@/server/execution/execution.ts";
 import { silentChange } from "@/server/queue/notices.ts";
 import type { Posts } from "@/server/queue/posts.ts";
+import type { Files } from "@/server/files/service.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 
 import { ServiceError } from "@/server/kernel/errors.ts";
@@ -44,6 +45,8 @@ export interface ThreadsOptions {
   transcripts: Pick<Transcripts, "of">;
   // The tool calls of a thread copied, when kept.
   calls?: Pick<Calls, "fromLog">;
+  // The files a thread copied holds with it.
+  files?: Pick<Files, "link">;
   // The thread's model, opened, and what its next call would send were the branch to end at the
   // row, or at its last; for asking from outside its runs. Threads are not started from summaries
   // without it.
@@ -51,6 +54,9 @@ export interface ThreadsOptions {
 }
 
 export type Threads = ReturnType<typeof createThreads>;
+
+// Why a command sent with files is refused.
+export const COMMAND_FILES = "A command takes no images";
 
 // The event as copied into another thread: what it says of messages and rows there, and of where a
 // compaction cut, said of their copies; and what its call gave back, where that is kept apart from
@@ -124,6 +130,7 @@ export function createThreads(options: ThreadsOptions) {
     branches,
     transcripts,
     calls,
+    files,
   } = options;
 
   // Whether the principal may still read the thread.
@@ -152,9 +159,16 @@ export function createThreads(options: ThreadsOptions) {
     async create(
       principal: Principal,
       spaceId: string,
-      input: { text?: string; model?: string; effort?: Effort; command?: CommandInput } = {},
+      input: {
+        text?: string;
+        model?: string;
+        effort?: Effort;
+        command?: CommandInput;
+        files?: string[];
+      } = {},
     ) {
-      const { text, command } = input;
+      const { text, command, files = [] } = input;
+      if (command && files.length > 0) throw new ServiceError(400, COMMAND_FILES);
       await spaces.require(principal, spaceId, "message");
       if (input.model) await models.requireModel(principal.orgId, input.model);
       // Seen again after the model check, which waits on providers.
@@ -174,7 +188,15 @@ export function createThreads(options: ThreadsOptions) {
           await threads.delete(thread.id);
           throw error;
         }
-      } else if (text) await posts.message({ principal, thread, via: null }, text);
+      } else if (text || files.length > 0) {
+        // Files not the person's leave no thread behind.
+        try {
+          await posts.message({ principal, thread, via: null }, text ?? "", "steer", files);
+        } catch (error) {
+          await threads.delete(thread.id);
+          throw error;
+        }
+      }
       return threadSummary((await threads.find(thread.id)) ?? thread);
     },
 
@@ -334,6 +356,15 @@ export function createThreads(options: ThreadsOptions) {
           actor,
           data: { threadId: id, rowId: input.rowId, title: thread.title ?? UNTITLED },
         });
+        // The copy holds the files its messages carry, so they outlive the thread it came from.
+        await files?.link(
+          forked.id,
+          events.flatMap((event) =>
+            event.type === "message"
+              ? event.data.parts.flatMap((part) => (part.type === "file" ? [part.fileId] : []))
+              : [],
+          ),
+        );
         await queue.fromLog(forked.id);
         await calls?.fromLog(forked.id);
       });

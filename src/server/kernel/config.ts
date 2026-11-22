@@ -31,6 +31,17 @@ export interface Config {
   scimToken: string | null;
   // Where traces go, from the standard OpenTelemetry variables; null turns tracing off.
   tracing: Tracing | null;
+  // The S3-compatible bucket files people attach are kept in; none turns attaching off.
+  storage: StorageConfig | null;
+}
+
+export interface StorageConfig {
+  // The bucket's own URL, path-style or virtual-hosted; objects are under it.
+  url: string;
+  // The region requests are signed for.
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
 }
 
 export interface Tracing {
@@ -165,6 +176,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     baseUrl,
     tracing: tracingOf(env),
+    storage: storageOf(env),
     authSecret,
     authTrustedOrigins,
     credentialKey,
@@ -181,6 +193,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     oidc,
     scimToken,
   };
+}
+
+function storageOf(env: NodeJS.ProcessEnv): StorageConfig | null {
+  const vars = [
+    env.STORAGE_URL,
+    env.STORAGE_REGION,
+    env.STORAGE_ACCESS_KEY_ID,
+    env.STORAGE_SECRET_ACCESS_KEY,
+  ];
+  if (vars.some(Boolean) && !vars.every(Boolean)) {
+    throw new Error(
+      "STORAGE_URL, STORAGE_REGION, STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY are set together or not at all",
+    );
+  }
+  const [url = "", region = "", accessKeyId = "", secretAccessKey = ""] = vars;
+  if (!url) return null;
+  if (!["http:", "https:"].includes(URL.parse(url)?.protocol ?? "")) {
+    throw new Error("STORAGE_URL must be an http(s) URL");
+  }
+  return { url: url.replace(/\/+$/, ""), region, accessKeyId, secretAccessKey };
 }
 
 // The OTLP headers variable: comma-separated `name=value` pairs, each part URL-encoded.

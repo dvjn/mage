@@ -15,6 +15,7 @@
 // agent's turn, and that place.
 
 import type { AskAnswers } from "@/shared/ask.ts";
+import type { FilePart } from "@/shared/files.ts";
 import { addUsage } from "@/shared/usage.ts";
 import { COMPACT } from "@/shared/threads/commands.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
@@ -24,6 +25,7 @@ import {
   type Cause,
   type Delivery,
   type FailureKind,
+  type MessagePart,
   type NoticeActor,
   type NoticeKind,
   type NoticeParts,
@@ -62,6 +64,8 @@ export interface HumanRow {
   // Written by a guest of the thread.
   guest?: true;
   command?: SentCommand;
+  // The files it carries.
+  files?: FilePart[];
 }
 
 export interface AgentRow {
@@ -277,6 +281,8 @@ export interface PendingMessage {
   // Written by a guest of the thread.
   guest?: true;
   command?: SentCommand;
+  // The files it carries.
+  files?: FilePart[];
 }
 
 export interface ActiveRun {
@@ -317,11 +323,12 @@ export interface Transcript {
   view: ViewRef | null;
 }
 
-function textOf(parts: ReplyPart[], type: ReplyPart["type"] = "text") {
-  return parts
-    .filter((part) => part.type === type)
-    .map((part) => part.text)
-    .join("");
+function textOf(parts: readonly (ReplyPart | MessagePart)[], type: ReplyPart["type"] = "text") {
+  return parts.flatMap((part) => (part.type === type ? [part.text] : [])).join("");
+}
+
+function filesOf(parts: readonly MessagePart[]) {
+  return parts.filter((part) => part.type === "file");
 }
 
 // Where a row sits in the agent's turn.
@@ -499,12 +506,14 @@ export function createFold(from?: FoldState): TranscriptFold {
     switch (event.type) {
       case "message": {
         if (event.actor.kind !== "user") break;
+        const files = filesOf(event.data.parts);
         const message = {
           id: event.id,
           seq: event.seq,
           author: event.actor,
           postedAt: event.createdAt,
           text: textOf(event.data.parts),
+          ...(files.length > 0 && { files }),
           ...(event.data.guest && { guest: true as const }),
           ...(event.data.command && { command: event.data.command }),
         };

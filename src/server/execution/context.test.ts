@@ -5,6 +5,7 @@ import type { TranscriptRow } from "@/shared/transcript.ts";
 import {
   contextOf,
   framingMessage,
+  humanMessage,
   type Guidance,
   instructionsFor,
   summaryMessage,
@@ -144,6 +145,20 @@ describe("the agent's request", () => {
       "[(former member) (u:DFVDX7)] Still here",
       expect.stringContaining("\n\nAda Lovelace (u:7KQ2M9) paused schedule Weekly check"),
     ]);
+  });
+
+  it("names the files a person's message carries, without their bytes", () => {
+    const file = { type: "file", fileId: "f1", mediaType: "image/png", name: "a.png", size: 3 };
+    const author = { ...ada, former: false };
+    expect(humanMessage({ author, text: "Look", files: [file] as never })).toEqual({
+      role: "user",
+      text: "[Ada Lovelace] Look",
+      files: [{ id: "f1", mediaType: "image/png", name: "a.png", size: 3 }],
+    });
+    expect(humanMessage({ author, text: "Plain" })).toEqual({
+      role: "user",
+      text: "[Ada Lovelace] Plain",
+    });
   });
 
   it("reads a silent notice where the agent took it in, and not before", () => {

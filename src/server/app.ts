@@ -19,6 +19,8 @@ import { hookRoutes, webhookRoutes } from "@/server/webhooks/routes.ts";
 import type { Webhooks } from "@/server/webhooks/webhooks.ts";
 import type { ToolPolicies } from "@/server/tools/policies.ts";
 import type { ToolDecisions } from "@/server/tools/registry.ts";
+import { fileRoutes } from "@/server/files/routes.ts";
+import type { Files } from "@/server/files/service.ts";
 import { guestRoutes } from "@/server/guests/routes.ts";
 import type { Guests } from "@/server/guests/service.ts";
 import { instructionRoutes } from "@/server/instructions/routes.ts";
@@ -117,6 +119,8 @@ export interface AppOptions {
   memory: Pick<Memory, "inSpace" | "forget">;
   // The pages the agent publishes, who views them, and their sharing.
   artifacts: Artifacts;
+  // Files people upload and the threads they are posted in; apps that serve no threads go without.
+  files?: Pick<Files, "upload" | "read">;
   // The orgs people are in, their members and invites, and creating team orgs.
   orgs: Orgs;
   // A team org's groups, as a directory brings them.
@@ -198,7 +202,8 @@ function createApi(options: AppOptions) {
     .route("/", instructionRoutes(options))
     .route("/", skillRoutes(options))
     .route("/", memoryRoutes(options))
-    .route("/", artifactRoutes(options));
+    .route("/", artifactRoutes(options))
+    .route("/", fileRoutes(options.files));
 }
 
 export type Api = ReturnType<typeof createApi>;

@@ -95,6 +95,8 @@ export interface ThreadViewsOptions {
   tasks?: Pick<Tasks, "listFor" | "ownerOf">;
   // What the thread's running calls have printed so far, when kept.
   live?: Pick<Live, "inThread" | "tail">;
+  // Whether files can be attached to posts at all.
+  attaching?: boolean;
 }
 
 export type ThreadViews = ReturnType<typeof createThreadViews>;
@@ -275,6 +277,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
     subagents,
     tasks,
     live: printed,
+    attaching = false,
   } = options;
   const runTrace = options.runTrace ?? (() => undefined);
   const callWaitsFor = needs.waitsFor;
@@ -321,8 +324,10 @@ export function createThreadViews(options: ThreadViewsOptions) {
     read?: AccessReader,
   ): Promise<ThreadCan> {
     const may = read ?? (await access.reader(principal, thread));
+    const post = may.can("post") && !(await retired(thread));
     return {
-      post: may.can("post") && !(await retired(thread)),
+      post,
+      attach: post && attaching,
       arrange: may.can("arrange"),
       share: may.can("share"),
       move: may.can("move"),

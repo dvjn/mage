@@ -1,8 +1,9 @@
 // What the stand-in model does at a step, worked out from the conversation alone, so that the
 // in-process stand-in and the mock's provider APIs answer alike. It says how many messages from
-// people and agents it has read, then a few more words; many more when the newest message asks it to
-// reply slowly, more still very slowly, and it reasons for a few words first when it asks it to
-// think. The newest message steers it with lines that start with `^`:
+// people and agents it has read, and the images the newest one carries, then a few more words; many
+// more when the newest message asks it to reply slowly, more still very slowly, and it reasons for
+// a few words first when it asks it to think. The newest message steers it with lines that start
+// with `^`:
 // - `^tool <id> <json>` calls that tool after its words, when it is offered, or says it cannot.
 //   Where tools it is not offered can be searched for and no line searches itself, it first selects
 //   them with the tool search instead. Shown what the calls gave back, it says so, and calls those of
@@ -93,6 +94,16 @@ function said(message: Extract<ModelMessage, { role: "tool" }>) {
   });
 }
 
+// How many images a person's message carries, with each one's type and size.
+function imageWords(message: ModelMessage | undefined) {
+  const files = (message?.role === "user" && message.files) || [];
+  if (files.length === 0) return [];
+  const each = files.map((file) => `${file.mediaType}, ${file.data?.length ?? 0} bytes`);
+  return `${files.length} ${files.length === 1 ? "image:" : "images:"} ${each.join("; ")};`.split(
+    " ",
+  );
+}
+
 export function scriptStep(request: ScriptRequest): ScriptStep {
   const nameOf = request.nameOf ?? ((toolId: string) => toolId);
   const isLead = request.isLead ?? (() => false);
@@ -173,6 +184,7 @@ export function scriptStep(request: ScriptRequest): ScriptStep {
       ..."I have read".split(" "),
       String(read.length),
       read.length === 1 ? "message," : "messages,",
+      ...imageWords(read.at(-1)),
       ...Array.from({ length: count }, (_, index) => FILLER[index % FILLER.length]!),
       ...(selects ? [] : unoffered).flatMap((toolId) => `I cannot use ${toolId} here.`.split(" ")),
     ]);

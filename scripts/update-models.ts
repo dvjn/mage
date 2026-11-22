@@ -1,6 +1,6 @@
 // Refreshes the vendored model data from LiteLLM's model map: the chat models of the hosts Mage
-// connects to, by host and by the id the host knows them by, each with its context window and
-// whether it can think. Refuses a result that is empty or lost much of what was there, and records
+// connects to, by host and by the id the host knows them by, each with its context window, whether
+// it can think and whether it takes images. Refuses a result that is empty or lost much of what was there, and records
 // where the map came from in the licence beside the data.
 
 import { createHash } from "node:crypto";
@@ -19,6 +19,7 @@ const LICENSE = path.join(import.meta.dirname, "../src/server/models/data/LICENS
 export interface ModelData {
   contextWindow?: number;
   reasoning?: true;
+  images?: true;
   pricing?: ModelPricing;
 }
 
@@ -29,6 +30,7 @@ interface Entry {
   mode?: unknown;
   max_input_tokens?: unknown;
   supports_reasoning?: unknown;
+  supports_vision?: unknown;
   deprecation_date?: unknown;
   [key: string]: unknown;
 }
@@ -101,6 +103,7 @@ export function modelData(upstream: unknown, today: string): Vendored {
       models[id] = {
         ...(typeof contextWindow === "number" && contextWindow > 0 && { contextWindow }),
         ...((known.reasoning || value.supports_reasoning === true) && { reasoning: true as const }),
+        ...((known.images || value.supports_vision === true) && { images: true as const }),
         ...(pricing && { pricing }),
       };
     }

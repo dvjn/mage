@@ -192,6 +192,8 @@ export interface SpacesOptions {
   settings: Pick<OrgSettingStore, "get">;
   hooks?: Hooks;
   now?: () => Date;
+  // Whether files can be attached to posts at all.
+  attaching?: boolean;
 }
 
 declare module "@/server/kernel/hooks.ts" {
@@ -244,6 +246,7 @@ export interface Standing {
 export type SpaceView = Space & {
   role: SpaceRole | null;
   post: boolean;
+  attach: boolean;
   manage: boolean;
   remove: boolean;
   archived: boolean;
@@ -377,11 +380,13 @@ export function createSpaces(options: SpacesOptions) {
   async function viewAs(who: Who, space: Space, stands: Standing): Promise<SpaceView> {
     const owner = space.createdBy ? (await directory.user(space.createdBy))?.name : null;
     const name = spaceNameFor(space, owner ?? "A former member", space.createdBy === who.userId);
+    const post = allows(who, space, stands, "message");
     return {
       ...space,
       name,
       role: stands.role,
-      post: allows(who, space, stands, "message"),
+      post,
+      attach: post && !!options.attaching,
       manage: allows(who, space, stands, "manage"),
       remove: allows(who, space, stands, "remove"),
       archived: stands.archived,

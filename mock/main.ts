@@ -1,6 +1,6 @@
 // Serves the stand-ins for the systems Mage talks to, each on a port of its own, as one config file
 // says: an identity provider with the directory it pushes, a model provider over each wire
-// protocol, MCP servers and a git host of skills. A section left out is not served. `${NAME}` in the
+// protocol, MCP servers, a git host of skills and an object store. A section left out is not served. `${NAME}` in the
 // file is read from the environment, `${NAME:-default}` falling back to the default. Every port
 // answers GET /_mock/health once all of them listen.
 
@@ -14,6 +14,7 @@ import { createFixtures, gitStandIn } from "./git.ts";
 import { identityStandIn } from "./identity.ts";
 import { type McpStandInOptions, mcpStandIn } from "./mcp.ts";
 import { type ListedModel, modelsStandIn } from "./models/models.ts";
+import { storageStandIn } from "./storage.ts";
 
 interface Config {
   // Where its ports listen; every address unless given.
@@ -32,6 +33,8 @@ interface Config {
   models?: { port: number; pieceMs?: number; lists: Record<string, ListedModel[]> };
   mcp?: ({ port: number } & Partial<McpStandInOptions>)[];
   git?: { port: number };
+  // Objects kept on disk under `dir`, or in memory without one.
+  storage?: { port: number; accessKeyId: string; dir?: string };
 }
 
 type Handler = (req: Request) => Response | Promise<Response>;
@@ -78,6 +81,11 @@ if (config.git) {
   const root = createFixtures();
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   listeners.push(["git", config.git.port, gitStandIn(root)]);
+}
+
+if (config.storage) {
+  const { port, ...storage } = config.storage;
+  listeners.push(["storage", port, storageStandIn(storage)]);
 }
 
 let ready = false;

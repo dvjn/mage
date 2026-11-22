@@ -28,6 +28,8 @@ interface Providers {
   listed: string[];
   // Refs of models that take no effort.
   plain: Set<string>;
+  // Refs of models their list says take images.
+  seeing: Set<string>;
   off: string[];
   // The name each key connection goes by, by its prefix; a key without one goes by its host's.
   labels: Record<string, string | null>;
@@ -69,6 +71,7 @@ export function standInModels(options: {
     providers = {
       listed: ["codex/gpt-big"],
       plain: new Set(),
+      seeing: new Set(),
       off: [],
       labels: {},
       defaultModel: null,
@@ -97,6 +100,7 @@ export function standInModels(options: {
           id: idOf(ref),
           name: idOf(ref),
           reasoning: !state.plain.has(ref),
+          ...(state.seeing.has(ref) && { images: true }),
         })),
   };
   const gateway: ModelGateway = {
@@ -231,6 +235,12 @@ export function standInModels(options: {
       // Listed as models that take no effort.
       async plain(refs: readonly string[]) {
         for (const ref of refs) state.plain.add(ref);
+        state.listed = [...state.listed, ...refs.filter((ref) => !state.listed.includes(ref))];
+        await settle();
+      },
+      // Listed as models that take images.
+      async seeing(refs: readonly string[]) {
+        for (const ref of refs) state.seeing.add(ref);
         state.listed = [...state.listed, ...refs.filter((ref) => !state.listed.includes(ref))];
         await settle();
       },

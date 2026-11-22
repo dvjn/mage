@@ -29,3 +29,7 @@ mcp:
 
 git:
   port: 4790
+
+storage:
+  port: 4787
+  accessKeyId: e2e-storage-key

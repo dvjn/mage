@@ -6,6 +6,7 @@
 import * as z from "zod";
 
 import { askAnswersSchema } from "@/shared/ask.ts";
+import { filePartSchema } from "@/shared/files.ts";
 import { memoryNoticeSchema } from "@/shared/memory.ts";
 import { effortSchema } from "@/shared/threads/thread.ts";
 import { usageSchema } from "@/shared/usage.ts";
@@ -37,8 +38,13 @@ export const deliverySchema = z.enum(["steer", "queue", "interrupt"]);
 
 export type Delivery = z.infer<typeof deliverySchema>;
 
+// What a person's message is made of: its text, then the files it carries.
+export const messagePartSchema = z.discriminatedUnion("type", [textPartSchema, filePartSchema]);
+
+export type MessagePart = z.infer<typeof messagePartSchema>;
+
 export const messageDataSchema = z.object({
-  parts: z.array(textPartSchema),
+  parts: z.array(messagePartSchema),
   // Starts with the quiet prefix.
   quiet: z.boolean(),
   // Messages from before there were deliveries steer.

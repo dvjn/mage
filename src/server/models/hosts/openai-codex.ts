@@ -75,6 +75,9 @@ const modelsSchema = z.object({
       priority: z.number().optional(),
       context_window: z.number().int().positive().nullish(),
       supported_reasoning_levels: z.array(z.unknown()).optional(),
+      // What a person's turn may carry. The Codex client reads a list without it as text and
+      // images, as models listed before the field took both.
+      input_modalities: z.array(z.string()).optional(),
     }),
   ),
 });
@@ -214,6 +217,7 @@ export function createCodexCatalog(fetchFn: typeof fetch = fetch): Catalog {
           ...(model.supported_reasoning_levels && {
             reasoning: model.supported_reasoning_levels.length > 0,
           }),
+          images: (model.input_modalities ?? ["text", "image"]).includes("image"),
         }));
     },
   };
