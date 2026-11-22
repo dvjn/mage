@@ -281,6 +281,17 @@
       },
       "reasoning": true
     },
+    "qwen4-max": {
+      "contextWindow": 991808,
+      "pricing": {
+        "cacheRead": 7.5e-8,
+        "cacheWrite": 0.000001875,
+        "cacheWrite1h": 0.000003,
+        "input": 0.0000015,
+        "output": 0.0000045
+      },
+      "reasoning": true
+    },
     "qwq-plus": {
       "contextWindow": 98304,
       "pricing": {
@@ -382,6 +393,28 @@
       "contextWindow": 1000000,
       "pricing": {
         "cacheRead": 2.5e-7,
+        "cacheWrite": 0.0000125,
+        "cacheWrite1h": 0.00002,
+        "input": 0.00001,
+        "output": 0.00005
+      },
+      "reasoning": true
+    },
+    "claude-mythos-5-2": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 2e-7,
+        "cacheWrite": 0.00001,
+        "cacheWrite1h": 0.000016,
+        "input": 0.000008,
+        "output": 0.00004
+      },
+      "reasoning": true
+    },
+    "claude-mythos-preview": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 0.000001,
         "cacheWrite": 0.0000125,
         "cacheWrite1h": 0.00002,
         "input": 0.00001,
@@ -748,13 +781,6 @@
         "output": 7.1e-7
       }
     },
-    "Llama-4-Maverick-17B-128E-Instruct-FP8": {
-      "contextWindow": 1000000,
-      "pricing": {
-        "input": 2.5e-7,
-        "output": 0.000001
-      }
-    },
     "Llama-4-Scout-17B-16E-Instruct": {
       "contextWindow": 10000000,
       "pricing": {
@@ -918,6 +944,28 @@
         "cacheWrite1h": 0.00002,
         "input": 0.00001,
         "output": 0.00005
+      },
+      "reasoning": true
+    },
+    "claude-mythos-5-2": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 2e-7,
+        "cacheWrite": 0.00001,
+        "cacheWrite1h": 0.000016,
+        "input": 0.000008,
+        "output": 0.00004
+      },
+      "reasoning": true
+    },
+    "claude-mythos-5-2-fast": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.00002,
+        "cacheWrite1h": 0.000032,
+        "input": 0.000016,
+        "output": 0.00008
       },
       "reasoning": true
     },
@@ -1100,6 +1148,14 @@
         "output": 0.0000012
       },
       "reasoning": true
+    },
+    "deepseek-v4.1-flash-1017": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 6e-9,
+        "input": 3e-7,
+        "output": 0.0000012
+      }
     },
     "gpt-3.5-turbo": {
       "contextWindow": 4097,
@@ -1774,6 +1830,44 @@
       },
       "reasoning": true
     },
+    "gpt-6.2-astra": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.00001,
+        "input": 0.000008,
+        "output": 0.00004,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8e-7,
+            "cacheWrite": 0.00002,
+            "input": 0.000016,
+            "output": 0.00006
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "gpt-6.2-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "cacheWrite": 0.0000025,
+        "input": 0.000002,
+        "output": 0.00001,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 2e-7,
+            "cacheWrite": 0.000005,
+            "input": 0.000004,
+            "output": 0.000015
+          }
+        ]
+      },
+      "reasoning": true
+    },
     "gpt-audio": {
       "contextWindow": 128000,
       "pricing": {
@@ -1955,6 +2049,15 @@
       },
       "reasoning": true
     },
+    "kimi-k3.1-pro": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 2.3e-7,
+        "input": 0.0000023,
+        "output": 0.0000115
+      },
+      "reasoning": true
+    },
     "ministral-3b": {
       "contextWindow": 128000,
       "pricing": {
@@ -1975,6 +2078,14 @@
         "input": 5e-7,
         "output": 0.0000015
       }
+    },
+    "mistral-large-4-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "input": 7e-7,
+        "output": 0.0000021
+      },
+      "reasoning": true
     },
     "mistral-large-latest": {
       "contextWindow": 32000,
@@ -2018,24 +2129,6 @@
         "output": 0
       }
     },
-    "o1": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 0.0000075,
-        "input": 0.000015,
-        "output": 0.00006
-      },
-      "reasoning": true
-    },
-    "o1-2024-12-17": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 0.0000075,
-        "input": 0.000015,
-        "output": 0.00006
-      },
-      "reasoning": true
-    },
     "o1-mini": {
       "contextWindow": 128000,
       "pricing": {
@@ -2049,60 +2142,6 @@
       "contextWindow": 128000,
       "pricing": {
         "cacheRead": 5.5e-7,
-        "input": 0.0000011,
-        "output": 0.0000044
-      },
-      "reasoning": true
-    },
-    "o3": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 5e-7,
-        "input": 0.000002,
-        "output": 0.000008
-      },
-      "reasoning": true
-    },
-    "o3-2025-04-16": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 5e-7,
-        "input": 0.000002,
-        "output": 0.000008
-      },
-      "reasoning": true
-    },
-    "o3-mini": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 5.5e-7,
-        "input": 0.0000011,
-        "output": 0.0000044
-      },
-      "reasoning": true
-    },
-    "o3-mini-2025-01-31": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 5.5e-7,
-        "input": 0.0000011,
-        "output": 0.0000044
-      },
-      "reasoning": true
-    },
-    "o4-mini": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 2.75e-7,
-        "input": 0.0000011,
-        "output": 0.0000044
-      },
-      "reasoning": true
-    },
-    "o4-mini-2025-04-16": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 2.75e-7,
         "input": 0.0000011,
         "output": 0.0000044
       },
@@ -2183,7 +2222,7 @@
       "reasoning": true
     },
     "moonshotai/Kimi-K3.1-Pro": {
-      "contextWindow": 1000000,
+      "contextWindow": 1048576,
       "pricing": {
         "cacheRead": 2e-7,
         "input": 0.000002,
@@ -2389,24 +2428,6 @@
         "output": 0.000004
       }
     },
-    "anthropic.claude-3-5-sonnet-20240620-v1:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      }
-    },
-    "anthropic.claude-3-5-sonnet-20241022-v2:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      }
-    },
     "anthropic.claude-3-7-sonnet-20240620-v1:0": {
       "contextWindow": 200000,
       "pricing": {
@@ -2414,16 +2435,6 @@
         "cacheWrite": 0.0000045,
         "input": 0.0000036,
         "output": 0.000018
-      },
-      "reasoning": true
-    },
-    "anthropic.claude-3-7-sonnet-20250219-v1:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
       },
       "reasoning": true
     },
@@ -3041,6 +3052,47 @@
       },
       "reasoning": true
     },
+    "ca.amazon.nova-lite-v1:0": {
+      "contextWindow": 300000,
+      "pricing": {
+        "cacheRead": 1.6e-8,
+        "cacheWrite": 0,
+        "input": 6.4e-8,
+        "output": 2.56e-7
+      }
+    },
+    "ca.anthropic.claude-haiku-5-5": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 1.1e-8,
+        "cacheWrite": 1.375e-7,
+        "cacheWrite1h": 2.2e-7,
+        "input": 1.1e-7,
+        "output": 5.5e-7,
+        "tiers": [
+          {
+            "above": 100000,
+            "cacheRead": 5.5e-8,
+            "cacheWrite": 6.875e-7,
+            "cacheWrite1h": 0.0000011,
+            "input": 5.5e-7,
+            "output": 0.00000275
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "ca.anthropic.claude-sonnet-5-5": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 1.1e-7,
+        "cacheWrite": 0.00000275,
+        "cacheWrite1h": 0.0000044,
+        "input": 0.0000022,
+        "output": 0.000011
+      },
+      "reasoning": true
+    },
     "claude-sonnet-4-5-20250929-v1:0": {
       "contextWindow": 200000,
       "pricing": {
@@ -3150,34 +3202,6 @@
         "input": 8e-7,
         "output": 0.000004
       }
-    },
-    "eu.anthropic.claude-3-5-sonnet-20240620-v1:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      }
-    },
-    "eu.anthropic.claude-3-5-sonnet-20241022-v2:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      }
-    },
-    "eu.anthropic.claude-3-7-sonnet-20250219-v1:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      },
-      "reasoning": true
     },
     "eu.anthropic.claude-3-opus-20240229-v1:0": {
       "contextWindow": 200000,
@@ -3679,6 +3703,16 @@
       },
       "reasoning": true
     },
+    "global.openai.gpt-5.6-cyber": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 0.00000125,
+        "cacheWrite": 0.000015625,
+        "input": 0.0000125,
+        "output": 0.000075
+      },
+      "reasoning": true
+    },
     "global.openai.gpt-5.6-luna": {
       "contextWindow": 922000,
       "pricing": {
@@ -3831,6 +3865,63 @@
       },
       "reasoning": true
     },
+    "global.openai.gpt-6.2-astra": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.00001,
+        "input": 0.000008,
+        "output": 0.00004,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8e-7,
+            "cacheWrite": 0.00002,
+            "input": 0.000016,
+            "output": 0.00006
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "global.openai.gpt-6.2-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "cacheWrite": 0.0000025,
+        "input": 0.000002,
+        "output": 0.00001,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 2e-7,
+            "cacheWrite": 0.000005,
+            "input": 0.000004,
+            "output": 0.000015
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "global.openai.gpt-daybreak-blue-5.6-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.000005,
+        "input": 0.000004,
+        "output": 0.00002,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8e-7,
+            "cacheWrite": 0.00001,
+            "input": 0.000008,
+            "output": 0.00003
+          }
+        ]
+      },
+      "reasoning": true
+    },
     "global.twelvelabs.pegasus-1-2-v1:0": {},
     "global.twelvelabs.pegasus-1-5-v1:0": {
       "contextWindow": 261120
@@ -3883,6 +3974,28 @@
         "input": 4e-8,
         "output": 8e-8
       }
+    },
+    "in.anthropic.claude-opus-5": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 5.5e-7,
+        "cacheWrite": 0.000006875,
+        "cacheWrite1h": 0.000011,
+        "input": 0.0000055,
+        "output": 0.0000275
+      },
+      "reasoning": true
+    },
+    "in.anthropic.claude-sonnet-5": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 2.2e-7,
+        "cacheWrite": 0.00000275,
+        "cacheWrite1h": 0.0000044,
+        "input": 0.0000022,
+        "output": 0.000011
+      },
+      "reasoning": true
     },
     "in.moonshotai.kimi-k3": {
       "contextWindow": 1000000,
@@ -4337,6 +4450,44 @@
       },
       "reasoning": true
     },
+    "openai.gpt-6.2-astra": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.00001,
+        "input": 0.000008,
+        "output": 0.00004,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8e-7,
+            "cacheWrite": 0.00002,
+            "input": 0.000016,
+            "output": 0.00006
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "openai.gpt-6.2-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "cacheWrite": 0.0000025,
+        "input": 0.000002,
+        "output": 0.00001,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 2e-7,
+            "cacheWrite": 0.000005,
+            "input": 0.000004,
+            "output": 0.000015
+          }
+        ]
+      },
+      "reasoning": true
+    },
     "openai.gpt-oss-120b-1:0": {
       "contextWindow": 128000,
       "pricing": {
@@ -4583,6 +4734,53 @@
       },
       "reasoning": true
     },
+    "us-gov.openai.gpt-5.4": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 3.3e-7,
+        "input": 0.0000033,
+        "output": 0.0000198
+      },
+      "reasoning": true
+    },
+    "us-gov.openai.gpt-5.6-luna": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 2.64e-8,
+        "cacheWrite": 3.3e-7,
+        "input": 2.64e-7,
+        "output": 0.000001584,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 5.28e-8,
+            "cacheWrite": 6.6e-7,
+            "input": 5.28e-7,
+            "output": 0.000002376
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "us-gov.openai.gpt-5.6-terra": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 2.64e-7,
+        "cacheWrite": 0.0000033,
+        "input": 0.00000264,
+        "output": 0.00001584,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 5.28e-7,
+            "cacheWrite": 0.0000066,
+            "input": 0.00000528,
+            "output": 0.00002376
+          }
+        ]
+      },
+      "reasoning": true
+    },
     "us-gov.openai.gpt-oss-120b-1:0": {
       "contextWindow": 128000,
       "pricing": {
@@ -4667,34 +4865,6 @@
         "input": 8e-7,
         "output": 0.000004
       }
-    },
-    "us.anthropic.claude-3-5-sonnet-20240620-v1:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      }
-    },
-    "us.anthropic.claude-3-5-sonnet-20241022-v2:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      }
-    },
-    "us.anthropic.claude-3-7-sonnet-20250219-v1:0": {
-      "contextWindow": 200000,
-      "pricing": {
-        "cacheRead": 3e-7,
-        "cacheWrite": 0.00000375,
-        "input": 0.000003,
-        "output": 0.000015
-      },
-      "reasoning": true
     },
     "us.anthropic.claude-3-opus-20240229-v1:0": {
       "contextWindow": 200000,
@@ -5066,6 +5236,16 @@
       },
       "reasoning": true
     },
+    "us.openai.gpt-5.6-cyber": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 0.000001375,
+        "cacheWrite": 0.0000171875,
+        "input": 0.00001375,
+        "output": 0.0000825
+      },
+      "reasoning": true
+    },
     "us.openai.gpt-5.6-luna": {
       "contextWindow": 922000,
       "pricing": {
@@ -5213,6 +5393,63 @@
             "cacheWrite": 0.00000275,
             "input": 0.0000022,
             "output": 0.00000825
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "us.openai.gpt-6.2-astra": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4.4e-7,
+        "cacheWrite": 0.000011,
+        "input": 0.0000088,
+        "output": 0.000044,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8.8e-7,
+            "cacheWrite": 0.000022,
+            "input": 0.0000176,
+            "output": 0.000066
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "us.openai.gpt-6.2-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 1.1e-7,
+        "cacheWrite": 0.00000275,
+        "input": 0.0000022,
+        "output": 0.000011,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 2.2e-7,
+            "cacheWrite": 0.0000055,
+            "input": 0.0000044,
+            "output": 0.0000165
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "us.openai.gpt-daybreak-blue-5.6-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4.4e-7,
+        "cacheWrite": 0.0000055,
+        "input": 0.0000044,
+        "output": 0.000022,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8.8e-7,
+            "cacheWrite": 0.000011,
+            "input": 0.0000088,
+            "output": 0.000033
           }
         ]
       },
@@ -5551,6 +5788,15 @@
       },
       "reasoning": true
     },
+    "@cf/thinkingmachines/inkling-2-small": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "input": 3e-7,
+        "output": 0.000001
+      },
+      "reasoning": true
+    },
     "@cf/zai-org/glm-4.7-flash": {
       "contextWindow": 131072,
       "pricing": {
@@ -5584,6 +5830,9 @@
         "output": 0.0000015
       }
     },
+    "c4ai-aya-vision-32b": {
+      "contextWindow": 16384
+    },
     "command-a-03-2025": {
       "contextWindow": 256000,
       "pricing": {
@@ -5598,6 +5847,28 @@
         "output": 0
       },
       "reasoning": true
+    },
+    "command-a-reasoning-08-2025": {
+      "contextWindow": 256000,
+      "pricing": {
+        "input": 0,
+        "output": 0
+      },
+      "reasoning": true
+    },
+    "command-a-translate-08-2025": {
+      "contextWindow": 8000,
+      "pricing": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    "command-a-vision-07-2025": {
+      "contextWindow": 128000,
+      "pricing": {
+        "input": 0,
+        "output": 0
+      }
     },
     "command-r-08-2024": {
       "contextWindow": 128000,
@@ -5619,6 +5890,36 @@
         "input": 3.75e-8,
         "output": 1.5e-7
       }
+    },
+    "command-r7b-arabic-02-2025": {
+      "contextWindow": 128000
+    },
+    "north-mini-code-1.0": {
+      "contextWindow": 256000,
+      "pricing": {
+        "input": 0,
+        "output": 0
+      },
+      "reasoning": true
+    },
+    "north-small-translate-1.0": {
+      "contextWindow": 16000,
+      "pricing": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    "tiny-aya-earth": {
+      "contextWindow": 8192
+    },
+    "tiny-aya-fire": {
+      "contextWindow": 8192
+    },
+    "tiny-aya-global": {
+      "contextWindow": 8192
+    },
+    "tiny-aya-water": {
+      "contextWindow": 8192
     }
   },
   "deepinfra": {
@@ -5966,6 +6267,15 @@
       },
       "reasoning": true
     },
+    "XiaomiMiMo/MiMo-V2.6-Flash": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 2.8e-9,
+        "input": 1.4e-7,
+        "output": 2.8e-7
+      },
+      "reasoning": true
+    },
     "allenai/olmOCR-7B-0725-FP8": {
       "contextWindow": 16384,
       "pricing": {
@@ -6046,8 +6356,8 @@
     "anthropic/claude-sonnet-5": {
       "contextWindow": 1000000,
       "pricing": {
-        "input": 0.000002,
-        "output": 0.00001
+        "input": 0.000003,
+        "output": 0.000015
       },
       "reasoning": true
     },
@@ -6158,7 +6468,8 @@
         "cacheRead": 1e-7,
         "input": 0.0000013,
         "output": 0.0000026
-      }
+      },
+      "reasoning": true
     },
     "deepseek-ai/DeepSeek-V4-Pro-0813": {
       "contextWindow": 1048576,
@@ -6166,7 +6477,8 @@
         "cacheRead": 1e-7,
         "input": 0.0000013,
         "output": 0.0000026
-      }
+      },
+      "reasoning": true
     },
     "deepseek-ai/DeepSeek-V4.1-Flash": {
       "contextWindow": 1048576,
@@ -6422,7 +6734,7 @@
     "mistralai/Mistral-Nemo-Instruct-2407": {
       "contextWindow": 131072,
       "pricing": {
-        "input": 1.9e-8,
+        "input": 2.9e-8,
         "output": 3e-8
       }
     },
@@ -6495,7 +6807,8 @@
         "cacheRead": 2.85e-7,
         "input": 0.00000285,
         "output": 0.00001425
-      }
+      },
+      "reasoning": true
     },
     "nvidia/Llama-3.1-Nemotron-70B-Instruct": {
       "contextWindow": 131072,
@@ -6532,8 +6845,17 @@
       "contextWindow": 262144,
       "pricing": {
         "cacheRead": 4e-8,
-        "input": 8e-8,
-        "output": 2e-7
+        "input": 6e-8,
+        "output": 1.6e-7
+      },
+      "reasoning": true
+    },
+    "nvidia/NVIDIA-Nemotron-3.5-Super-VL": {
+      "contextWindow": 262144,
+      "pricing": {
+        "cacheRead": 2e-8,
+        "input": 1.5e-7,
+        "output": 5e-7
       },
       "reasoning": true
     },
@@ -6604,6 +6926,15 @@
         "cacheRead": 3.5e-8,
         "input": 1.4e-7,
         "output": 5.8e-7
+      },
+      "reasoning": true
+    },
+    "tencent/Hy4-preview": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 4.2e-8,
+        "input": 8.34e-7,
+        "output": 0.000002501
       },
       "reasoning": true
     },
@@ -6683,6 +7014,15 @@
         "cacheRead": 1.4e-7,
         "input": 7.5e-7,
         "output": 0.0000024
+      },
+      "reasoning": true
+    },
+    "zai-org/GLM-5.3-Flash": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 3e-8,
+        "input": 1.5e-7,
+        "output": 5e-7
       },
       "reasoning": true
     }
@@ -8600,30 +8940,57 @@
     "accounts/fireworks/routers/auto-instant": {
       "reasoning": true
     },
+    "accounts/fireworks/routers/deepseek-flash-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 6e-9,
+        "input": 3e-7,
+        "output": 0.0000012
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 3e-9,
+        "input": 1.5e-7,
+        "output": 6e-7
+      },
+      "reasoning": true
+    },
     "accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot": {
       "contextWindow": 1048576,
       "pricing": {
-        "cacheRead": 4.2e-9,
-        "input": 2.1e-7,
-        "output": 8.4e-7
+        "cacheRead": 3e-9,
+        "input": 1.5e-7,
+        "output": 6e-7
       },
       "reasoning": true
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast": {
       "contextWindow": 1048576,
       "pricing": {
-        "cacheRead": 4.8e-8,
-        "input": 0.0000024,
-        "output": 0.0000096
+        "cacheRead": 2.4e-8,
+        "input": 0.0000012,
+        "output": 0.0000048
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/deepseek-v4p1-flash-1017-us": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 9e-9,
+        "input": 4.5e-7,
+        "output": 0.0000018
       },
       "reasoning": true
     },
     "accounts/fireworks/routers/deepseek-v4p1-flash-spot": {
       "contextWindow": 1048576,
       "pricing": {
-        "cacheRead": 4.2e-9,
-        "input": 2.1e-7,
-        "output": 8.4e-7
+        "cacheRead": 3e-9,
+        "input": 1.5e-7,
+        "output": 6e-7
       },
       "reasoning": true
     },
@@ -8660,9 +9027,9 @@
     "accounts/fireworks/routers/glm-5p3-spot": {
       "contextWindow": 1048576,
       "pricing": {
-        "cacheRead": 1.82e-7,
-        "input": 9.8e-7,
-        "output": 0.00000308
+        "cacheRead": 1.3e-7,
+        "input": 7e-7,
+        "output": 0.0000022
       },
       "reasoning": true
     },
@@ -8672,6 +9039,41 @@
         "cacheRead": 3.9e-7,
         "input": 0.0000021,
         "output": 0.0000066
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/glm-fast-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 3.9e-7,
+        "input": 0.0000021,
+        "output": 0.0000066
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/glm-flash-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 3e-8,
+        "input": 1.5e-7,
+        "output": 5e-7
+      }
+    },
+    "accounts/fireworks/routers/glm-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 2.6e-7,
+        "input": 0.0000014,
+        "output": 0.0000044
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/kimi-fast-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 4.5e-7,
+        "input": 0.0000045,
+        "output": 0.0000225
       },
       "reasoning": true
     },
@@ -8699,6 +9101,42 @@
         "cacheRead": 4.5e-7,
         "input": 0.0000045,
         "output": 0.0000225
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/kimi-k3p1-pro-us": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 2.5e-7,
+        "input": 0.0000025,
+        "output": 0.0000125
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/kimi-latest": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 2e-7,
+        "input": 0.000002,
+        "output": 0.00001
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/minimax-latest": {
+      "contextWindow": 512000,
+      "pricing": {
+        "cacheRead": 6e-8,
+        "input": 3e-7,
+        "output": 0.0000012
+      },
+      "reasoning": true
+    },
+    "accounts/fireworks/routers/qwen-max-latest": {
+      "contextWindow": 262144,
+      "pricing": {
+        "cacheRead": 2.5e-7,
+        "input": 0.000002,
+        "output": 0.000006
       },
       "reasoning": true
     },
@@ -8868,14 +9306,16 @@
       "pricing": {
         "input": 0.000002,
         "output": 0.000012
-      }
+      },
+      "reasoning": true
     },
     "deep-research-preview-04-2026": {
       "contextWindow": 1048576,
       "pricing": {
         "input": 0.000002,
         "output": 0.000012
-      }
+      },
+      "reasoning": true
     },
     "gemini-2.5-flash": {
       "contextWindow": 1048576,
@@ -9026,6 +9466,33 @@
       },
       "reasoning": true
     },
+    "gemini-4-carbon": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "input": 0.000002,
+        "output": 0.00001
+      },
+      "reasoning": true
+    },
+    "gemini-4-hydrogen": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 7.5e-8,
+        "input": 0.0000015,
+        "output": 0.0000075
+      },
+      "reasoning": true
+    },
+    "gemini-4-neon": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 1.5e-7,
+        "input": 0.000003,
+        "output": 0.000015
+      },
+      "reasoning": true
+    },
     "gemini-exp-1114": {
       "contextWindow": 1048576,
       "pricing": {
@@ -9167,6 +9634,13 @@
       },
       "reasoning": true
     },
+    "genie-4": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "input": 0.0000015,
+        "output": 0.000009
+      }
+    },
     "learnlm-1.5-pro-experimental": {
       "contextWindow": 32767,
       "pricing": {
@@ -9260,7 +9734,7 @@
     "openai/gpt-oss-safeguard-20b": {
       "contextWindow": 131072,
       "pricing": {
-        "cacheRead": 3.7e-8,
+        "cacheRead": 3.75e-8,
         "input": 7.5e-8,
         "output": 3e-7
       },
@@ -9533,7 +10007,8 @@
       "pricing": {
         "input": 0,
         "output": 0
-      }
+      },
+      "reasoning": true
     },
     "magistral-medium-latest": {
       "contextWindow": 262144,
@@ -9594,7 +10069,7 @@
       }
     },
     "ministral-3b-2512": {
-      "contextWindow": 131072,
+      "contextWindow": 262144,
       "pricing": {
         "cacheRead": 1e-8,
         "input": 1e-7,
@@ -9602,7 +10077,7 @@
       }
     },
     "ministral-3b-latest": {
-      "contextWindow": 131072,
+      "contextWindow": 262144,
       "pricing": {
         "cacheRead": 1e-8,
         "input": 1e-7,
@@ -9685,12 +10160,13 @@
       "reasoning": true
     },
     "mistral-large-latest": {
-      "contextWindow": 262144,
+      "contextWindow": 1048576,
       "pricing": {
-        "cacheRead": 5e-8,
-        "input": 5e-7,
-        "output": 0.0000015
-      }
+        "cacheRead": 7e-8,
+        "input": 7e-7,
+        "output": 0.0000021
+      },
+      "reasoning": true
     },
     "mistral-medium": {
       "contextWindow": 262144,
@@ -10100,7 +10576,7 @@
       "reasoning": true
     },
     "Qwen/Qwen3.8-27B": {
-      "contextWindow": 262144,
+      "contextWindow": 1000000,
       "pricing": {
         "cacheRead": 1e-7,
         "input": 4.5e-7,
@@ -10285,6 +10761,7 @@
       "reasoning": true
     },
     "moonshotai/Kimi-K3.1-Pro": {
+      "contextWindow": 1048576,
       "pricing": {
         "cacheRead": 2e-7,
         "input": 0.000002,
@@ -10397,6 +10874,15 @@
       "pricing": {
         "cacheRead": 5e-8,
         "input": 2.5e-7,
+        "output": 0.000001
+      },
+      "reasoning": true
+    },
+    "thinkingmachines/Inkling-2-Small": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 6e-8,
+        "input": 3e-7,
         "output": 0.000001
       },
       "reasoning": true
@@ -12131,7 +12617,15 @@
       "pricing": {
         "cacheRead": 0.000001,
         "input": 0.00001,
-        "output": 0.00005
+        "output": 0.00005,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 0.000002,
+            "input": 0.00002,
+            "output": 0.000075
+          }
+        ]
       },
       "reasoning": true
     },
@@ -12175,17 +12669,17 @@
     "gpt-6-rosalind": {
       "contextWindow": 922000,
       "pricing": {
-        "cacheRead": 0.0000015,
-        "cacheWrite": 0.00001875,
-        "input": 0.000015,
-        "output": 0.000075,
+        "cacheRead": 0.000001,
+        "cacheWrite": 0.0000125,
+        "input": 0.00001,
+        "output": 0.00005,
         "tiers": [
           {
             "above": 272000,
-            "cacheRead": 0.000003,
-            "cacheWrite": 0.0000375,
-            "input": 0.00003,
-            "output": 0.0001125
+            "cacheRead": 0.000002,
+            "cacheWrite": 0.000025,
+            "input": 0.00002,
+            "output": 0.000075
           }
         ]
       },
@@ -12243,6 +12737,63 @@
             "cacheWrite": 0.0000025,
             "input": 0.000002,
             "output": 0.0000075
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "gpt-6.2-astra": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.00001,
+        "input": 0.000008,
+        "output": 0.00004,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8e-7,
+            "cacheWrite": 0.00002,
+            "input": 0.000016,
+            "output": 0.00006
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "gpt-6.2-astra-law": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 4e-7,
+        "cacheWrite": 0.00001,
+        "input": 0.000008,
+        "output": 0.00004,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 8e-7,
+            "cacheWrite": 0.00002,
+            "input": 0.000016,
+            "output": 0.00006
+          }
+        ]
+      },
+      "reasoning": true
+    },
+    "gpt-6.2-sol": {
+      "contextWindow": 922000,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "cacheWrite": 0.0000025,
+        "input": 0.000002,
+        "output": 0.00001,
+        "tiers": [
+          {
+            "above": 272000,
+            "cacheRead": 2e-7,
+            "cacheWrite": 0.000005,
+            "input": 0.000004,
+            "output": 0.000015
           }
         ]
       },
@@ -12446,14 +12997,6 @@
     }
   },
   "together": {
-    "MiniMaxAI/MiniMax-M2.7": {
-      "contextWindow": 196608,
-      "pricing": {
-        "cacheRead": 6e-8,
-        "input": 3e-7,
-        "output": 0.0000012
-      }
-    },
     "MiniMaxAI/MiniMax-M3.1-Flash": {
       "contextWindow": 1048576,
       "pricing": {
@@ -12467,27 +13010,6 @@
       "pricing": {
         "input": 0,
         "output": 0
-      }
-    },
-    "Qwen/Qwen2-1.5B-Instruct": {
-      "contextWindow": 32768,
-      "pricing": {
-        "input": 2e-8,
-        "output": 2e-8
-      }
-    },
-    "Qwen/Qwen2.5-14B-Instruct": {
-      "contextWindow": 32768,
-      "pricing": {
-        "input": 8e-7,
-        "output": 8e-7
-      }
-    },
-    "Qwen/Qwen2.5-72B-Instruct": {
-      "contextWindow": 32768,
-      "pricing": {
-        "input": 0.0000012,
-        "output": 0.0000012
       }
     },
     "Qwen/Qwen2.5-7B-Instruct-Turbo": {
@@ -12535,6 +13057,15 @@
         "output": 4.7e-7
       }
     },
+    "Qwen/Qwen4-Max": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 5.25e-8,
+        "input": 0.00000105,
+        "output": 0.00000315
+      },
+      "reasoning": true
+    },
     "arcee-ai/trinity-mini": {
       "contextWindow": 128000,
       "pricing": {
@@ -12547,20 +13078,6 @@
       "pricing": {
         "input": 1e-7,
         "output": 1e-7
-      }
-    },
-    "deepseek-ai/DeepSeek-R1-0528": {
-      "contextWindow": 163840,
-      "pricing": {
-        "input": 0.000003,
-        "output": 0.000007
-      }
-    },
-    "deepseek-ai/DeepSeek-V3": {
-      "contextWindow": 65536,
-      "pricing": {
-        "input": 0.00000125,
-        "output": 0.00000125
       }
     },
     "deepseek-ai/DeepSeek-V4-Pro-0813": {
@@ -12597,31 +13114,11 @@
       },
       "reasoning": true
     },
-    "essentialai/rnj-1-instruct": {
-      "pricing": {
-        "input": 1.5e-7,
-        "output": 1.5e-7
-      }
-    },
     "meta-llama/Llama-3.1-405B-Instruct": {
       "contextWindow": 4096,
       "pricing": {
         "input": 0.0000035,
         "output": 0.0000035
-      }
-    },
-    "meta-llama/Llama-3.2-1B-Instruct": {
-      "contextWindow": 131072,
-      "pricing": {
-        "input": 6e-8,
-        "output": 6e-8
-      }
-    },
-    "meta-llama/Llama-3.2-3B-Instruct": {
-      "contextWindow": 131072,
-      "pricing": {
-        "input": 6e-8,
-        "output": 6e-8
       }
     },
     "meta-models/Muse-Glimmer-30B": {
@@ -12638,26 +13135,6 @@
         "cacheRead": 1.5e-7,
         "input": 0.00000125,
         "output": 0.00000425
-      }
-    },
-    "mistralai/Ministral-3-14B-Instruct-2512": {
-      "contextWindow": 262144,
-      "pricing": {
-        "input": 2e-7,
-        "output": 2e-7
-      }
-    },
-    "mistralai/Mistral-7B-Instruct-v0.3": {
-      "contextWindow": 32768,
-      "pricing": {
-        "input": 2e-7,
-        "output": 2e-7
-      }
-    },
-    "moonshotai/Kimi-K2-Instruct": {
-      "pricing": {
-        "input": 0.000001,
-        "output": 0.000003
       }
     },
     "moonshotai/Kimi-K2.5-fp4": {
@@ -12718,21 +13195,30 @@
         "output": 6e-7
       }
     },
+    "tencent/Hy4": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 4.2e-8,
+        "input": 8.34e-7,
+        "output": 0.000002501
+      },
+      "reasoning": true
+    },
+    "thinkingmachines/Inkling-2-Small": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 3e-8,
+        "input": 3e-7,
+        "output": 0.000001
+      },
+      "reasoning": true
+    },
     "together/Tev1-4B-experimental": {
       "contextWindow": 32768,
       "pricing": {
         "input": 4.2e-8,
         "output": 0
       }
-    },
-    "togethercomputer/CodeLlama-34b-Instruct": {},
-    "zai-org/GLM-4.6": {
-      "contextWindow": 202752,
-      "pricing": {
-        "input": 6e-7,
-        "output": 0.0000022
-      },
-      "reasoning": true
     },
     "zai-org/GLM-5.2": {
       "contextWindow": 1048575,
@@ -13607,6 +14093,28 @@
       },
       "reasoning": true
     },
+    "claude-mythos-5-2": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 2e-7,
+        "cacheWrite": 0.00001,
+        "cacheWrite1h": 0.000016,
+        "input": 0.000008,
+        "output": 0.00004
+      },
+      "reasoning": true
+    },
+    "claude-mythos-5-2@default": {
+      "contextWindow": 1000000,
+      "pricing": {
+        "cacheRead": 2e-7,
+        "cacheWrite": 0.00001,
+        "cacheWrite1h": 0.000016,
+        "input": 0.000008,
+        "output": 0.00004
+      },
+      "reasoning": true
+    },
     "claude-opus-4-5": {
       "contextWindow": 200000,
       "pricing": {
@@ -13840,6 +14348,13 @@
         "output": 6e-7
       }
     },
+    "deep-research-preview-04-2026": {
+      "pricing": {
+        "cacheRead": 2e-7,
+        "input": 0.000002,
+        "output": 0.000012
+      }
+    },
     "deep-research-pro-preview-12-2025": {
       "contextWindow": 65536,
       "pricing": {
@@ -14044,6 +14559,42 @@
         "cacheRead": 2e-7,
         "input": 0.000004,
         "output": 0.00002
+      },
+      "reasoning": true
+    },
+    "gemini-4-carbon": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 1e-7,
+        "input": 0.000002,
+        "output": 0.00001
+      },
+      "reasoning": true
+    },
+    "gemini-4-carbon-cyber-permissive": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 2e-7,
+        "input": 0.000004,
+        "output": 0.00002
+      },
+      "reasoning": true
+    },
+    "gemini-4-hydrogen": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 7.5e-8,
+        "input": 0.0000015,
+        "output": 0.0000075
+      },
+      "reasoning": true
+    },
+    "gemini-4-neon": {
+      "contextWindow": 1048576,
+      "pricing": {
+        "cacheRead": 1.5e-7,
+        "input": 0.000003,
+        "output": 0.000015
       },
       "reasoning": true
     },
@@ -14916,23 +15467,6 @@
             "cacheRead": 0.000001,
             "input": 0.000004,
             "output": 0.000012
-          }
-        ]
-      },
-      "reasoning": true
-    },
-    "grok-build-0.1": {
-      "contextWindow": 256000,
-      "pricing": {
-        "cacheRead": 2e-7,
-        "input": 0.000001,
-        "output": 0.000002,
-        "tiers": [
-          {
-            "above": 200000,
-            "cacheRead": 4e-7,
-            "input": 0.000002,
-            "output": 0.000004
           }
         ]
       },
