@@ -302,19 +302,6 @@ describe("learned skills", () => {
     expect((await learn(NOTES)).ok).toBe(true);
   });
 
-  it("are listed with the space's other skills in one read, however many there are", async () => {
-    const { learn, listed } = await arranged();
-    await learn(NOTES);
-    const one = await queries(listed);
-    for (const name of ["second", "third", "fourth"]) await learn({ ...NOTES, name });
-    const four = await queries(listed);
-    expect(four.result).toHaveLength(4);
-    expect(four.count).toBe(one.count);
-    const reads = four.texts.filter((text) => text.includes('"learned_skill"'));
-    expect(reads).toHaveLength(1);
-    expect(reads[0]).toMatch(/union all/i);
-  });
-
   it("never take the place of an org skill of their name, even one added after", async () => {
     const { learn, api, ada, space, skills, here } = await arranged();
     await learn({ ...NOTES, name: "haiku" });
@@ -434,6 +421,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("learned skills on Postgres", ()
     await all.learn(NOTES);
     return { ...all, id: (await all.listed())[0]!.id };
   }
+
+  it("are listed with the space's other skills in one read, however many there are", async () => {
+    const { learn, listed } = await arranged();
+    await learn(NOTES);
+    const one = await queries(listed);
+    for (const name of ["second", "third", "fourth"]) await learn({ ...NOTES, name });
+    const four = await queries(listed);
+    expect(four.result).toHaveLength(4);
+    expect(four.count).toBe(one.count);
+    const reads = four.texts.filter((text) => text.includes('"learned_skill"'));
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toMatch(/union all/i);
+  });
 
   it("refuse a manager's rename queued behind the agent's update as changed", async () => {
     const all = await saved();
