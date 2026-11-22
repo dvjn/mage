@@ -11,3 +11,5 @@ allowBuilds:
   esbuild: false
   "@openuidev/lang-core": false
   protobufjs: false
+  ssh2: false
+  cpu-features: false
