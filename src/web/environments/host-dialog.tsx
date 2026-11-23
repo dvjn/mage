@@ -1,8 +1,10 @@
 // Adding a host in two steps: where Mage logs in, then the public key Mage made for it to
 // authorize there, and checking the connection. Closing after the first step leaves the host to
-// check later.
+// check later. A host that is not ready may have its key installed with the login user's
+// password, which is held only while typed and sent once; opened on a host, the dialog starts
+// there.
 
-import { PlugZapIcon } from "lucide-react";
+import { KeyRoundIcon, PlugZapIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 
 import type { EnvironmentHost } from "@/shared/environments.ts";
@@ -20,18 +22,21 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/web/components/ui/f
 import { Input } from "@/web/components/ui/input";
 import { Textarea } from "@/web/components/ui/textarea";
 import { HostStatus } from "@/web/environments/host-row";
-import { useAddHost, useCheckHost } from "@/web/environments/mutations";
+import { useAddHost, useCheckHost, useInstallHostKey } from "@/web/environments/mutations";
 import type { Scope } from "@/web/shell/scope";
 
-// Both steps keep one height, so the dialog does not jump between them.
+// Every step keeps one height, so the dialog does not jump between them.
 const STEP = "flex min-h-80 flex-col gap-4";
 
 export function HostDialog({
   scope,
+  host: opened,
   open,
   onOpenChange,
 }: {
   scope: Scope;
+  // The host to open on, at its password; none to add one.
+  host?: EnvironmentHost;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -41,34 +46,74 @@ export function HostDialog({
   const [address, setAddress] = useState("");
   const [port, setPort] = useState("22");
   const [login, setLogin] = useState("");
-  const [added, setAdded] = useState<EnvironmentHost | null>(null);
+  // The host as the last add or install answered.
+  const [shown, setShown] = useState<EnvironmentHost | null>(null);
+  // The step a host is at; none for where the dialog opens.
+  const [step, setStep] = useState<"key" | "password" | null>(null);
+  const [password, setPassword] = useState("");
+  const [installError, setInstallError] = useState<string | null>(null);
   const add = useAddHost(scope);
   const check = useCheckHost();
-  const host = check.data ?? added;
+  const install = useInstallHostKey();
+  const host = check.data ?? shown ?? opened ?? null;
+  const entering = (step ?? (opened ? "password" : "key")) === "password";
 
+  // Resetting the mutations also drops the callbacks of calls still under way, so an answer that
+  // comes after the dialog closed does not reach the next host it opens on.
   function reset() {
     setName("");
     setDescription("");
     setAddress("");
     setPort("22");
     setLogin("");
-    setAdded(null);
+    setShown(null);
+    setStep(null);
+    forgetPassword();
     add.reset();
     check.reset();
+    install.reset();
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function forgetPassword() {
+    setPassword("");
+    setInstallError(null);
+  }
+
+  function toKey() {
+    setStep("key");
+    forgetPassword();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const saved = await add
-      .mutateAsync({
+    add.mutate(
+      {
         name: name.trim(),
         description: description.trim(),
         address: address.trim(),
         port: Number(port),
         login: login.trim(),
-      })
-      .catch(() => null);
-    if (saved) setAdded(saved);
+      },
+      { onSuccess: setShown },
+    );
+  }
+
+  function installKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!host) return;
+    setInstallError(null);
+    install.mutate(
+      { id: host.id, password },
+      {
+        onSuccess: (installed) => {
+          check.reset();
+          setShown(installed);
+          toKey();
+        },
+        onError: (error) => setInstallError(error.message),
+        onSettled: () => install.reset(),
+      },
+    );
   }
 
   const missing = !name.trim() || !address.trim() || !login.trim() || !Number(port);
@@ -82,14 +127,39 @@ export function HostDialog({
     >
       <ResponsiveDialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add host</DialogTitle>
+          <DialogTitle>{opened ? opened.name : "Add host"}</DialogTitle>
           <DialogDescription>
             {host
-              ? `Add this key to ${host.login}'s authorized_keys on ${host.address}.`
+              ? entering
+                ? `Mage logs in as ${host.login} once to add the key. The password is not kept.`
+                : `Add this key to ${host.login}'s authorized_keys on ${host.address}.`
               : "A machine reached over SSH whose user has passwordless sudo."}
           </DialogDescription>
         </DialogHeader>
-        {host ? (
+        {host && entering ? (
+          <form className={STEP} onSubmit={installKey}>
+            <Field>
+              <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
+              <Input
+                id={`${id}-password`}
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="off"
+                autoFocus
+              />
+              <FieldError>{installError}</FieldError>
+            </Field>
+            <DialogFooter className="mt-auto">
+              <Button type="button" variant="outline" onClick={toKey}>
+                Back
+              </Button>
+              <Button type="submit" disabled={install.isPending || !password}>
+                {install.isPending ? "Installing…" : "Install key"}
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : host ? (
           <div className={STEP}>
             <Field>
               <FieldLabel htmlFor={`${id}-key`}>Public key</FieldLabel>
@@ -114,6 +184,18 @@ export function HostDialog({
             </div>
             <FieldError>{check.error?.message}</FieldError>
             <DialogFooter className="mt-auto">
+              {host.canInstallKey && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="sm:mr-auto"
+                  disabled={check.isPending}
+                  onClick={() => setStep("password")}
+                >
+                  <KeyRoundIcon />
+                  Enter password
+                </Button>
+              )}
               <DialogClose render={<Button type="button" variant="outline" />}>Done</DialogClose>
               <Button
                 type="button"
@@ -126,7 +208,7 @@ export function HostDialog({
             </DialogFooter>
           </div>
         ) : (
-          <form className={STEP} onSubmit={(event) => void submit(event)}>
+          <form className={STEP} onSubmit={submit}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>

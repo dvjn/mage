@@ -1,6 +1,7 @@
-# A machine to add as a host while developing and testing: sshd with key login only, `admin` with
-# passwordless sudo and `plain` without, both authorizing the tests' fixed key. Their password is
-# unset rather than locked, so key login works.
+# A machine to add as a host while developing and testing: sshd, `admin` with passwordless sudo
+# and `plain` without, both authorizing the tests' fixed key and logging in with a key only, and
+# `keyless`, with passwordless sudo and no key, logging in with its fixed test password too, for
+# installing a key with it. The others' password is unset rather than locked, so key login works.
 FROM docker.io/library/debian:13-slim
 
 RUN apt-get update \
@@ -24,6 +25,14 @@ RUN for name in admin plain; do \
     install -m 600 -o "$name" -g "$name" /tmp/authorized_keys "/home/$name/.ssh/authorized_keys"; \
   done \
   && rm /tmp/authorized_keys
+
+# After the layers above, so the host key made in the first stays the same.
+RUN useradd --create-home --shell /bin/bash keyless \
+  && echo 'keyless:mage-test-password' | chpasswd \
+  && echo 'keyless ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/keyless \
+  && chmod 440 /etc/sudoers.d/keyless \
+  && printf 'Match User keyless\n  PasswordAuthentication yes\n' \
+    > /etc/ssh/sshd_config.d/password-keyless.conf
 
 EXPOSE 22
 CMD ["/usr/sbin/sshd", "-D", "-e"]

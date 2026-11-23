@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 
 import { type ApiEnv, checkedBody, signedIn } from "@/server/http.ts";
-import { newEnvironmentHostSchema } from "@/shared/environments.ts";
+import { hostPasswordSchema, newEnvironmentHostSchema } from "@/shared/environments.ts";
 
 import type { Environments } from "./service.ts";
 
 const newHost = checkedBody(newEnvironmentHostSchema);
+const hostPassword = checkedBody(hostPasswordSchema);
 
 export function environmentRoutes(options: { environments: Environments }) {
   const { environments } = options;
@@ -28,6 +29,11 @@ export function environmentRoutes(options: { environments: Environments }) {
     })
     .post("/v1/environment-hosts/:id/check", async (c) => {
       return c.json(await environments.check(signedIn(c.var.principal), c.req.param("id")), 200);
+    })
+    .post("/v1/environment-hosts/:id/install-key", hostPassword, async (c) => {
+      const principal = signedIn(c.var.principal);
+      const { password } = c.req.valid("json");
+      return c.json(await environments.installKey(principal, c.req.param("id"), password), 200);
     })
     .get("/v1/org/thread-workspaces", async (c) => {
       return c.json(await environments.orgWorkspaces(signedIn(c.var.principal)), 200);

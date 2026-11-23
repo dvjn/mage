@@ -27,6 +27,9 @@ export type CheckResult =
 
 export interface EnvironmentAdapter {
   check(target: HostTarget): Promise<CheckResult>;
+  // Logs in once with the login user's password and adds the public key to what it authorizes
+  // when not there already. The password is used for that login alone.
+  installKey(target: HostTarget, publicKey: string, password: string): Promise<CheckResult>;
   // Idempotent: makes the user and its private home when missing.
   ensureUser(target: HostTarget, username: string): Promise<{ home: string }>;
   exec(

@@ -1,6 +1,7 @@
 // The adapter for machines reached over SSH: key login as the host's user, its host key pinned,
 // and every command for a workspace run through sudo as the workspace's user. A connection is
-// made per call.
+// made per call. Installing the key logs in once with the user's password instead, offered only
+// once the host key is known to be the pinned one.
 
 import { StringDecoder } from "node:string_decoder";
 
@@ -18,6 +19,7 @@ import {
   asUserScript,
   destroyUserScript,
   ensureUserScript,
+  installKeyScript,
   killUser,
   outputBuffer,
 } from "./command.ts";
@@ -45,7 +47,9 @@ interface Connection {
   hostKey: string;
 }
 
-function connect(target: HostTarget): Promise<Connection> {
+// Logs in with the target's key, or with the password when given, sent for password and
+// keyboard-interactive login alike.
+function connect(target: HostTarget, password?: string): Promise<Connection> {
   return new Promise((resolve, reject) => {
     const client = new SshClient();
     let seen: string | null = null;
@@ -54,14 +58,21 @@ function connect(target: HostTarget): Promise<Connection> {
       .on("ready", () => resolve({ client, hostKey: seen! }))
       .on("error", (error: Error & { level?: string; code?: string }) => {
         client.end();
-        reject(new HostError(reason(error, changed), { cause: error }));
+        reject(new HostError(reason(error, changed, password !== undefined), { cause: error }));
       });
+    if (password !== undefined) {
+      client.on("keyboard-interactive", (_name, _instructions, _lang, prompts, finish) =>
+        finish(prompts.map(() => password)),
+      );
+    }
     try {
       client.connect({
         host: target.address,
         port: target.port,
         username: target.login,
-        privateKey: target.privateKey,
+        ...(password === undefined
+          ? { privateKey: target.privateKey }
+          : { password, tryKeyboard: true }),
         readyTimeout: READY_TIMEOUT_MS,
         hostVerifier: (key: Buffer) => {
           seen = hostKeyText(key);
@@ -75,9 +86,15 @@ function connect(target: HostTarget): Promise<Connection> {
   });
 }
 
-function reason(error: Error & { level?: string }, hostKeyChanged: boolean): string {
+function reason(
+  error: Error & { level?: string },
+  hostKeyChanged: boolean,
+  withPassword: boolean,
+): string {
   if (hostKeyChanged) return "The host key changed";
-  if (error.level === "client-authentication") return "The host refused the key";
+  if (error.level === "client-authentication") {
+    return withPassword ? "The host refused the password" : "The host refused the key";
+  }
   if (error.level === "client-timeout") return "The host did not answer";
   return `The host is unreachable: ${error.message}`;
 }
@@ -208,8 +225,12 @@ function run(client: Client, command: string, opts: Run): Promise<Ran> {
   });
 }
 
-async function withConnection<T>(target: HostTarget, work: (c: Connection) => Promise<T>) {
-  const connection = await connect(target);
+async function withConnection<T>(
+  target: HostTarget,
+  work: (c: Connection) => Promise<T>,
+  password?: string,
+) {
+  const connection = await connect(target, password);
   try {
     return await work(connection);
   } finally {
@@ -230,6 +251,30 @@ export function createSshAdapter(): EnvironmentAdapter {
           }
           return { ok: true, hostKey: connection.hostKey };
         });
+      } catch (error) {
+        if (!(error instanceof HostError)) throw error;
+        return { ok: false, error: error.message, ...(hostKey ? { hostKey } : {}) };
+      }
+    },
+
+    async installKey(target, publicKey, password) {
+      let hostKey: string | undefined;
+      try {
+        return await withConnection(
+          target,
+          async (connection) => {
+            hostKey = connection.hostKey;
+            const added = await run(connection.client, installKeyScript(), {
+              stdin: Buffer.from(`${publicKey}\n`),
+              timeoutMs: 10_000,
+            });
+            if (added.exitCode !== 0) {
+              return { ok: false, error: "The key could not be installed", hostKey };
+            }
+            return { ok: true, hostKey: connection.hostKey };
+          },
+          password,
+        );
       } catch (error) {
         if (!(error instanceof HostError)) throw error;
         return { ok: false, error: error.message, ...(hostKey ? { hostKey } : {}) };

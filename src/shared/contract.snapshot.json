@@ -137,6 +137,7 @@
     "POST /api/v1/connections/codex/attempts/:id/cancel",
     "POST /api/v1/connections/codex/device",
     "POST /api/v1/environment-hosts/:id/check",
+    "POST /api/v1/environment-hosts/:id/install-key",
     "POST /api/v1/files",
     "POST /api/v1/invites/accept",
     "POST /api/v1/mcp-servers/:id/authorize",
@@ -1717,6 +1718,9 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "canInstallKey": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1731,7 +1735,8 @@
         "status",
         "error",
         "checkedAt",
-        "createdAt"
+        "createdAt",
+        "canInstallKey"
       ]
     },
     "environments.ts#environmentHostStatusSchema": {
@@ -1741,6 +1746,20 @@
         "pending",
         "ready",
         "failed"
+      ]
+    },
+    "environments.ts#hostPasswordSchema": {
+      "$id": "environments.ts#hostPasswordSchema",
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "password"
       ]
     },
     "environments.ts#newEnvironmentHostSchema": {

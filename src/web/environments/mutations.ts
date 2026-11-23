@@ -1,5 +1,5 @@
-// Changes to hosts: adding one, checking its connection, and removing it; and closing a thread's
-// workspace on one.
+// Changes to hosts: adding one, checking its connection, installing its key with a password, and
+// removing it; and closing a thread's workspace on one.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -40,6 +40,24 @@ export function useCheckHost() {
       return environmentHostSchema.parse(await res.json());
     },
     onSuccess: changed,
+  });
+}
+
+// Callers reset it once it settles, and it is dropped at once, so the password it was given does
+// not stay behind.
+export function useInstallHostKey() {
+  const changed = useHostsChanged();
+  return useMutation({
+    mutationFn: async ({ id, password }: { id: string; password: string }) => {
+      const res = await apiClient.v1["environment-hosts"][":id"]["install-key"].$post({
+        param: { id },
+        json: { password },
+      });
+      if (!res.ok) throw new Error(await errorOf(res));
+      return environmentHostSchema.parse(await res.json());
+    },
+    onSuccess: changed,
+    gcTime: 0,
   });
 }
 

@@ -22,6 +22,8 @@ export const environmentHostSchema = z.object({
   error: z.string().nullable(),
   checkedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
+  // Its key may be installed with the login user's password: it is not ready.
+  canInstallKey: z.boolean(),
 });
 
 export type EnvironmentHost = z.infer<typeof environmentHostSchema>;
@@ -54,6 +56,9 @@ export const newEnvironmentHostSchema = z.object({
 });
 
 export type NewEnvironmentHost = z.infer<typeof newEnvironmentHostSchema>;
+
+// The login user's password, used once to install the host's key; kept as typed.
+export const hostPasswordSchema = z.object({ password: z.string().min(1).max(1024) });
 
 // A thread's workspace on one of the page's hosts, with its thread when the reader may read it.
 export const threadWorkspaceSchema = z.object({

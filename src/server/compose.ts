@@ -393,6 +393,7 @@ export function compose(deps: ComposeDeps) {
     // Each call to a host goes across the network.
     adapter: {
       check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
+      installKey: sync.outside("host key", hostAdapter.installKey.bind(hostAdapter)),
       ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
       destroyUser: sync.outside("host user", hostAdapter.destroyUser.bind(hostAdapter)),
       exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),

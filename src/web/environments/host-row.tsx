@@ -1,7 +1,8 @@
 // One host in the Hosts card: its name, where Mage logs in, and how its last check went, with its
-// error; for one the reader manages, a menu to check it again, copy its public key, or remove it.
+// error; for one the reader manages, a menu to check it again, install its key with a password,
+// copy its public key, or remove it.
 
-import { Building2Icon, CopyIcon, PlugZapIcon, Trash2Icon } from "lucide-react";
+import { Building2Icon, CopyIcon, KeyRoundIcon, PlugZapIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import type { EnvironmentHost } from "@/shared/environments.ts";
@@ -24,11 +25,14 @@ export function HostRow({
   host,
   org,
   canManage,
+  onOpen,
 }: {
   host: EnvironmentHost;
   // One of the org's, on a space's page.
   org: boolean;
   canManage: boolean;
+  // Opens the host dialog on it.
+  onOpen: (host: EnvironmentHost) => void;
 }) {
   const check = useCheckHost();
   const copy = useCopy();
@@ -76,6 +80,12 @@ export function HostRow({
           <PlugZapIcon />
           Check connection
         </DropdownMenuItem>
+        {host.canInstallKey && (
+          <DropdownMenuItem onClick={() => onOpen(host)}>
+            <KeyRoundIcon />
+            Enter password
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => copy(host.publicKey, "Public key")}>
           <CopyIcon />
           Copy public key

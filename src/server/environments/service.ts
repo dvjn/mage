@@ -1,6 +1,7 @@
 // Hosts: machines an org's owners add for all its spaces, or a space's managers for that space
 // alone, for agents to work on. Mage makes each host's keypair and keeps the private key sealed;
-// the person adding it authorizes the public key for the host's login user, who must have
+// the public key is authorized for the host's login user by hand, or by Mage logging in once with
+// that user's password, which is used for that login alone and never kept. The user must have
 // passwordless sudo. A check logs in, pins the host key the first time, and marks the host ready
 // or failed with why; a host key that changes later fails every check and every use. A host is
 // named by its name, unique in the org across the org's and its spaces' hosts. Hosts are not
@@ -24,13 +25,14 @@ import {
   type ThreadWorkspaceList,
 } from "@/shared/environments.ts";
 
-import type { EnvironmentAdapter } from "./adapter.ts";
+import type { EnvironmentAdapter, HostTarget } from "./adapter.ts";
 import { createCloser } from "./closing.ts";
 import type { EnvironmentStore, HostRow } from "./store.ts";
 import { workspaceToolset } from "./workspaces.ts";
 
 const NOT_FOUND = "Host not found";
 const ORG_ONLY = "Only the organization's owners can do this";
+const KEY_WORKS = "Its key already works";
 const NO_WORKSPACE = "Workspace not found";
 // The most workspaces a page lists.
 const WORKSPACE_LIMIT = 200;
@@ -61,6 +63,7 @@ function summary(row: HostRow): EnvironmentHost {
     error: row.error,
     checkedAt: row.checkedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
+    canInstallKey: row.status !== "ready",
   };
 }
 
@@ -79,6 +82,19 @@ export function createEnvironments(options: EnvironmentsOptions) {
     if (host.spaceId) await spaces.require(principal, host.spaceId, "manage");
     else if (principal.role !== "owner") throw new ServiceError(403, ORG_ONLY);
     return host;
+  }
+
+  // Logs in to the host and checks its sudo, pinning its host key the first time.
+  async function checkHost(id: string, target: HostTarget) {
+    const result = await adapter.check(target);
+    await store.checked(
+      id,
+      result.ok
+        ? { status: "ready", error: null, hostKey: result.hostKey }
+        : { status: "failed", error: result.error, hostKey: result.hostKey },
+      now(),
+    );
+    return summary((await store.find(id))!);
   }
 
   async function add(principal: Principal, spaceId: string | null, input: NewEnvironmentHost) {
@@ -146,19 +162,21 @@ export function createEnvironments(options: EnvironmentsOptions) {
       return add(principal, spaceId, input);
     },
 
-    // Logs in to the host and checks its sudo, pinning its host key the first time.
     async check(principal: Principal, id: string) {
       const host = await manageable(principal, id);
+      return checkHost(host.id, (await store.targetOf(host.id))!);
+    },
+
+    // Installs the key of a host not ready with the login user's password, then checks with the
+    // key, which must find the machine the password went to. An install that fails leaves the host
+    // as it was.
+    async installKey(principal: Principal, id: string, password: string) {
+      const host = await manageable(principal, id);
+      if (host.status === "ready") throw new ServiceError(409, KEY_WORKS);
       const target = (await store.targetOf(host.id))!;
-      const result = await adapter.check(target);
-      await store.checked(
-        host.id,
-        result.ok
-          ? { status: "ready", error: null, hostKey: result.hostKey }
-          : { status: "failed", error: result.error, hostKey: result.hostKey },
-        now(),
-      );
-      return summary((await store.find(host.id))!);
+      const result = await adapter.installKey(target, host.publicKey, password);
+      if (!result.ok) throw new ServiceError(502, result.error);
+      return checkHost(host.id, { ...target, hostKey: target.hostKey ?? result.hostKey });
     },
 
     // The workspaces on the org's own hosts, for its owners.

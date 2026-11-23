@@ -113,6 +113,84 @@ describe("an org's hosts", () => {
   });
 });
 
+describe("installing a host's key with a password", () => {
+  async function withKeyless() {
+    const hosts = await withHosts();
+    hosts.fake.state.keyInstalled = false;
+    async function install(id: string, body: object, who: { cookie: string } = hosts.ada) {
+      const res = await hosts.api("POST", `/environment-hosts/${id}/install-key`, who.cookie, body);
+      const text = await res.text();
+      return { status: res.status, text, body: JSON.parse(text) as EnvironmentHost };
+    }
+    return { ...hosts, install };
+  }
+  const row = async (db: Awaited<ReturnType<typeof withHosts>>["db"]) =>
+    (await db.select().from(schema.environmentHost))[0]!;
+
+  it("installs the key, then checks with it, and the password is kept nowhere", async () => {
+    const { add, check, install, fake, db } = await withKeyless();
+    const added = (await add(host("build"))).body;
+    expect(added.canInstallKey).toBe(true);
+    const failed = (await check(added.id)).body;
+    expect(failed).toMatchObject({ status: "failed", canInstallKey: true });
+
+    const { status, text, body } = await install(added.id, { password: "right-password" });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ status: "ready", error: null, canInstallKey: false });
+    expect(fake.state.installs).toEqual([{ login: "admin", publicKey: added.publicKey }]);
+    expect((await row(db)).hostKey).toBe(HOST_KEY);
+    expect(text).not.toContain("right-password");
+    expect(JSON.stringify(await row(db))).not.toContain("right-password");
+    // Once it works, there is nothing to install.
+    expect((await install(id, { password: "right-password" })).status).toBe(409);
+  });
+
+  it("a refused password leaves the host as it was", async () => {
+    const { add, check, install, db } = await withKeyless();
+    const added = (await add(host("build"))).body;
+    await check(added.id);
+    const before = await row(db);
+    const { status, text } = await install(added.id, { password: "wrong-password" });
+    expect(status).toBe(502);
+    expect(JSON.parse(text)).toEqual({ error: "The host refused the password" });
+    expect(text).not.toContain("wrong-password");
+    expect(await row(db)).toEqual(before);
+  });
+
+  it("a key installed for a user without sudo fails the check that follows", async () => {
+    const { add, install } = await withKeyless();
+    const plain = (await add(host("plain", "plain"))).body;
+    expect((await install(plain.id, { password: "right-password" })).body).toMatchObject({
+      status: "failed",
+      error: "The user has no passwordless sudo",
+      canInstallKey: true,
+    });
+  });
+
+  it("is for those who manage the host, with a password", async () => {
+    const { add, install, ada, signUp, join, yourSpace, createSpace } = await withKeyless();
+    const org = (await add(host("build"))).body;
+    const space = await yourSpace(ada.cookie);
+    const grace = await join(
+      await signUp("Grace Hopper", "grace@example.com"),
+      space.id,
+      "messager",
+    );
+    expect((await install(org.id, { password: "right-password" }, grace)).status).toBe(403);
+
+    const lab = await createSpace(ada.cookie, "Lab");
+    const own = (await add(host("lab"), ada, `/spaces/${lab.id}/environment-hosts`)).body;
+    const alan = await join(await signUp("Alan Turing", "alan@example.com"), lab.id, "messager");
+    expect((await install(own.id, { password: "right-password" }, alan)).status).toBe(403);
+
+    const stranger = await signUp("Edsger Dijkstra", "edsger@example.com");
+    expect((await install(org.id, { password: "right-password" }, stranger)).status).toBe(404);
+
+    expect((await install(org.id, { password: "" })).status).toBe(400);
+    expect((await install(org.id, {})).status).toBe(400);
+  });
+});
+
 describe("a space's hosts", () => {
   it("are added by its managers and listed after the org's, which they cannot change", async () => {
     const { add, list, check, ada, signUp, join, createSpace } = await withHosts();
@@ -131,7 +209,7 @@ describe("a space's hosts", () => {
 
     expect(await list(path, grace)).toEqual({
       org: [org],
-      own: [{ ...body, status: "ready", checkedAt: expect.any(String) }],
+      own: [{ ...body, status: "ready", checkedAt: expect.any(String), canInstallKey: false }],
       canManage: true,
     });
     expect((await list(path, alan)).canManage).toBe(false);

@@ -1,7 +1,12 @@
 import { ulid } from "ulid";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 
-import { testHost, testSshAdapter } from "@/server/testing/ssh.ts";
+import {
+  TEST_SSH_PASSWORD,
+  TEST_SSH_PASSWORD_LOGIN,
+  testHost,
+  testSshAdapter,
+} from "@/server/testing/ssh.ts";
 
 import { usernameFor } from "./command.ts";
 import { generateKeypair } from "./ssh.ts";
@@ -52,6 +57,49 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
     const closed = { ...testHost(), port: 1 };
     const result = await ssh.check(closed);
     expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/unreachable/) });
+  });
+
+  describe("installing the key with a password", () => {
+    // The password user, with a key of its own so earlier runs do not matter.
+    function keyless() {
+      const keypair = generateKeypair();
+      const target = { ...testHost(TEST_SSH_PASSWORD_LOGIN), privateKey: keypair.privateKey };
+      return { target, publicKey: keypair.publicKey };
+    }
+
+    test("authorizes the key, which then logs in, and again is fine", async () => {
+      const { target, publicKey } = keyless();
+      expect(await ssh.check(target)).toEqual({ ok: false, error: "The host refused the key" });
+      const installed = await ssh.installKey(target, publicKey, TEST_SSH_PASSWORD);
+      expect(installed).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-\S+ \S+$/) });
+      expect(await ssh.check(target)).toEqual(installed);
+      expect(await ssh.installKey(target, publicKey, TEST_SSH_PASSWORD)).toEqual(installed);
+    });
+
+    test("a wrong password is refused", async () => {
+      const { target, publicKey } = keyless();
+      expect(await ssh.installKey(target, publicKey, "wrong")).toEqual({
+        ok: false,
+        error: "The host refused the password",
+      });
+    });
+
+    test("a user that logs in with a key only refuses the password", async () => {
+      const { publicKey } = keyless();
+      expect(await ssh.installKey(testHost(), publicKey, TEST_SSH_PASSWORD)).toEqual({
+        ok: false,
+        error: "The host refused the password",
+      });
+    });
+
+    test("a pinned host key that differs stops it", async () => {
+      const { target, publicKey } = keyless();
+      const pinned = { ...target, hostKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOther" };
+      expect(await ssh.installKey(pinned, publicKey, TEST_SSH_PASSWORD)).toMatchObject({
+        ok: false,
+        error: "The host key changed",
+      });
+    });
   });
 
   test("a workspace user is made once, with a private home, and commands run as it there", async () => {

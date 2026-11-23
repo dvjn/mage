@@ -90,6 +90,29 @@ export function destroyUserScript(username: string): string {
   ].join("\n");
 }
 
+// Adds the key line it reads on stdin to the login user's authorized_keys when no line there is
+// already it, making the directory and file private when missing. Run under `sh` whatever the
+// user's login shell is.
+export function installKeyScript(): string {
+  const script = [
+    "set -e",
+    "umask 077",
+    'dir="$HOME/.ssh"',
+    'file="$dir/authorized_keys"',
+    "IFS= read -r key",
+    '[ -n "$key" ]',
+    'mkdir -p "$dir"',
+    'chmod 700 "$dir"',
+    'touch "$file"',
+    'chmod 600 "$file"',
+    // Grep finding nothing is 1; anything else is an error, not a missing key.
+    'if grep -qxF -- "$key" "$file"; then exit 0; elif [ $? -ne 1 ]; then exit 1; fi',
+    'if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >> "$file"; fi',
+    `printf '%s\\n' "$key" >> "$file"`,
+  ].join("\n");
+  return `sh -c ${shellQuote(script)}`;
+}
+
 // The exit code `timeout` gives when it ended the command.
 export const TIMED_OUT = 124;
 

@@ -20,7 +20,9 @@ async function signUp(page: Page) {
   await expect(page).toHaveURL(/\/s\/[^/]+$/);
 }
 
-test("an owner adds a host, sees its key, a failed check, and removes it", async ({ page }) => {
+test("an owner adds a host, sees its key, a failed check and install, and removes it", async ({
+  page,
+}) => {
   await signUp(page);
   await page.goto("/org/general");
   await page.getByRole("link", { name: "Hosts" }).click();
@@ -41,11 +43,26 @@ test("an owner adds a host, sees its key, a failed check, and removes it", async
   await dialog.getByRole("button", { name: "Check connection" }).click();
   await expect(dialog.getByText("Failed")).toBeVisible();
   await expect(dialog.getByRole("alert")).toContainText("unreachable");
+
+  await dialog.getByRole("button", { name: "Enter password" }).click();
+  await expect(dialog.getByText("Mage logs in as admin once to add the key.")).toBeVisible();
+  await dialog.getByLabel("Password").fill("secret");
+  await dialog.getByRole("button", { name: "Install key" }).click();
+  await expect(dialog.getByText(/unreachable/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Back" }).click();
   await dialog.getByRole("button", { name: "Done" }).click();
 
   const row = page.getByRole("listitem", { name: "build" });
   await expect(row.getByText("Failed")).toBeVisible();
   await expect(row.getByRole("alert")).toContainText("unreachable");
+
+  await row.getByRole("button", { name: "More for build" }).click();
+  await page.getByRole("menuitem", { name: "Enter password" }).click();
+  const opened = page.getByRole("dialog", { name: "build" });
+  await expect(opened.getByLabel("Password")).toBeFocused();
+  await opened.getByRole("button", { name: "Back" }).click();
+  await expect(opened.getByRole("textbox", { name: "Public key" })).toHaveValue(/^ssh-ed25519 /);
+  await opened.getByRole("button", { name: "Done" }).click();
 
   await row.getByRole("button", { name: "More for build" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();

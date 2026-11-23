@@ -10,13 +10,17 @@ import {
 
 export const HOST_KEY = "ssh-ed25519 AAAAhost";
 
-// A stand-in for the machines: `plain` has no sudo, port 1 answers nothing, users are not made
-// while `failUsers` is set, users are not deleted while `down` is set, every command echoes what
-// ran it once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or end
-// well having printed nothing.
+// A stand-in for the machines: `plain` has no sudo, port 1 answers nothing, Mage's key is refused
+// until installed with `password` while `keyInstalled` is unset, users are not made while
+// `failUsers` is set, users are not deleted while `down` is set, every command echoes what ran it
+// once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or end well
+// having printed nothing.
 export function fakeHosts() {
   const state = {
     hostKey: HOST_KEY,
+    keyInstalled: true,
+    password: "right-password",
+    installs: [] as { login: string; publicKey: string }[],
     users: new Set<string>(),
     made: 0,
     failUsers: false,
@@ -45,6 +49,9 @@ export function fakeHosts() {
       if (target.hostKey && target.hostKey !== state.hostKey) {
         return Promise.resolve({ ok: false, error: "The host key changed" });
       }
+      if (!state.keyInstalled) {
+        return Promise.resolve({ ok: false, error: "The host refused the key" });
+      }
       if (target.login === "plain") {
         return Promise.resolve({
           ok: false,
@@ -52,6 +59,19 @@ export function fakeHosts() {
           hostKey: state.hostKey,
         });
       }
+      return Promise.resolve({ ok: true, hostKey: state.hostKey });
+    },
+    installKey(target, publicKey, password) {
+      if (target.port === 1)
+        return Promise.resolve({ ok: false, error: "The host is unreachable" });
+      if (target.hostKey && target.hostKey !== state.hostKey) {
+        return Promise.resolve({ ok: false, error: "The host key changed" });
+      }
+      if (password !== state.password) {
+        return Promise.resolve({ ok: false, error: "The host refused the password" });
+      }
+      state.installs.push({ login: target.login, publicKey });
+      state.keyInstalled = true;
       return Promise.resolve({ ok: true, hostKey: state.hostKey });
     },
     ensureUser(_target, username) {

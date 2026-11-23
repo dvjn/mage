@@ -1,11 +1,15 @@
 import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 
 import {
   asUser,
   asUserScript,
   destroyUserScript,
+  installKeyScript,
   killUser,
   outputBuffer,
   shellQuote,
@@ -94,6 +98,70 @@ describe("deleting a user", () => {
   test("is refused for any user that is not a workspace's", () => {
     expect(() => destroyUserScript("admin")).toThrow(/not a workspace user/);
     expect(() => killUser("admin")).toThrow(/not a workspace user/);
+  });
+});
+
+describe("installing a key", () => {
+  const KEY = "ssh-ed25519 AAAAnew mage";
+
+  // Each test's own empty home, removed after it.
+  const homes: string[] = [];
+  function newHome() {
+    const home = mkdtempSync(join(tmpdir(), "home-"));
+    homes.push(home);
+    return home;
+  }
+  afterEach(() => {
+    for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
+  });
+
+  // A home of its own, and the key installed there as the host would get it.
+  function install(home: string, key = KEY) {
+    execFileSync("sh", ["-c", installKeyScript()], {
+      env: { PATH: process.env.PATH, HOME: home },
+      input: `${key}\n`,
+    });
+  }
+  const at = (home: string) => join(home, ".ssh", "authorized_keys");
+  const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+
+  test("makes a private directory and file holding the key", () => {
+    const home = newHome();
+    install(home);
+    expect(mode(join(home, ".ssh"))).toBe("700");
+    expect(mode(at(home))).toBe("600");
+    expect(readFileSync(at(home), "utf8")).toBe(`${KEY}\n`);
+  });
+
+  test("adds it once, however often it runs", () => {
+    const home = newHome();
+    install(home);
+    install(home);
+    expect(readFileSync(at(home), "utf8")).toBe(`${KEY}\n`);
+  });
+
+  test("keeps the keys there, the new one on a line of its own", () => {
+    const home = newHome();
+    mkdirSync(join(home, ".ssh"));
+    writeFileSync(at(home), "ssh-ed25519 AAAAone a\nssh-ed25519 AAAAtwo b");
+    install(home);
+    expect(readFileSync(at(home), "utf8")).toBe(
+      `ssh-ed25519 AAAAone a\nssh-ed25519 AAAAtwo b\n${KEY}\n`,
+    );
+  });
+
+  test("leaves the file alone when the key is there", () => {
+    const home = newHome();
+    mkdirSync(join(home, ".ssh"));
+    const text = `ssh-ed25519 AAAAone a\n${KEY}\nssh-ed25519 AAAAtwo b`;
+    writeFileSync(at(home), text);
+    install(home);
+    expect(readFileSync(at(home), "utf8")).toBe(text);
+  });
+
+  test("fails on no key", () => {
+    const home = newHome();
+    expect(() => install(home, "")).toThrow();
   });
 });
 

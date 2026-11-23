@@ -17,6 +17,10 @@ AwQ=
 -----END OPENSSH PRIVATE KEY-----
 `;
 
+// The local sshd's user that authorizes no key and logs in with this fixed test password.
+export const TEST_SSH_PASSWORD_LOGIN = "keyless";
+export const TEST_SSH_PASSWORD = "mage-test-password";
+
 // The host the tests use, from TEST_SSH_URL (ssh://user@host:port), logging in as `login` when
 // given, else as the URL's user.
 export function testHost(login?: string) {
