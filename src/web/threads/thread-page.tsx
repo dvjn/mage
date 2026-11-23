@@ -928,7 +928,12 @@ export function ThreadPage() {
                     tools={
                       <>
                         {pickers}
-                        {detail.data?.context && <ContextIndicator context={detail.data.context} />}
+                        {detail.data?.context && (
+                          <ContextIndicator
+                            context={detail.data.context}
+                            onCompact={() => void compactNow()}
+                          />
+                        )}
                       </>
                     }
                   />

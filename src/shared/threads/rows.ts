@@ -371,7 +371,8 @@ export type ShownRun = z.infer<typeof shownRunSchema>;
 // How full the model's context is, as the reader sees it: the tokens the last request took of the
 // window of the model that took it, what is left and the share used, all four or none while the
 // window is not known; how near the end that is; whether the last run failed for a request too long
-// for the model; and whether the reader may compact the thread now.
+// for the model; whether the reader may compact the thread now, and whether to offer it, from
+// half used.
 export const threadContextSchema = z.object({
   used: z.number().int().nonnegative().optional(),
   window: z.number().int().positive().optional(),
@@ -380,6 +381,7 @@ export const threadContextSchema = z.object({
   level: z.enum(["ok", "warning", "critical"]),
   full: z.boolean(),
   compact: z.boolean(),
+  offer: z.boolean(),
 });
 
 export type ThreadContext = z.infer<typeof threadContextSchema>;

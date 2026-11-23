@@ -46,6 +46,7 @@ describe("the context a thread shows", () => {
       level: "warning",
       full: false,
       compact: true,
+      offer: true,
     });
     // Someone who may not post sees it, without the compact.
     expect((await detail(alan)).context).toMatchObject({ free: 50_000, compact: false });
@@ -198,6 +199,11 @@ describe("a thread too long for its model", () => {
     await post(ada, "One");
     (await model.next()).fail(tooLong());
     await worker.idle();
-    expect((await detail()).context).toEqual({ level: "critical", full: true, compact: true });
+    expect((await detail()).context).toEqual({
+      level: "critical",
+      full: true,
+      compact: true,
+      offer: true,
+    });
   });
 });

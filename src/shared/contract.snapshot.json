@@ -14569,12 +14569,16 @@
         },
         "compact": {
           "type": "boolean"
+        },
+        "offer": {
+          "type": "boolean"
         }
       },
       "required": [
         "level",
         "full",
-        "compact"
+        "compact",
+        "offer"
       ]
     },
     "threads/rows.ts#toolActionSchema": {

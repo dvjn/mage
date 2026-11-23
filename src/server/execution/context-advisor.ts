@@ -10,13 +10,16 @@ import { CONTEXT_LEVELS, type ContextUse } from "@/shared/transcript.ts";
 // The share used from which the context shows as nearly full, and as about to be.
 export const WARNING_PERCENT = 75;
 export const CRITICAL_PERCENT = 90;
+// The share used from which a compaction is offered beside the context.
+export const OFFER_PERCENT = 50;
 
 function percentOf({ used, window }: { used: number; window: number }) {
   return Math.min(100, Math.floor((used / window) * 100));
 }
 
 // The context as the reader sees it, with whether they may compact the thread now: they may post
-// and there is something to compact. Null while it is not known.
+// and there is something to compact; and whether that is offered: once full, or from half used.
+// Null while it is not known.
 export function shownContext(
   context: ContextUse | null,
   canPost: boolean,
@@ -25,7 +28,7 @@ export function shownContext(
   if (!context) return null;
   const { used, window, full } = context;
   const compact = canPost && compactable;
-  if (!window) return full ? { level: "critical", full, compact } : null;
+  if (!window) return full ? { level: "critical", full, compact, offer: compact } : null;
   const percent = percentOf({ used, window });
   return {
     used,
@@ -40,6 +43,7 @@ export function shownContext(
           : "ok",
     full,
     compact,
+    offer: compact && (full || percent >= OFFER_PERCENT),
   };
 }
 

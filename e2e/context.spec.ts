@@ -56,7 +56,8 @@ test("the composer shows the context left, and an estimate after a compaction", 
   await expect(replies(page).last()).toContainText("I have read 3 messages,");
   await idle(page);
 
-  await write(page, "/compact");
+  // Past half used, the thread compacts from beside the indicator.
+  await page.getByRole("button", { name: "Compact", exact: true }).click();
   await expect(page.getByRole("group", { name: "Compaction" })).toBeVisible();
   await idle(page);
   // The estimate stays until the next reply measures it.

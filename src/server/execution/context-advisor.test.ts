@@ -17,6 +17,7 @@ describe("shownContext", () => {
       level: "warning",
       full: false,
       compact: true,
+      offer: true,
     });
   });
 
@@ -50,7 +51,19 @@ describe("shownContext", () => {
       level: "critical",
       full: true,
       compact: false,
+      offer: false,
     });
+  });
+
+  it("offers a compaction from half used, or once full, to a reader who may compact", () => {
+    expect(at(99_999)?.offer).toBe(false);
+    expect(at(100_000)?.offer).toBe(true);
+    expect(
+      shownContext({ used: 1, window: 200_000, noticed: 0, full: true }, true, true)?.offer,
+    ).toBe(true);
+    expect(
+      shownContext({ used: 150_000, window: 200_000, noticed: 0, full: false }, false, true),
+    ).toMatchObject({ offer: false });
   });
 
   it("is nothing while the context or its window is not known", () => {
