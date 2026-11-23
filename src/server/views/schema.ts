@@ -1,10 +1,11 @@
 // The tables of what people have seen and follow: how far into each thread, when they last saw each
-// kind of a thread's activity, and which threads they follow.
+// kind of a thread's activity, which threads they follow, and how much of each space reaches them.
 
 import { boolean, pgTable, text, integer, primaryKey } from "drizzle-orm/pg-core";
 
 import { at } from "@/server/db/columns.ts";
 import { user } from "@/server/orgs/schema.ts";
+import { space } from "@/server/spaces/schema.ts";
 import { thread } from "@/server/threads/schema.ts";
 
 // How far into a thread a person has seen: the seq of the newest event they saw there, and when.
@@ -57,4 +58,24 @@ export const threadFollow = pgTable(
     changedAt: at("changed_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.threadId] })],
+);
+
+// How much of a space reaches a person: every new thread (all), only the threads they follow
+// (followed), or nothing (mute); when that was last chosen, as all counts the threads created from
+// then; and since when they follow every new thread in it, null while they don't. No row means
+// followed, with new threads not followed.
+export const spaceLevel = pgTable(
+  "space_level",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => space.id, { onDelete: "cascade" }),
+    level: text("level", { enum: ["all", "followed", "mute"] }).notNull(),
+    levelAt: at("level_at").notNull(),
+    followNewAt: at("follow_new_at"),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.spaceId] })],
 );

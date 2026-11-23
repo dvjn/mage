@@ -1,11 +1,14 @@
 // Lists of threads for a reader in SQL: each thread with what it holds for them, worked out from
-// its current branch, its active run, how far they have seen it and whether they follow it,
-// narrowed by text and by status, most recently active first with ties broken by id. Only a thread
-// they follow fails or has something new for them. A run waiting on a decision shows here as
-// paused; whether the reader may make the decision, which makes it waiting, is not the database's
-// to say. A followed thread that waits on a decision, or whose subagents or jobs do, may need the
-// reader. A thread whose subagents are at work shows as working, as the list's status takes theirs
-// in.
+// its current branch, its active run, how far they have seen it, whether they follow it and their
+// level in its space, narrowed by text and by status, most recently active first with ties broken
+// by id. They follow it by their own choice, or when none, as one started while they followed every
+// new thread in its space. Only a thread they hear, followed in a space they have not muted, fails
+// or has something new for them, and so does one new to them at the level all that they have never
+// opened. A run waiting on a decision shows here as paused; whether the reader may make the
+// decision, which makes it waiting, is not the database's to say. A heard thread that waits on a
+// decision, or whose subagents or jobs do, may need the reader. A thread whose subagents are at
+// work shows as working, as the list's status takes theirs in. Levels do not hold for a list of
+// threads shared with the reader.
 
 import { type SQL, sql } from "drizzle-orm";
 
@@ -34,7 +37,12 @@ const NOTABLE = ["message", "message.completed", "run.failed"];
 // reader, as the common table `statused`.
 export function statused(
   reader: string,
-  { from, where, columns = sql`` }: { from: SQL; where: SQL; columns?: SQL },
+  {
+    from,
+    where,
+    columns = sql``,
+    levelled = true,
+  }: { from: SQL; where: SQL; columns?: SQL; levelled?: boolean },
 ) {
   return sql`
     with listed as (
@@ -47,7 +55,13 @@ export function statused(
                where r.thread_id = t.id and r.status in ('queued', 'running', 'waiting')
                order by r.branch_id = t.current_branch_id desc limit 1) as run_status,
              coalesce(tr.last_seen_seq, 0) as seen,
-             coalesce(tf.following, false) as following,
+             coalesce(tf.following,
+                      sl.follow_new_at is not null and t.root_thread_id is null
+                        and t.created_at >= sl.follow_new_at,
+                      false) as following,
+             coalesce(sl.level = 'mute', false) as muted,
+             coalesce(sl.level = 'all' and t.created_at >= sl.level_at, false)
+               and coalesce(tr.last_seen_seq, 0) = 0 as as_new,
              ${newest(sql`e.seq`, ["run.failed"])} as failed_seq,
              ${newest(sql`e.seq`, ["run.created"])} as created_seq,
              ${newest(sql`e.seq`, NOTABLE)} as notable_seq,
@@ -65,22 +79,26 @@ export function statused(
         ${from}
         left join thread_read tr on tr.user_id = ${reader} and tr.thread_id = t.id
         left join thread_follow tf on tf.user_id = ${reader} and tf.thread_id = t.id
+        left join space_level sl on ${levelled}
+                               and sl.user_id = ${reader} and sl.space_id = t.space_id
        where ${where}
     ),
     statused as (
       select *,
              case
-               when following and failed_seq > coalesce(created_seq, 0) and failed_seq > seen
+               when following and not muted
+                    and failed_seq > coalesce(created_seq, 0) and failed_seq > seen
                  then 'failed'
                when run_status = 'waiting' then 'paused'
                when run_status is not null then 'working'
                when subagent_busy then 'working'
-               when following and notable_seq > seen
+               when ((following and not muted) or as_new) and notable_seq > seen
                     and (notable_by is null or notable_by <> ${reader})
                  then 'unread'
                else 'read'
              end as status,
-             following and (run_status = 'waiting' or subagent_waiting or job_waiting)
+             following and not muted
+               and (run_status = 'waiting' or subagent_waiting or job_waiting)
                as may_need
         from listed
     )`;

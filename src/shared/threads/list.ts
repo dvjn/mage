@@ -11,8 +11,10 @@ import { threadSchema } from "@/shared/threads/thread.ts";
 // decision on a tool call, since when and on which tool), its newest notable event (a person's
 // message, a finished reply or a failed run) and who wrote it (null for the agent), its last run's
 // failure while nothing has run since, how far the reader has seen, whether they may decide on
-// the call the run waits for, and whether they follow the thread, without which nothing in it needs
-// them or is new to them.
+// the call the run waits for; whether they follow the thread, by their own choice or as one started
+// while they followed every new thread in its space, without which nothing in it needs them or is
+// new to them; whether its space is muted for them, which silences it all; and whether it is new to
+// them as one started since they chose to hear of every new thread in its space.
 export const threadStandingSchema = z.object({
   run: z
     .object({
@@ -27,6 +29,8 @@ export const threadStandingSchema = z.object({
   lastSeenSeq: z.number().int().nonnegative(),
   needsYou: z.boolean(),
   following: z.boolean(),
+  muted: z.boolean(),
+  asNew: z.boolean(),
 });
 
 export type ThreadStanding = z.infer<typeof threadStandingSchema>;

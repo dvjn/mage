@@ -29,6 +29,8 @@ export const spaceSchema = z.object({
   manage: z.boolean(),
   // The reader may delete its threads and move them out.
   remove: z.boolean(),
+  // The reader may choose how much of it reaches them.
+  hear: z.boolean(),
   // A member's own space while their org does not allow them: its person may read it, move its
   // threads out and delete them or it, nothing more.
   archived: z.boolean(),

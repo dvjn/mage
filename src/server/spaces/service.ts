@@ -211,13 +211,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const ARCHIVE_DAYS = 90;
 
 // Reading the space's threads; posting, steering, queueing and stopping in them; managing the
-// space; deleting it, or deleting its threads and moving them out.
-export type SpaceAction = "read" | "message" | "manage" | "remove";
+// space; deleting it, or deleting its threads and moving them out; choosing how much of it reaches
+// them.
+export type SpaceAction = "read" | "message" | "manage" | "remove" | "hear";
 
 const ALLOWED: Record<SpaceRole, readonly SpaceAction[]> = {
-  owner: ["read", "message", "manage", "remove"],
-  messager: ["read", "message"],
-  viewer: ["read"],
+  owner: ["read", "message", "manage", "remove", "hear"],
+  messager: ["read", "message", "hear"],
+  viewer: ["read", "hear"],
 };
 
 // What a person may still do in their own archived space.
@@ -232,6 +233,7 @@ const REFUSED: Record<SpaceAction, string> = {
   message: "Only the space's messagers and owners can do this",
   manage: "Only the space's owner can do this",
   remove: "Only the space's owner can do this",
+  hear: "Only the space's members can do this",
 };
 
 // Who acts: their org role is known for signed-in people, not for the authors of waiting messages.
@@ -249,6 +251,7 @@ export type SpaceView = Space & {
   attach: boolean;
   manage: boolean;
   remove: boolean;
+  hear: boolean;
   archived: boolean;
 };
 
@@ -389,6 +392,7 @@ export function createSpaces(options: SpacesOptions) {
       attach: post && !!options.attaching,
       manage: allows(who, space, stands, "manage"),
       remove: allows(who, space, stands, "remove"),
+      hear: allows(who, space, stands, "hear"),
       archived: stands.archived,
     };
   }

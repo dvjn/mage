@@ -1,6 +1,6 @@
 // What a reader is shown, as routes: thread lists, the sidebar, search and the shared threads; a
 // thread with its rows and its tray; the live streams of a thread and of the reader's lists; how
-// far the reader has seen a thread, and whether they follow it.
+// far the reader has seen a thread, whether they follow it, and how much of a space reaches them.
 
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -14,6 +14,7 @@ import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import { activitySeenSchema } from "@/shared/jobs.ts";
 import { pageParams } from "@/shared/paging.ts";
+import { spaceLevelBodySchema } from "@/shared/space-level.ts";
 import type { STREAMS } from "@/shared/streams.ts";
 import { threadPageQuerySchema } from "@/shared/thread-status.ts";
 import { threadFollowSchema, threadReadSchema } from "@/shared/threads/requests.ts";
@@ -22,6 +23,7 @@ import { threadSearchSchema } from "@/shared/threads/search.ts";
 
 import type { Activity } from "./activity.ts";
 import type { Follows } from "./follows.ts";
+import type { Levels } from "./levels.ts";
 import type { Lists } from "./lists.ts";
 import type { Reads } from "./reads.ts";
 import type { ThreadFollowItem, ThreadViews } from "./thread.ts";
@@ -33,6 +35,7 @@ export interface Views {
   activity: Activity;
   reads: Reads;
   follows: Follows;
+  levels: Levels;
 }
 
 // A followed thread's item as the message the stream sends. Every kind is handled, so a new one
@@ -76,6 +79,8 @@ const branchQuery = validator("query", (value: { branch?: string }) => ({
 const threadRead = jsonBody(threadReadSchema, "seq is required");
 
 const threadFollow = jsonBody(threadFollowSchema, "following is required");
+
+const spaceLevelBody = jsonBody(spaceLevelBodySchema, "level must be all, followed or mute");
 
 const threadPageQuery = queryOf(threadPageQuerySchema);
 
@@ -155,6 +160,16 @@ export function viewRoutes(options: {
         const params = { ...pageParams(query), ...(show && { show }) };
         return c.json(
           await views!.lists.page(signedIn(c.var.principal), c.req.param("id"), params),
+          200,
+        );
+      })
+      .get("/v1/spaces/:id/level", async (c) => {
+        return c.json(await views!.levels.get(signedIn(c.var.principal), c.req.param("id")), 200);
+      })
+      .put("/v1/spaces/:id/level", spaceLevelBody, async (c) => {
+        const change = c.req.valid("json");
+        return c.json(
+          await views!.levels.set(signedIn(c.var.principal), c.req.param("id"), change),
           200,
         );
       })

@@ -17,10 +17,11 @@ import { EDITORS } from "@/shared/tools.ts";
 const MAX = {
   detail: 39,
   rows: 12,
-  threadList: 19,
+  // A list reads the reader's levels in its spaces once.
+  threadList: 20,
   tray: 31,
   // A thread's first run, which takes the tools and instructions the thread keeps.
-  firstRun: 102,
+  firstRun: 103,
   // A later run, which reads what the thread kept and no tool settings.
   run: 72,
   // A thread with every kind of background work, as its owner and as a guest read it.
@@ -29,15 +30,15 @@ const MAX = {
   // What a page of forty rows reads beyond one of ten: the other threads its rows name.
   longPageMore: 18,
   // A guest's list feed over two hundred shared threads; its flush reads which they follow, once.
-  guestFeed: { flush: 1619, recheck: 1418 },
+  guestFeed: { flush: 1620, recheck: 1418 },
   // A thread's opening notice of a space's memory.
-  memoryNotice: 19,
+  memoryNotice: 20,
   // What each call a script makes adds to its run: its two writes, its tool's rules now, and
   // who may use it.
   scriptCall: 30,
   // A thread's first run, which makes one call, then pauses its script at one that needs
   // approval; and the run that goes on once it is approved, to the reply.
-  scriptPause: 227,
+  scriptPause: 228,
   // Going on reads the calls it waited on by their ids, however many it gathered.
   scriptResume: 207,
 };
@@ -184,7 +185,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(forty.count).toBeLessThanOrEqual(ten.count + MAX.longPageMore);
   });
 
-  it("of a space's sidebar and list read as often for forty threads as for five, followed or not", async () => {
+  it("of a space's sidebar and list read as often for forty threads as for five, followed or not, with a level", async () => {
     const counted = async (count: number) => {
       const t = await agentThread({}, { traces: createRunTraces() });
       const made = await t.app.request("/api/test/seed", {
@@ -196,6 +197,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
       const ids = (await t.threadStore.listInSpace(t.space.id)).map((thread) => thread.id);
       // Every other one followed.
       for (const id of ids.filter((_, index) => index % 2 === 0)) await t.follow(t.ada.cookie, id);
+      // With a level in the space, which the lists read once.
+      const level = await t.api("PUT", `/spaces/${t.space.id}/level`, t.ada.cookie, {
+        level: "all",
+        followNew: true,
+      });
+      expect(level.status).toBe(200);
       const read = async (path: string) =>
         (
           await queries(async () => {

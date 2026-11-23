@@ -80,6 +80,7 @@
     "GET /api/v1/spaces/:id/commands",
     "GET /api/v1/spaces/:id/environment-hosts",
     "GET /api/v1/spaces/:id/instructions",
+    "GET /api/v1/spaces/:id/level",
     "GET /api/v1/spaces/:id/mcp-servers",
     "GET /api/v1/spaces/:id/members",
     "GET /api/v1/spaces/:id/memory",
@@ -209,6 +210,7 @@
     "PUT /api/v1/spaces/:id/artifacts/settings",
     "PUT /api/v1/spaces/:id/everyone",
     "PUT /api/v1/spaces/:id/instructions",
+    "PUT /api/v1/spaces/:id/level",
     "PUT /api/v1/spaces/:id/mcp-servers/:serverId",
     "PUT /api/v1/spaces/:id/members",
     "PUT /api/v1/spaces/:id/skill-sources/:sourceId",
@@ -6298,6 +6300,43 @@
         "allowed"
       ]
     },
+    "space-level.ts#levelSchema": {
+      "$id": "space-level.ts#levelSchema",
+      "type": "string",
+      "enum": [
+        "all",
+        "followed",
+        "mute"
+      ]
+    },
+    "space-level.ts#spaceLevelBodySchema": {
+      "$id": "space-level.ts#spaceLevelBodySchema",
+      "type": "object",
+      "properties": {
+        "level": {
+          "$ref": "space-level.ts#levelSchema"
+        },
+        "followNew": {
+          "type": "boolean"
+        }
+      }
+    },
+    "space-level.ts#spaceLevelSchema": {
+      "$id": "space-level.ts#spaceLevelSchema",
+      "type": "object",
+      "properties": {
+        "level": {
+          "$ref": "space-level.ts#levelSchema"
+        },
+        "followNew": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level",
+        "followNew"
+      ]
+    },
     "spaces.ts#everyoneRoleSchema": {
       "$id": "spaces.ts#everyoneRoleSchema",
       "type": "string",
@@ -6409,6 +6448,9 @@
         "remove": {
           "type": "boolean"
         },
+        "hear": {
+          "type": "boolean"
+        },
         "archived": {
           "type": "boolean"
         },
@@ -6476,6 +6518,7 @@
         "attach",
         "manage",
         "remove",
+        "hear",
         "archived",
         "everyoneRole",
         "defaultModel",
@@ -6825,6 +6868,9 @@
         "remove": {
           "type": "boolean"
         },
+        "hear": {
+          "type": "boolean"
+        },
         "archived": {
           "type": "boolean"
         },
@@ -6876,6 +6922,7 @@
         "attach",
         "manage",
         "remove",
+        "hear",
         "archived",
         "everyoneRole",
         "defaultModel",
@@ -11064,6 +11111,12 @@
         },
         "following": {
           "type": "boolean"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "asNew": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -11073,7 +11126,9 @@
         "failed",
         "lastSeenSeq",
         "needsYou",
-        "following"
+        "following",
+        "muted",
+        "asNew"
       ]
     },
     "threads/list.ts#threadStatusSchema": {

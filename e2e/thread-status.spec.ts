@@ -269,3 +269,36 @@ test("only a thread the person follows comes to their unread threads", async ({
   await expect(sidebarRow(grace, "Pistons")).toHaveAttribute("data-status", "read");
   await expect(unread).toHaveCount(0);
 });
+
+test("the space's level brings new threads to unread, and mute takes them away", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const adaEmail = await signUp(page, "Ada Lovelace");
+  await startThread(page, "// Levers");
+  const grace = await someoneElse(browser, testInfo.parallelIndex);
+  const graceEmail = await signUp(grace, "Grace Hopper");
+  await joinSpaceOf(adaEmail, graceEmail, "messager");
+  await grace.goto(page.url());
+  // Grace's tab is in Ada's space once its threads show.
+  await expect(sidebarRow(grace, "Levers")).toHaveAttribute("data-status", "read");
+  const unread = grace.getByRole("list", { name: "Unread" });
+  const dialog = grace.getByRole("dialog", { name: "Notifications" });
+
+  await grace.getByRole("button", { name: "Notifications" }).click();
+  await dialog.getByRole("button", { name: "All" }).click();
+  await expect(dialog).toContainText("New threads show in Unread");
+  await grace.keyboard.press("Escape");
+
+  await startThread(page, "// Gears");
+  await expect(unread).toContainText("Gears");
+  // A thread from before stays as it was.
+  await expect(sidebarRow(grace, "Levers")).toHaveAttribute("data-status", "read");
+
+  await grace.getByRole("button", { name: "Notifications" }).click();
+  await dialog.getByRole("button", { name: "Mute" }).click();
+  await expect(dialog).toContainText("Nothing from this space");
+  await grace.keyboard.press("Escape");
+  await expect(sidebarRow(grace, "Gears")).toHaveAttribute("data-status", "read");
+  await expect(unread).toHaveCount(0);
+});

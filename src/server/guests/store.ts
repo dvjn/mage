@@ -406,6 +406,7 @@ export function createGuestStore(db: Db): GuestStore {
           join organization o on o.id = s.organization_id
           left join "user" c on c.id = s.created_by`,
         where: sql`s.trashed_at is null`,
+        levelled: false,
         // Where the thread is as its list says: a person's own space alone, any other with its org.
         columns: sql`, s.name as space_name, s.kind as space_kind, s.is_primary as space_primary,
           c.name as owner_name, o.name as org_name, g.access_until as access_until,

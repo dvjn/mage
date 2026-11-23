@@ -1,9 +1,10 @@
-// The sidebar's space section: starts a thread, opens the artifacts gallery and the space's
-// settings, as the server lets the person.
+// The sidebar's space section: starts a thread, opens the artifacts gallery, how much of the space
+// reaches the person, and the space's settings, as the server lets the person.
 
 import { useMatchRoute } from "@tanstack/react-router";
 import { PressLink } from "@/web/components/press-link";
-import { ShapesIcon, PlusIcon, Settings2Icon } from "lucide-react";
+import { BellIcon, ShapesIcon, PlusIcon, Settings2Icon } from "lucide-react";
+import { useState } from "react";
 
 import type { SpaceSummary } from "@/shared/spaces.ts";
 import { ShortcutHint } from "@/web/components/shortcut-keys";
@@ -14,11 +15,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/web/components/ui/sidebar";
+import { LevelDialog } from "@/web/spaces/level-dialog";
 import { useNewThread } from "@/web/threads/nav/use-new-thread";
 
 export function SpaceSection({ space }: { space: SpaceSummary }) {
   const matchRoute = useMatchRoute();
   const newThread = useNewThread();
+  const [levelOpen, setLevelOpen] = useState(false);
+  const hears = space.hear;
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Space</SidebarGroupLabel>
@@ -44,6 +48,14 @@ export function SpaceSection({ space }: { space: SpaceSummary }) {
             <span>Artifacts</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
+        {hears && (
+          <SidebarMenuItem>
+            <SidebarMenuButton isActive={levelOpen} onClick={() => setLevelOpen(true)}>
+              <BellIcon />
+              <span>Notifications</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )}
         {space.manage && (
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -62,6 +74,7 @@ export function SpaceSection({ space }: { space: SpaceSummary }) {
           </SidebarMenuItem>
         )}
       </SidebarMenu>
+      {hears && <LevelDialog spaceId={space.id} open={levelOpen} onOpenChange={setLevelOpen} />}
     </SidebarGroup>
   );
 }

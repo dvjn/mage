@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
+import { spaceLevelSchema } from "@/shared/space-level.ts";
 import { spaceListSchema, trashedSpaceListSchema } from "@/shared/spaces.ts";
 import { apiClient } from "@/web/api/api-client";
 
@@ -21,3 +22,15 @@ export const spaceTrashQuery = queryOptions({
     return trashedSpaceListSchema.parse(await res.json());
   },
 });
+
+// How much of the space reaches the person.
+export function spaceLevelQuery(spaceId: string) {
+  return queryOptions({
+    queryKey: ["spaces", spaceId, "level"],
+    queryFn: async () => {
+      const res = await apiClient.v1.spaces[":id"].level.$get({ param: { id: spaceId } });
+      if (!res.ok) throw new Error("could not read your notifications");
+      return spaceLevelSchema.parse(await res.json());
+    },
+  });
+}

@@ -1,16 +1,18 @@
 // Changes to spaces: making one, or the person's own, its name, the model and effort its threads start with, who has a role in it,
-// deleting it, and restoring it from trash or deleting it for good; and how the org makes them, and
-// making a team org from the switcher.
+// deleting it, and restoring it from trash or deleting it for good; how much of it reaches the
+// person; and how the org makes them, and making a team org from the switcher.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createdOrgSchema, type TeamSettings } from "@/shared/orgs.ts";
+import { spaceLevelSchema, type SpaceLevel } from "@/shared/space-level.ts";
 import { spaceSchema, type SpaceRole } from "@/shared/spaces.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
 import { apiClient } from "@/web/api/api-client";
 import { errorOf } from "@/web/api/api-errors";
 import { teamSettingsQuery } from "@/web/orgs/queries";
-import { spacesQuery, spaceTrashQuery } from "@/web/spaces/queries";
+import { spaceLevelQuery, spacesQuery, spaceTrashQuery } from "@/web/spaces/queries";
+import { rereadLists } from "@/web/threads/thread-lists";
 
 export function useRenameSpace(spaceId: string) {
   const queryClient = useQueryClient();
@@ -41,6 +43,23 @@ export function useSpaceDefaults(spaceId: string) {
       if (!res.ok) throw new Error(await errorOf(res));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: spacesQuery.queryKey }),
+  });
+}
+
+// Changes how much of the space reaches the person; their lists here are read again, as what they
+// show changes with it.
+export function useSetSpaceLevel(spaceId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (json: Partial<SpaceLevel>) => {
+      const res = await apiClient.v1.spaces[":id"].level.$put({ param: { id: spaceId }, json });
+      if (!res.ok) throw new Error(await errorOf(res));
+      return spaceLevelSchema.parse(await res.json());
+    },
+    onSuccess: (level) => {
+      queryClient.setQueryData(spaceLevelQuery(spaceId).queryKey, level);
+      rereadLists(queryClient);
+    },
   });
 }
 

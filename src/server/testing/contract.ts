@@ -193,6 +193,20 @@ export async function world(
       await base.follow(who.cookie, threadId, following);
     },
 
+    // Sets how much of the thread's space, or another, reaches the person, answering the status.
+    async level(
+      who: Person,
+      change: { level?: "all" | "followed" | "mute"; followNew?: boolean },
+      spaceId = base.space.id,
+    ) {
+      return (await api("PUT", `/spaces/${spaceId}/level`, who.cookie, change)).status;
+    },
+
+    // Starts another thread in the space with the person's message, answering its id.
+    async start(who: Person, text: string) {
+      return (await base.createThread(who.cookie, base.space.id, text)).id;
+    },
+
     // Acts on the thread or one of its parts, answering the status.
     async act(who: Person, method: string, path: string, body?: object, threadId = thread) {
       const res = await api(method, `/threads/${threadId}${path}`, who.cookie, body);

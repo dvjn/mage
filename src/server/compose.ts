@@ -101,6 +101,8 @@ import { createNeeds } from "@/server/views/needs.ts";
 import { createThreadReadStore } from "@/server/views/read-store.ts";
 import { createThreadFollowStore } from "@/server/views/follow-store.ts";
 import { createFollows } from "@/server/views/follows.ts";
+import { createSpaceLevelStore } from "@/server/views/level-store.ts";
+import { createLevels } from "@/server/views/levels.ts";
 import { createReads } from "@/server/views/reads.ts";
 import type { Views } from "@/server/views/routes.ts";
 import { createThreadViews } from "@/server/views/thread.ts";
@@ -686,6 +688,7 @@ export function compose(deps: ComposeDeps) {
   });
   const reads = createReads({ store: readStore, signals });
   const follows = createFollows({ store: followStore, signals });
+  const levels = createLevels({ store: createSpaceLevelStore(db), spaces });
   // A person who sends a message, posted or edited and sent again, has seen what they answered
   // and follows the thread.
   const sent: PostListener = async (post) => {
@@ -747,6 +750,7 @@ export function compose(deps: ComposeDeps) {
   const views: Views = {
     reads,
     follows,
+    levels,
     activity,
     lists: createLists({
       spaces,
@@ -760,6 +764,7 @@ export function compose(deps: ComposeDeps) {
       needs,
       reads,
       follows,
+      levels,
       subagents,
     }),
     thread: createThreadViews({

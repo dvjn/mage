@@ -88,6 +88,13 @@ function eachList(queryClient: QueryClient, change: <T extends Listed>(list: T[]
   );
 }
 
+// Reads every cached list of threads again: the spaces' sidebars, the shared list and the pages.
+export function rereadLists(queryClient: QueryClient) {
+  void queryClient.invalidateQueries(spaceLists);
+  void queryClient.invalidateQueries({ queryKey: sharedThreadsQuery.queryKey });
+  void queryClient.invalidateQueries(threadPages);
+}
+
 // Records here that the thread was seen up to `seq`, in the lists.
 export function seenHere(queryClient: QueryClient, threadId: string, seq: number) {
   eachList(queryClient, (list) => withSeen(list, threadId, seq));
@@ -140,9 +147,7 @@ export function useThreadLists() {
     }
     if (wasOffline.current) {
       wasOffline.current = false;
-      void queryClient.invalidateQueries(spaceLists);
-      void queryClient.invalidateQueries({ queryKey: sharedThreadsQuery.queryKey });
-      void queryClient.invalidateQueries(threadPages);
+      rereadLists(queryClient);
     }
     // A stream cannot send headers, so it names the tab's org in its address.
     const org = tabOrg();
@@ -156,9 +161,7 @@ export function useThreadLists() {
     source.addEventListener("open", () => {
       if (!lost) return;
       lost = false;
-      void queryClient.invalidateQueries(spaceLists);
-      void queryClient.invalidateQueries({ queryKey: sharedThreadsQuery.queryKey });
-      void queryClient.invalidateQueries(threadPages);
+      rereadLists(queryClient);
     });
     source.addEventListener("thread", (message) => {
       const body = JSON.parse(message.data as string) as { thread: unknown; shared: boolean };

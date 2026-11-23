@@ -2,7 +2,7 @@
 // title: each with its model and its provider, who has written in it and what it holds for the
 // reader: what the agent is doing in it, whether they may decide on the call it waits for, its
 // newest notable event, its last run's failure, how far they have seen it, whether they follow it,
-// and the one status all that shows them. A subagent's thread is listed under the thread whose
+// how much of its space reaches them, and the one status all that shows them. A subagent's thread is listed under the thread whose
 // agent started it, which takes in the most pressing of its subagents' statuses. The list feed
 // follows those changes for every thread the reader can read. Threads of an archived space stay
 // out of search and the feed.
@@ -46,6 +46,7 @@ import type {
 import { threadSummary } from "@/server/threads/threads.ts";
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
+import type { Levels } from "./levels.ts";
 import type { Reads } from "./reads.ts";
 
 export interface ListsOptions {
@@ -61,12 +62,20 @@ export interface ListsOptions {
   needs: Pick<Needs, "of" | "standing">;
   reads: Pick<Reads, "seen">;
   follows: Pick<Follows, "of">;
+  levels: Pick<Levels, "standing">;
   // The subagents threads' agents start, when given.
   subagents?: Pick<Subagents, "ofParents">;
   now?: () => Date;
 }
 
 export type Lists = ReturnType<typeof createLists>;
+
+interface ItemsOptions {
+  // Whether to list each thread's subagents under it.
+  nested?: boolean;
+  // The threads shared with the reader, for which their levels do not hold.
+  unlevelled?: ReadonlySet<string>;
+}
 
 export const SEARCH_LIMIT = 200;
 // How long an feed gathers changes before telling them.
@@ -118,6 +127,7 @@ export function createLists(options: ListsOptions) {
     needs,
     reads,
     follows,
+    levels,
     subagents,
   } = options;
   const now = options.now ?? (() => new Date());
@@ -150,6 +160,7 @@ export function createLists(options: ListsOptions) {
   async function subagentsUnder(
     userId: string,
     list: Thread[],
+    unlevelled: ReadonlySet<string>,
   ): Promise<Map<string, ListedSubagent[]>> {
     const under = new Map<string, ListedSubagent[]>();
     const found = (await subagents?.ofParents(list.map((thread) => thread.id))) ?? [];
@@ -168,7 +179,14 @@ export function createLists(options: ListsOptions) {
           userId,
           childThreads,
           await runs.activeIn(childThreads.map((thread) => thread.id)),
-          false,
+          {
+            nested: false,
+            unlevelled: new Set(
+              found
+                .filter(({ record }) => unlevelled.has(record.parentThreadId))
+                .map(({ record }) => record.threadId),
+            ),
+          },
         )
       ).map((item) => [item.id, item]),
     );
@@ -193,12 +211,13 @@ export function createLists(options: ListsOptions) {
   }
 
   // The threads as the reader's lists show them: each with its model, who has written in it, what
-  // it holds for them, and its subagents.
+  // it holds for them, and its subagents. The reader's levels hold for every thread but those
+  // shared with them, `unlevelled`, which reach them as a guest's do.
   async function itemsOf(
     userId: string,
     list: Thread[],
     active: Run[],
-    nested = true,
+    { nested = true, unlevelled = new Set<string>() }: ItemsOptions = {},
   ): Promise<ThreadListItem[]> {
     const ids = list.map((thread) => thread.id);
     const shownModel = shownModelOf();
@@ -206,10 +225,14 @@ export function createLists(options: ListsOptions) {
     const writers = await threads.writers(ids);
     const seen = await reads.seen(userId, ids);
     // A subagent's thread goes by its root's following.
-    const followed = await follows.of(userId, ids);
+    const followed = await follows.of(userId, ids, [...unlevelled]);
+    const levelled = ids.filter((id) => !unlevelled.has(id));
+    const { muted, asNew } = await levels.standing(userId, levelled);
     const runOf = new Map(active.map((run) => [run.threadId, run]));
     const waiting = await needs.of({ userId }, ids);
-    const under = nested ? await subagentsUnder(userId, list) : new Map<string, ListedSubagent[]>();
+    const under = nested
+      ? await subagentsUnder(userId, list, unlevelled)
+      : new Map<string, ListedSubagent[]>();
     return await Promise.all(
       list.map(async (thread) => {
         // Nobody is expected to read a subagent's thread, so nothing in it is ever new to them.
@@ -223,6 +246,8 @@ export function createLists(options: ListsOptions) {
           failed: fact?.failed ?? null,
           lastSeenSeq: seen.get(thread.id) ?? 0,
           following: followed.has(thread.id),
+          muted: muted.has(thread.id),
+          asNew: asNew.has(thread.id),
         };
         const subagentsOf = under.get(thread.id);
         const status = statusOf(standing, userId);
@@ -287,6 +312,11 @@ export function createLists(options: ListsOptions) {
           principal.userId,
           listed,
           await runs.activeIn(listed.map((thread) => thread.id)),
+          {
+            unlevelled: new Set(
+              listed.filter((thread) => vias.get(thread.id)?.via === "guest").map(({ id }) => id),
+            ),
+          },
         )
       ).map((item) => [item.id, item]),
     );
@@ -320,6 +350,7 @@ export function createLists(options: ListsOptions) {
       principal.userId,
       shared.map(({ thread }) => thread),
       await runs.activeIn(shared.map(({ thread }) => thread.id)),
+      { unlevelled: new Set(shared.map(({ thread }) => thread.id)) },
     );
     return shared.map((shared, index) => {
       const { shownModel, participants, standing, status } = items[index]!;
@@ -346,6 +377,7 @@ export function createLists(options: ListsOptions) {
     userId: string,
     params: PageParams & { show?: ThreadShow },
     read: (filter: ThreadListFilter, window?: ListWindow) => Promise<Listed<T>>,
+    shared = false,
   ): Promise<Listed<T>> {
     const window = { limit: params.limit, offset: params.offset ?? 0 };
     const text = params.q;
@@ -355,7 +387,11 @@ export function createLists(options: ListsOptions) {
     const { rows } = await read({ ...(text && { text }), show: "maybe-needs-you" });
     const asking = rows.filter((row) => row.waiting && !row.failed).map((row) => row.thread);
     const yours = new Set(
-      (await itemsOf(userId, asking, await runs.activeIn(asking.map((thread) => thread.id))))
+      (
+        await itemsOf(userId, asking, await runs.activeIn(asking.map((thread) => thread.id)), {
+          ...(shared && { unlevelled: new Set(asking.map(({ id }) => id)) }),
+        })
+      )
         .filter((item) => item.status === "waiting")
         .map((item) => item.id),
     );
@@ -474,8 +510,11 @@ export function createLists(options: ListsOptions) {
       principal: Principal,
       params: PageParams & { show?: ThreadShow },
     ): Promise<Page<SharedThread>> {
-      const { rows, total } = await pageOfListed(principal.userId, params, async (filter, window) =>
-        guests.sharedListed(principal.userId, now(), filter, window),
+      const { rows, total } = await pageOfListed(
+        principal.userId,
+        params,
+        async (filter, window) => guests.sharedListed(principal.userId, now(), filter, window),
+        true,
       );
       return { items: await sharedItems(principal, rows), nextCursor: null, total };
     },

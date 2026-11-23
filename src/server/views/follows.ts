@@ -17,8 +17,10 @@ export type Follows = ReturnType<typeof createFollows>;
 export function createFollows(options: FollowsOptions) {
   const { store, signals } = options;
   return {
-    // Those of the threads named the person follows.
-    of: async (userId: string, threadIds: string[]) => store.of(userId, threadIds),
+    // Those of the threads named the person follows; following every new thread of a space holds
+    // for all but `unlevelled`, those shared with them.
+    of: async (userId: string, threadIds: string[], unlevelled: readonly string[] = []) =>
+      store.of(userId, threadIds, unlevelled),
 
     // Records whether the reader follows the thread, and tells their feeds when that changed.
     async set(reader: Pick<AccessReader, "principal" | "thread">, following: boolean) {
