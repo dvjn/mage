@@ -17,8 +17,9 @@
 // searching for them, and changes to the effort replies are asked for, are told in the conversation
 // where they happened, so the request's start stays the same for providers that take them so.
 
-import type { Effort, ModelMessage, ModelToolResult } from "@/server/models/gateway.ts";
+import type { Effort, ModelFile, ModelMessage, ModelToolResult } from "@/server/models/gateway.ts";
 import { TOOL_SEARCH } from "@/server/tools/search.ts";
+import type { FilePart } from "@/shared/files.ts";
 import { valueForAgent } from "@/shared/mcp.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { SEND_SUBAGENT_MESSAGE } from "@/shared/subagents.ts";
@@ -45,16 +46,17 @@ export function humanMessage(
 ): ModelMessage {
   const text = `[${personLabel(row.author)}] ${row.command?.text ?? row.text}`;
   if (!row.files?.length) return { role: "user", text };
-  return {
-    role: "user",
-    text,
-    files: row.files.map((file) => ({
-      id: file.fileId,
-      mediaType: file.mediaType,
-      ...(file.name && { name: file.name }),
-      size: file.size,
-    })),
-  };
+  return { role: "user", text, files: refsOf(row.files) };
+}
+
+// Files as a request names them, their bytes loaded only as the model is called.
+function refsOf(files: readonly FilePart[]): ModelFile[] {
+  return files.map((file) => ({
+    id: file.fileId,
+    mediaType: file.mediaType,
+    ...(file.name && { name: file.name }),
+    size: file.size,
+  }));
 }
 
 // A notice as the agent reads it: another agent's message named for its sender, the agent
@@ -297,7 +299,8 @@ export function movedOutput(row: ToolRow) {
     : null;
 }
 
-// What a settled call gave back; null while it is still to be decided or run.
+// What a settled call gave back, with the images it gave back unless it ran in the background;
+// null while it is still to be decided or run.
 function resultOf(row: ToolRow): ModelToolResult | null {
   const { id: callId, toolId } = row;
   const moved = movedOutput(row);
@@ -313,6 +316,7 @@ function resultOf(row: ToolRow): ModelToolResult | null {
         callId,
         toolId,
         output: row.output.ok ? { ok: true, value: valueForAgent(row.output.value) } : row.output,
+        ...(row.files?.length && !row.background && { files: refsOf(row.files) }),
       };
     case "skipped":
       return { callId, toolId, output: { ok: true, value: { skipped: true } } };
@@ -382,7 +386,7 @@ export function contextOf(
       const settled = (calls.get(row.id) ?? [])
         .map((call) => ({ call, result: resultOf(call) }))
         .filter((settled) => settled.result !== null);
-      if (!row.text && settled.length === 0) continue;
+      if (!row.text && settled.length === 0 && !row.files?.length) continue;
       if (row.effort && lastEffort && row.effort !== lastEffort) {
         messages.push({ role: "change", effort: row.effort });
       }
@@ -390,6 +394,7 @@ export function contextOf(
       messages.push({
         role: "assistant",
         text: row.text,
+        ...(row.files?.length && { files: refsOf(row.files) }),
         ...(settled.length > 0 && {
           toolCalls: settled.map(({ call }) => ({
             callId: call.id,

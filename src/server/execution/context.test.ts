@@ -161,6 +161,38 @@ describe("the agent's request", () => {
     });
   });
 
+  it("names the images a reply and its calls gave back, keeping a reply of only images", () => {
+    const file = { type: "file", fileId: "f1", mediaType: "image/png", size: 3 };
+    const ref = { id: "f1", mediaType: "image/png", size: 3 };
+    const thread = rowsOf();
+    thread.human(ada, "Draw");
+    const drawn = thread.agent("") as unknown as Record<string, unknown>;
+    drawn.files = [file];
+    const asking = thread.agent("");
+    const call = thread.tool(asking.id, "pics.draw") as unknown as Record<string, unknown>;
+    Object.assign(call, { output: { ok: true, value: "Drawn." }, files: [file] });
+    const { messages } = contextOf(thread.rows, guidance);
+    expect(messages.slice(-3)).toEqual([
+      { role: "assistant", text: "", files: [ref] },
+      {
+        role: "assistant",
+        text: "",
+        toolCalls: [{ callId: call.id, toolId: "pics.draw", input: {} }],
+      },
+      {
+        role: "tool",
+        results: [
+          {
+            callId: call.id,
+            toolId: "pics.draw",
+            output: { ok: true, value: "Drawn." },
+            files: [ref],
+          },
+        ],
+      },
+    ]);
+  });
+
   it("reads a silent notice where the agent took it in, and not before", () => {
     const thread = rowsOf();
     thread.human(ada, "Plan the launch");

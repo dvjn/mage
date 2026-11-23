@@ -29,6 +29,24 @@ const modelsSchema = z.object({
   nextPageToken: z.string().optional(),
 });
 
+// Sends Gemini's requests with each run of contents of one role as one content, as a call's result
+// followed by the images it gave back would otherwise be two turns of the user's in a row.
+export function oneTurnPerRole(fetchFn: typeof fetch): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    if (typeof init?.body !== "string") return fetchFn(input, init);
+    const body = JSON.parse(init.body) as { contents?: { role?: string; parts?: unknown[] }[] };
+    if (!Array.isArray(body.contents)) return fetchFn(input, init);
+    const contents: { role?: string; parts?: unknown[] }[] = [];
+    for (const content of body.contents) {
+      const last = contents.at(-1);
+      if (last && last.role === content.role) {
+        last.parts = [...(last.parts ?? []), ...(content.parts ?? [])];
+      } else contents.push({ ...content });
+    }
+    return fetchFn(input, { ...init, body: JSON.stringify({ ...body, contents }) });
+  }) as typeof fetch;
+}
+
 // Gemini's own models, not the embedding, image or audio ones beside them.
 const CHAT = /^(gemini|gemma)-/;
 const NOT_CHAT = /embedding|image|tts|audio|live|robotics|aqa/;
@@ -87,7 +105,7 @@ export function createGeminiGateway(fetchFn: typeof fetch = fetch): ModelGateway
         baseURL: token.proxy?.baseUrl ?? API_URL,
         apiKey: token.access,
         headers: { ...token.proxy?.headers },
-        fetch: fetchFn,
+        fetch: oneTurnPerRole(fetchFn),
       });
       yield* streamReply(provider(request.model), request, signal, {
         system: request.instructions,

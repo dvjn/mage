@@ -171,4 +171,6 @@ test("images a model's reply and a tool's result give back show in the thread", 
   await expect(call).toBeVisible();
   await expect(call).toHaveAttribute("aria-expanded", "false");
   await expect(events.getByRole("button", { name: "View image" })).toHaveCount(2);
+  // The model reads the image the call gave back.
+  await expect(events.getByText("1 image: image/png, 70 bytes;")).toBeVisible();
 });

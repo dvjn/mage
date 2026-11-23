@@ -151,6 +151,45 @@ describe("images a call gives back", () => {
   });
 });
 
+describe("images given back, as the model next reads them", () => {
+  it("follow their call's result, and a reply's follow it, bytes and all", async () => {
+    const t = await picThread();
+    await t.models.seeing(["codex/gpt-big"]);
+    await t.post(t.ada, "Draw");
+    await t.asks("pics.draw", { count: 1 });
+    const after = await t.model.next();
+    expect(after.request.messages.at(-1)).toEqual({
+      role: "user",
+      text: "[Images returned by pics__draw]",
+      files: [expect.objectContaining({ mediaType: "image/png", data: PNG })],
+    });
+    after.startStep();
+    after.file(new Uint8Array(PNG));
+    after.endStep();
+    after.end();
+    await t.worker.idle();
+
+    await t.post(t.ada, "And now?");
+    const next = await t.model.next();
+    const sent = next.request.messages.flatMap((message) =>
+      message.role === "user" && message.files ? [message.text] : [],
+    );
+    expect(sent).toEqual(["[Images returned by pics__draw]", "[Images from your reply above]"]);
+    next.reply("Two pictures.");
+    await t.worker.idle();
+  });
+
+  it("are left out for a model that takes none, their result naming them", async () => {
+    const t = await picThread();
+    await t.post(t.ada, "Draw");
+    await t.asks("pics.draw", { count: 1 });
+    const after = await t.model.next();
+    expect(after.request.messages.at(-1)).toMatchObject({ role: "tool" });
+    after.reply("Done.");
+    await t.worker.idle();
+  });
+});
+
 describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of images a call gives back", () => {
   it("are as many however many images it gives back, recorded and read", async () => {
     const drawn = async (count: number) => {

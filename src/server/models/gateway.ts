@@ -41,6 +41,9 @@ export interface ModelToolResult {
   output: { ok: true; value: unknown } | { ok: false; error: string };
   // For a tool search's result, the searchable tools it found, which are on from it, new or not.
   tools?: string[];
+  // The images it gave back; hosts never see them, as they go to the model in a message of their
+  // own after the turn.
+  files?: ModelFile[];
 }
 
 // What changed in the thread at a point in its conversation, for a provider that takes it there
@@ -51,7 +54,8 @@ export interface ModelChange {
   effort?: Effort;
 }
 
-// A file a person's message carries. Hosts are sent only files with their bytes.
+// A file a person's message, a reply or a call's result carries. Hosts are sent only files with
+// their bytes, and only in people's messages.
 export interface ModelFile {
   id: string;
   mediaType: string;
@@ -65,7 +69,7 @@ export interface ModelFile {
 export type ModelMessage =
   // `clock` marks the line telling the time, which goes last and is not a message from anyone.
   | { role: "user"; text: string; files?: ModelFile[] }
-  | { role: "assistant"; text: string; toolCalls?: ModelToolCall[] }
+  | { role: "assistant"; text: string; toolCalls?: ModelToolCall[]; files?: ModelFile[] }
   | { role: "tool"; results: ModelToolResult[] }
   | ({ role: "change" } & ModelChange);
 

@@ -489,4 +489,27 @@ describe("an image a model gives back", () => {
     });
     expect(await failing.keep([{ data: new Uint8Array(PNG) }])).toEqual([]);
   });
+
+  it("of only images is read on later requests without an empty reply", async () => {
+    const t = await postingThread();
+    await t.start();
+    const first = await t.model.next();
+    first.startStep();
+    first.file(new Uint8Array(PNG));
+    first.endStep();
+    first.end();
+    await t.worker.idle();
+    await t.post(t.ada, "And now?");
+    const next = await t.model.next();
+    expect(
+      next.request.messages.filter((message) => message.role === "assistant" && !message.text),
+    ).toEqual([]);
+    expect(next.request.messages.at(-2)).toMatchObject({
+      role: "user",
+      text: "[Images from your reply above]",
+      files: [expect.objectContaining({ data: PNG })],
+    });
+    next.reply("Seen.");
+    await t.worker.idle();
+  });
 });

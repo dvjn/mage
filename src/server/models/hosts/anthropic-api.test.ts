@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { type ModelEvent, ModelError, type ModelRequest } from "@/server/models/gateway.ts";
+import { sendable } from "@/server/models/attachments.ts";
 
 import { createAnthropicKeyGateway } from "./anthropic-api.ts";
 
@@ -383,6 +384,47 @@ describe("Anthropic API key gateway", () => {
         ],
       },
     ]);
+  });
+
+  it("sends images a call gave back after its result, as a person's images", async () => {
+    const { fetchFn, requests } = recordingFetch([sse(reply(["A cat."]))]);
+    const data = new Uint8Array([137, 80, 78, 71]);
+    const turn = await sendable(
+      [
+        ...request.messages,
+        {
+          role: "assistant",
+          text: "",
+          toolCalls: [{ callId: "toolu_0", toolId: "pics.draw", input: {} }],
+        },
+        {
+          role: "tool",
+          results: [
+            {
+              callId: "toolu_0",
+              toolId: "pics.draw",
+              output: { ok: true, value: "[image image/png]" },
+              files: [{ id: "f1", mediaType: "image/png", size: 4 }],
+            },
+          ],
+        },
+      ],
+      true,
+      async () => data,
+    );
+    await collect(
+      createAnthropicKeyGateway(fetchFn).stream(
+        token,
+        { ...request, messages: turn },
+        new AbortController().signal,
+      ),
+    );
+    const sent = requests[0]!.body.messages as { role: string; content: { type: string }[] }[];
+    expect(sent.at(-2)).toMatchObject({ role: "assistant", content: [{ type: "tool_use" }] });
+    expect(sent.at(-1)!.role).toBe("user");
+    expect(sent.at(-1)!.content.map((part) => part.type)).toEqual(["tool_result", "text", "image"]);
+    // The prompt cache still marks the end of the conversation.
+    expect(sent.at(-1)!.content.at(-1)).toMatchObject({ cache_control: { type: "ephemeral" } });
   });
 
   it("asks a connection's proxy instead, with its headers added", async () => {
