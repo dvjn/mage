@@ -538,6 +538,13 @@ export async function* streamReply(
       case "text-delta":
         if (part.text) yield { type: "delta", text: part.text };
         break;
+      case "file":
+        yield {
+          type: "file",
+          mediaType: part.file.mediaType,
+          data: new Uint8Array(part.file.uint8Array),
+        };
+        break;
       case "tool-call": {
         const toolId = ids.get(part.toolName) ?? part.toolName;
         yield {

@@ -1,7 +1,9 @@
 // Files people attach to what they post. A file is uploaded first, its kind read from its bytes and
 // its bytes kept in object storage, then attached to a thread by the post that names it, in that
 // post's write. A thread's copies hold the same files. Anyone who may read a thread may read the
-// files it holds. Files no thread holds are swept once a day old: those uploaded and never sent, and
+// files it holds. Images a thread produces, in a model's reply or a tool's result, are kept the same
+// way with no one as their uploader, and held by the write that records them. Files no thread holds
+// are swept once a day old: those uploaded and never sent, those kept for a write that failed, and
 // those whose threads are gone. Without storage, files are off.
 
 import { ulid } from "ulid";
@@ -10,7 +12,13 @@ import type { ThreadAccess } from "@/server/access/access.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
-import { type FilePart, type FileSummary, MAX_FILE_BYTES, mediaTypeOf } from "@/shared/files.ts";
+import {
+  type FilePart,
+  type FileSummary,
+  MAX_FILE_BYTES,
+  MAX_FILES_PER_MESSAGE,
+  mediaTypeOf,
+} from "@/shared/files.ts";
 
 import type { Bytes, ObjectStorage } from "./storage.ts";
 
@@ -24,7 +32,7 @@ export interface FileRecord {
 }
 
 export interface FileStore {
-  insert(record: Omit<FileRecord, "createdAt">): Promise<void>;
+  insert(records: readonly Omit<FileRecord, "createdAt">[]): Promise<void>;
   // The files with these ids, each with whether a thread holds it.
   withLinks(ids: readonly string[]): Promise<(FileRecord & { linked: boolean })[]>;
   // Has the thread hold the files; those it holds already stay.
@@ -70,6 +78,14 @@ function partOf(record: FileRecord): FilePart {
   };
 }
 
+// A new file's record for the bytes, when they are an image taken; its name trimmed, none when blank.
+function recordOf(bytes: Bytes, name: string | undefined, uploadedBy: string | null) {
+  const mediaType = mediaTypeOf(bytes);
+  if (!mediaType) return null;
+  const named = name?.trim().slice(0, 255) || null;
+  return { id: ulid(), uploadedBy, mediaType, name: named, size: bytes.length };
+}
+
 export function createFiles(options: FilesOptions) {
   const { store, storage, access, logger } = options;
   const now = options.now ?? (() => new Date());
@@ -90,19 +106,47 @@ export function createFiles(options: FilesOptions) {
     ): Promise<FileSummary> {
       const storage = on();
       if (bytes.length > MAX_FILE_BYTES) throw new ServiceError(413, "The file is too large");
-      const mediaType = mediaTypeOf(bytes);
-      if (!mediaType) throw new ServiceError(415, "Only PNG, JPEG and WebP images");
-      const id = ulid();
-      const named = name?.trim().slice(0, 255) || undefined;
-      await storage.put(keyOf(id), bytes, mediaType);
-      await store.insert({
-        id,
-        uploadedBy: principal.userId,
-        mediaType,
-        name: named ?? null,
-        size: bytes.length,
-      });
-      return { id, mediaType, ...(named && { name: named }), size: bytes.length };
+      const record = recordOf(bytes, name, principal.userId);
+      if (!record) throw new ServiceError(415, "Only PNG, JPEG and WebP images");
+      await storage.put(keyOf(record.id), bytes, record.mediaType);
+      await store.insert([record]);
+      const { id, mediaType, name: named, size } = record;
+      return { id, mediaType, ...(named && { name: named }), size };
+    },
+
+    // Keeps bytes something in a thread produced; answers the parts in the order given, leaving out
+    // what is not a taken image, is too large or cannot be stored, and all past the most one message
+    // carries. Never throws for those. The write that records them has the thread hold them.
+    async keep(items: readonly { data: Bytes; name?: string }[]): Promise<FilePart[]> {
+      if (!storage || items.length === 0) return [];
+      const taken = items
+        .filter((item) => item.data.length <= MAX_FILE_BYTES)
+        .flatMap((item) => {
+          const record = recordOf(item.data, item.name, null);
+          return record ? [{ data: item.data, record }] : [];
+        })
+        .slice(0, MAX_FILES_PER_MESSAGE);
+      const stored = await Promise.all(
+        taken.map(async ({ data, record }) => {
+          try {
+            await storage.put(keyOf(record.id), data, record.mediaType);
+            return record;
+          } catch (err) {
+            logger.warn({ err, key: keyOf(record.id) }, "produced file not stored");
+            return null;
+          }
+        }),
+      );
+      const kept = stored.filter((record) => record !== null);
+      if (kept.length === 0) return [];
+      try {
+        await store.insert(kept);
+      } catch (err) {
+        // Their bytes stay behind in storage, named in the log; what made them is still recorded.
+        logger.warn({ err, ids: kept.map((record) => record.id) }, "produced files not recorded");
+        return [];
+      }
+      return kept.map((record) => partOf({ ...record, createdAt: now() }));
     },
 
     // Has the thread hold the person's files, none of which any thread holds yet, inside the write

@@ -15,7 +15,8 @@
 // starts with the line on which the stand-in model says the rest back, then embeds the guide and an
 // image. At /slow/mcp a second server, a counter, has one tool that takes its time: it counts up a
 // step at a time, saying each step as progress on the stream its answer comes on, logs that it is
-// done, and stops when the caller hangs up.
+// done, and stops when the caller hangs up. At /sketch/mcp a third, a sketcher, has one tool that
+// answers with a small image and a line about it.
 
 import { createHash, randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -127,6 +128,27 @@ const SLOW_TOOLS = [
     annotations: { readOnlyHint: true },
   },
 ];
+
+// The sketcher's one tool.
+const SKETCH_TOOLS = [
+  {
+    name: "draw",
+    title: "Draw",
+    description: "Draw small pictures, one unless asked for more.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        what: { type: "string", title: "What" },
+        count: { type: "integer", title: "Pictures" },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+];
+
+// A 1×1 PNG, the picture the sketcher draws.
+export const SKETCH_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 // What a resource read gives back: the guide as text, the logo as base64 bytes.
 export const NOTES_GUIDE = "# Notes\n\nEvery note has a title and a body.";
@@ -320,6 +342,29 @@ export function mcpStandIn(options: McpStandInOptions) {
     const message = (await req.json()) as JsonRpc;
     if (message.id === undefined) return new Response(null, { status: 202 });
     return modern ? modernReply(message) : json(reply(message, caller));
+  }
+
+  // The sketcher: its tool answers with a line and the picture.
+  async function sketch(req: Request) {
+    if (req.method !== "POST") return new Response(null, { status: 405 });
+    const message = (await req.json()) as JsonRpc;
+    if (message.id === undefined) return new Response(null, { status: 202 });
+    if (message.method === "tools/list") {
+      return json({ jsonrpc: "2.0", id: message.id, result: { tools: SKETCH_TOOLS } });
+    }
+    if (message.method !== "tools/call") return json(reply(message));
+    const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
+    const image = { type: "image", data: SKETCH_PNG, mimeType: "image/png" };
+    return json({
+      jsonrpc: "2.0",
+      id: message.id,
+      result: {
+        content: [
+          { type: "text", text: `A sketch of ${text(args.what) || "nothing"}.` },
+          ...Array.from({ length: Number(args.count ?? 1) }, () => image),
+        ],
+      },
+    });
   }
 
   // The counter: its tool answers on a stream, each step a progress notification under the token
@@ -665,6 +710,8 @@ export function mcpStandIn(options: McpStandInOptions) {
       }
       case "/slow/mcp":
         return slow(req);
+      case "/sketch/mcp":
+        return sketch(req);
       case "/control/slow":
         return json({ cancelled: slowCancelled });
       case "/sse":

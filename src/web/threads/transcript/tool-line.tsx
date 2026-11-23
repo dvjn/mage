@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import type { FilePart } from "@/shared/files.ts";
 import { missesOf, type Standing } from "@/shared/call-outcome.ts";
 import type { SubagentState } from "@/shared/subagents.ts";
 import { FORMER_TOOL_IDS, type ToolDefinition } from "@/shared/tools.ts";
@@ -51,6 +52,7 @@ import {
 import { rowElementId, RowLink, useRowFocus, useRowLit } from "@/web/threads/transcript/row-focus";
 import { GIVES_WAY, ToolCrumb, useToolPath } from "@/web/threads/transcript/tool-crumb";
 import { isScheduleOrWebhook } from "@/web/threads/transcript/schedule-or-webhook";
+import { ThreadFiles } from "@/web/threads/transcript/message-files";
 import { displayName } from "@/web/lib/people.ts";
 
 // Where a subagent stands, in words.
@@ -126,7 +128,8 @@ function tallyText(node: CallNode, noun: string) {
 
 // A tool call that ran, is running or did not run, as one line with the tool's breadcrumb, what
 // became of the call, who decided on it and whose credentials it ran with, which opens on its input
-// and output, and on the calls it made where it made any.
+// and output, and on the calls it made where it made any. The images it gave back show under its
+// line, open or not.
 export function ToolLine({
   row,
   definition,
@@ -359,6 +362,7 @@ function CallLine({
       ) : (
         trigger
       )}
+      <CallFiles files={row.files} />
       {now && (
         <div className="flex min-w-0 items-center gap-1.5 py-0.5 pl-5 [&>svg]:size-3.5 [&>svg]:shrink-0">
           <Spinner />
@@ -393,6 +397,16 @@ function CallLine({
         {holds && <CallsUnder node={node} tools={tools} forced={forced} />}
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+// The images calls gave back, under their line.
+export function CallFiles({ files }: { files: readonly FilePart[] | undefined }) {
+  if (!files?.length) return null;
+  return (
+    <div className="py-1 pl-5">
+      <ThreadFiles files={files} />
+    </div>
   );
 }
 

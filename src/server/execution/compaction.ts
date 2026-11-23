@@ -195,7 +195,10 @@ export function conversationText(
     } else if (row.kind === "notice") {
       lines.push(noticeLine(row));
     } else if (row.kind === "agent") {
-      if (readReply(row) && row.text) lines.push(`[Agent]: ${row.text}`);
+      if (readReply(row)) {
+        if (row.text) lines.push(`[Agent]: ${row.text}`);
+        for (const file of row.files ?? []) lines.push(`[image: ${file.name ?? "Image"}]`);
+      }
     } else if (row.kind === "tool" && !row.within) {
       lines.push(`[Agent called tool]: ${named(row.toolId)} ${json(row.asked ?? row.input)}`);
       const result = resultOf(row);

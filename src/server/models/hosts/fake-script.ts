@@ -17,6 +17,7 @@
 // - `^prompt` says its system prompt and what it was given ahead of the conversation, a paragraph
 //   at a time, in place of its words.
 // - `^say` replies with the rest of the message, a few characters at a time.
+// - `^image` gives back a small picture after its words, as a model that makes images does.
 // It imports no values from the server, so the mock runs it as it is.
 
 import type { ModelMessage } from "@/server/models/gateway.ts";
@@ -38,6 +39,11 @@ const USAGE_LINE = new RegExp(String.raw`${LEAD}usage[ \t]+(\d+)[ \t]*$`, "m");
 const STALL_LINE = new RegExp(String.raw`${LEAD}stall[ \t]+(\d+)[ \t]*$`, "m");
 const DROP_LINE = new RegExp(String.raw`${LEAD}drop[ \t]*$`, "m");
 const PROMPT_LINE = new RegExp(String.raw`${LEAD}prompt[ \t]*$`, "m");
+const IMAGE_LINE = new RegExp(String.raw`${LEAD}image[ \t]*$`, "m");
+
+// The picture `^image` gives back: a 1×1 PNG.
+export const SCRIPT_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 // Everything after a `^say` line is the reply.
 const SAY_LINE = new RegExp(String.raw`${LEAD}say[ \t]*\n([\s\S]*)$`, "m");
 const SAY_CHARS = 6;
@@ -69,6 +75,8 @@ export interface ScriptStep {
   // A failure after the words, and whether the words are cut off there.
   fail: string | null;
   drop: boolean;
+  // Pictures it gives back after its words, as base64 PNGs.
+  images: string[];
   usage: { inputTokens: number; outputTokens: number };
 }
 
@@ -131,6 +139,7 @@ export function scriptStep(request: ScriptRequest): ScriptStep {
     calls: [],
     fail: FAIL_LINE.exec(words)?.[1] ?? null,
     drop: DROP_LINE.test(words),
+    images: IMAGE_LINE.test(words) ? [SCRIPT_PNG] : [],
     usage: { inputTokens: Number(USAGE_LINE.exec(asked?.text ?? "")?.[1] ?? 10), outputTokens: 0 },
   };
   const status = STATUS_LINE.exec(words);

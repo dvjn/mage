@@ -113,6 +113,8 @@ const agentRowSchema = z.object({
   status: z.union([z.literal("streaming"), replyStatusSchema]),
   usage: usageSchema.nullable(),
   retried: z.boolean(),
+  // The images the model gave back with it.
+  files: z.array(filePartSchema).optional(),
 });
 
 // What the reader may do with a call that waits for a decision.
@@ -186,6 +188,8 @@ const callRowSchema = z.object({
     ])
     .nullable(),
   ms: z.number().nullable(),
+  // The images it gave back.
+  files: z.array(filePartSchema).optional(),
   ranAs: personSchema.optional(),
   standingOn: z.string().optional(),
   // For a call another made, as a script or a job's start, that call, and how deep the call sits

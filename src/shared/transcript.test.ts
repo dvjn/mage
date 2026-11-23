@@ -158,6 +158,32 @@ describe("createFold", () => {
     expect(fold.waiting().messages[0]).not.toHaveProperty("files");
   });
 
+  it("carries the images a reply and a call's result give back, a reply of only images shown", () => {
+    seq = 0;
+    const file = { type: "file", fileId: "f1", mediaType: "image/png", size: 3 };
+    const fold = createFold();
+    fold.add(event("message.started", { ...run, messageId: "m1", model: "a/b" }));
+    fold.add(
+      event("message.completed", { ...run, messageId: "m1", parts: [file], status: "completed" }),
+    );
+    fold.add(
+      event("tool.requested", {
+        ...run,
+        callId: "c1",
+        messageId: "m1",
+        toolId: "pics.draw",
+        input: {},
+        risk: "normal",
+        waits: false,
+      }),
+    );
+    fold.add(event("tool.ran", { ...run, callId: "c1", ok: true, ms: 3, files: [file] }));
+    const [reply, call] = fold.transcript().rows;
+    expect(reply).toMatchObject({ kind: "agent", text: "", files: [file] });
+    expect(call).toMatchObject({ kind: "tool", files: [file] });
+    expect(fold.turnAt(0)).toEqual({ continued: false, model: "a/b" });
+  });
+
   it("changes a call as it is decided and runs, and the turn of the calls before a reply", () => {
     seq = 0;
     const requested = (callId: string) =>

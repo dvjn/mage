@@ -19,7 +19,7 @@ import { type Spaces } from "@/server/spaces/service.ts";
 import type { ThreadAccess, ThreadAction } from "@/server/access/access.ts";
 import type { CommandInput } from "@/shared/threads/commands.ts";
 import type { Calls } from "@/server/calls/calls.ts";
-import { type Change } from "@/shared/threads/events.ts";
+import { type Change, fileIdsOf } from "@/shared/threads/events.ts";
 import { type Effort, UNTITLED, type ThreadSummary } from "@/shared/threads/thread.ts";
 
 import type { Branches } from "./branches.ts";
@@ -356,15 +356,9 @@ export function createThreads(options: ThreadsOptions) {
           actor,
           data: { threadId: id, rowId: input.rowId, title: thread.title ?? UNTITLED },
         });
-        // The copy holds the files its messages carry, so they outlive the thread it came from.
-        await files?.link(
-          forked.id,
-          events.flatMap((event) =>
-            event.type === "message"
-              ? event.data.parts.flatMap((part) => (part.type === "file" ? [part.fileId] : []))
-              : [],
-          ),
-        );
+        // The copy holds the files its messages, replies and calls name, so they outlive the
+        // thread it came from.
+        await files?.link(forked.id, events.flatMap(fileIdsOf));
         await queue.fromLog(forked.id);
         await calls?.fromLog(forked.id);
       });

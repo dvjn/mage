@@ -31,12 +31,14 @@ import {
   trace,
 } from "@opentelemetry/api";
 import { addUsage } from "@/shared/usage.ts";
+import type { FilePart } from "@/shared/files.ts";
 import { ulid } from "ulid";
 
 import type { AfterCommit, Sync, Transact } from "@/server/sync/sync.ts";
 import { type Lease as RowLease, LeaseLost } from "@/server/sync/lease.ts";
 import type { Signals } from "@/server/sync/signals.ts";
 import { connectionOf, failureSentence } from "./failure-text.ts";
+import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { RunTraces } from "@/server/kernel/tracing.ts";
 import { ConnectionError } from "@/server/models/connections.ts";
@@ -82,6 +84,7 @@ import type {
   AnyToolSpec,
   DeferredTool,
   ModelNames,
+  ProducedFile,
   SpaceTools,
   ToolNames,
   Tools,
@@ -275,6 +278,8 @@ export interface RunWorkerOptions {
   maxSteps?: number;
   // How many times one input is tried before it is given up on.
   maxAttempts?: number;
+  // Keeps the images models give back as files the thread holds; without it, they are dropped.
+  files?: Pick<Files, "keep" | "link">;
 }
 
 export type RunWorker = ReturnType<typeof createRunWorker>;
@@ -587,6 +592,9 @@ export function createRunWorker(options: RunWorkerOptions) {
       ended: ModelUsage | null;
       // The context window of the model that writes it, when known.
       window: number | undefined;
+      // The images the model gave back, until kept as files as its step ends, then the files.
+      given: ProducedFile[];
+      files: FilePart[];
     } | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // The batches being stored, one after another: a reply is completed only after the last of
@@ -643,7 +651,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       clearTimeout(timer);
       timer = undefined;
       if (!open) return;
-      const { id, text, reasoning, reasoningFrom, ended, window } = open;
+      const { id, text, reasoning, reasoningFrom, ended, window, files } = open;
       const status = ended ? "completed" : given;
       const usage = stepUsage ?? ended ?? undefined;
       const durationMs = open.reasoningMs ?? (reasoningFrom && now().getTime() - reasoningFrom);
@@ -661,12 +669,18 @@ export function createRunWorker(options: RunWorkerOptions) {
         data: {
           messageId: id,
           runId: run.id,
-          parts: replyParts(text, reasoning, durationMs ?? undefined),
+          parts: [...replyParts(text, reasoning, durationMs ?? undefined), ...files],
           status,
           ...(usage && { usage }),
           ...(usage && window && { contextWindow: window }),
         },
       });
+      if (files.length > 0) {
+        await options.files?.link(
+          run.threadId,
+          files.map((file) => file.fileId),
+        );
+      }
       if (before) {
         const used = usage!.inputTokens + usage!.outputTokens;
         await tellContext(before, { used, window: window! });
@@ -713,6 +727,8 @@ export function createRunWorker(options: RunWorkerOptions) {
         reasoningMs: null,
         ended: null,
         window: execution.window,
+        given: [],
+        files: [],
       };
       return id;
     }
@@ -736,6 +752,19 @@ export function createRunWorker(options: RunWorkerOptions) {
         }
         reply.buffer.push(text);
         timer ??= setTimeout(flush, flushMs);
+      },
+      // Takes an image the model gave back, kept as a file once its step ends.
+      async file(data: Uint8Array<ArrayBuffer>) {
+        if (!open) await start();
+        open!.given.push({ data });
+      },
+      // Keeps the images given so far as files, before the write that completes the reply.
+      async keep() {
+        const reply = open;
+        if (!reply || reply.given.length === 0) return;
+        const given = reply.given;
+        reply.given = [];
+        reply.files.push(...((await options.files?.keep(given)) ?? []));
       },
       async complete(usage: ModelUsage) {
         await settled();
@@ -1180,6 +1209,9 @@ export function createRunWorker(options: RunWorkerOptions) {
           case "reasoning":
             await reply.add(event.text, "reasoning");
             break;
+          case "file":
+            await reply.file(event.data);
+            break;
           case "tool-call": {
             const { type: _type, ...call } = event;
             asked.push({
@@ -1191,6 +1223,7 @@ export function createRunWorker(options: RunWorkerOptions) {
           }
           case "step-end":
             addUsage(usage, event.usage);
+            await reply.keep();
             if (asked.length > 0) await reply.complete(event.usage);
             else reply.end(event.usage);
             break;

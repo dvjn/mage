@@ -68,6 +68,13 @@ export function createFakeGateway(): ModelGateway {
       }
       if (plan.drop) throw new ModelError("network", "The connection closed mid-reply");
       if (plan.fail !== null) throw new Error(plan.fail);
+      for (const image of plan.images) {
+        yield {
+          type: "file",
+          mediaType: "image/png",
+          data: new Uint8Array(Buffer.from(image, "base64")),
+        };
+      }
       for (const { toolId, input } of plan.calls)
         yield { type: "tool-call", callId: ulid(), toolId, input };
       yield { type: "step-end", usage: plan.usage };

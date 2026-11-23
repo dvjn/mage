@@ -76,9 +76,23 @@ export type { ToolLevel };
 
 // What a call gave back or why it failed, and for a tool that runs with each person's own
 // credentials whose it ran with, which the thread records and the model never reads.
-export type ToolOutput = ({ ok: true; value: unknown } | { ok: false; error: string }) & {
+export type ToolOutput = (
+  | {
+      ok: true;
+      value: unknown;
+      // Images it gave back, kept as files of the thread; the value names each without its bytes.
+      files?: ProducedFile[];
+    }
+  | { ok: false; error: string }
+) & {
   ranAs?: string;
 };
+
+// Bytes a tool or model gave back as a file, with the name it gave them.
+export interface ProducedFile {
+  data: Uint8Array<ArrayBuffer>;
+  name?: string;
+}
 
 // An MCP server's tool a run may leave out of the model's requests until the model turns it on:
 // its id, what the model knows it by, its server and the start of its tools' names there, and

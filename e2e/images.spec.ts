@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { mcpServer } from "./servers.ts";
+
 // A 1×1 PNG, as a screenshot pasted from the clipboard would arrive.
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -141,4 +143,32 @@ test("a model that takes no images offers no attaching and says so on a paste", 
   await page.getByRole("combobox", { name: "Model", exact: true }).click();
   await page.getByRole("listbox").getByRole("option", { name: "Echo", exact: true }).click();
   await expect(page.getByRole("button", { name: "Attach images" })).toBeVisible();
+});
+
+test("images a model's reply and a tool's result give back show in the thread", async ({
+  page,
+}) => {
+  await signUp(page);
+  const added = await page.request.post("/api/v1/org/mcp-servers", {
+    data: { name: "Sketch", url: `${mcpServer}/sketch/mcp`, auth: { kind: "none" } },
+  });
+  expect(added.ok()).toBe(true);
+  const field = page.getByLabel("Message", { exact: true });
+  await field.fill("Draw me one\n^image");
+  await field.press("Enter");
+  await expect(page).toHaveURL(/\/t\/[^/]+$/);
+  const events = page.getByRole("log", { name: "Events" });
+  await events.getByRole("button", { name: "View image" }).click();
+  const viewer = page.getByRole("dialog", { name: "Image" });
+  const full = viewer.getByRole("img", { name: "Image" });
+  await expect.poll(() => full.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await page.keyboard.press("Escape");
+
+  await field.fill('^tool mcp.sketch.draw {"what":"a cat"}');
+  await field.press("Enter");
+  // The tile shows under the call's line without opening it.
+  const call = events.getByRole("button", { name: /^Sketch › Draw · Ran/ });
+  await expect(call).toBeVisible();
+  await expect(call).toHaveAttribute("aria-expanded", "false");
+  await expect(events.getByRole("button", { name: "View image" })).toHaveCount(2);
 });

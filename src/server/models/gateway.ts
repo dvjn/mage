@@ -118,6 +118,8 @@ export type ModelEvent =
   | { type: "reasoning"; text: string }
   // A tool call the step asks for; it comes before the step's end.
   | ({ type: "tool-call" } & ModelToolCall)
+  // A file the model gave back with its answer, as an image it made.
+  | { type: "file"; mediaType: string; data: Uint8Array<ArrayBuffer> }
   | { type: "step-end"; usage: ModelUsage };
 
 export interface ModelGateway {

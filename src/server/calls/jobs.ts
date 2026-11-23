@@ -9,6 +9,7 @@
 import { ulid } from "ulid";
 import * as z from "zod";
 
+import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
@@ -18,7 +19,7 @@ import type { Append, ThreadLog } from "@/server/threads/log.ts";
 import type { NewEvent, Thread, ThreadStore } from "@/server/threads/types.ts";
 import type { Live } from "@/server/calls/live.ts";
 import { influenceOf } from "./influence.ts";
-import { approvedNow, CallPaused, judge, ranData } from "./lifecycle.ts";
+import { approvedNow, CallPaused, judge, keptOutput, linkRan, ranData } from "./lifecycle.ts";
 import { callableIn, inputToRun, ToolRefusal, toolNamed } from "./resolve.ts";
 import { callRecords } from "./views.ts";
 import type {
@@ -152,6 +153,8 @@ export interface JobsOptions {
   claimDue: Sync["claimDue"];
   leaseMs: number;
   now: () => Date;
+  // Keeps the images jobs give back as files the thread holds.
+  files?: Pick<Files, "keep" | "link">;
   // Hears of each running call held here, as the keeper beats.
   beat: () => Promise<void>;
 }
@@ -238,18 +241,22 @@ export function createJobs(options: JobsOptions) {
   }
 
   // Records the job's result in its row in the log, unless that ended already.
-  async function recordRan(job: CallRow, append: Append, output: ToolOutput, ms = 0, extra = {}) {
+  async function recordRan(
+    job: CallRow,
+    append: Append,
+    output: ToolOutput,
+    ms = 0,
+    extra: Parameters<typeof ranData>[4] = {},
+  ) {
     await options.live?.end(job.id);
-    await append({
-      type: "tool.ran",
-      actor: ACTOR,
-      data: ranData(job.runId, job.id, output, ms, extra),
-    });
+    const data = ranData(job.runId, job.id, output, ms, extra);
+    await append({ type: "tool.ran", actor: ACTOR, data });
+    await linkRan(options.files, job.threadId, data);
   }
 
   // Ends the job with its output, unless it ended already or is no longer this instance's, and
   // tells the agent, in one write.
-  async function end(job: CallRow, output: ToolOutput, started: Date, extra: object = {}) {
+  async function end(job: CallRow, given: ToolOutput, started: Date, extra: object = {}) {
     const held = live.get(key(job.threadId, job.id));
     live.delete(key(job.threadId, job.id));
     if (!held) {
@@ -259,9 +266,11 @@ export function createJobs(options: JobsOptions) {
     }
     const ms = Math.max(0, now().getTime() - started.getTime());
     try {
+      const kept = await keptOutput(options.files, given);
+      const output = kept.output;
       await log.write(job.threadId, async (append) => {
         if (!(await store.finish(held.lease, output.ok ? "completed" : "failed"))) return;
-        await recordRan(job, append, output, ms, extra);
+        await recordRan(job, append, output, ms, { ...extra, files: kept.files });
         await notify(job, output.ok ? "finished" : "failed", resultText(output));
         // Its place goes to the oldest job queued for one, here or on another instance.
         options.afterCommit(() => void keeper.beat());

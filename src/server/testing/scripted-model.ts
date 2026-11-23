@@ -105,6 +105,11 @@ export class Call {
     this.push({ type: "reasoning", text });
   }
 
+  // An image the model gives back in the step under way.
+  file(data: Uint8Array<ArrayBuffer>, mediaType = "image/png") {
+    this.push({ type: "file", mediaType, data });
+  }
+
   // A call of the tool in the step under way.
   toolCall(callId: string, toolId: string, input: unknown) {
     this.push({ type: "tool-call", callId, toolId, input });

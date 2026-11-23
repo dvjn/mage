@@ -30,6 +30,7 @@ import type {
 } from "@/server/tools/registry.ts";
 import { type CallStates, lastWriter, offIn } from "@/server/tools/registry.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
+import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { ModelToolCall } from "@/server/models/gateway.ts";
 import type { Queue, Word } from "@/server/queue/queue.ts";
@@ -47,7 +48,16 @@ import { wireToolName } from "@/shared/tools.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
 
 import { callWork, createJobs } from "./jobs.ts";
-import { approvedNow, CallPaused, judge, ranData, spanEnded, toolSpan } from "./lifecycle.ts";
+import {
+  approvedNow,
+  CallPaused,
+  judge,
+  keptOutput,
+  linkRan,
+  ranData,
+  spanEnded,
+  toolSpan,
+} from "./lifecycle.ts";
 import { inputToRun } from "./resolve.ts";
 import { createScripts } from "./scripts.ts";
 import type { CallStatus } from "./schema.ts";
@@ -161,6 +171,9 @@ export interface CallsOptions {
   retired?: (thread: Thread) => Promise<string | null>;
   leaseMs?: number;
   now?: () => Date;
+  // Keeps the images calls give back as files the thread holds; without it, they are dropped and
+  // their results only name them.
+  files?: Pick<Files, "keep" | "link">;
 }
 
 export type Calls = ReturnType<typeof createCalls>;
@@ -217,6 +230,7 @@ export function createCalls(options: CallsOptions) {
     leaseMs,
     now,
     beat: async () => moveAsked([...running.values()]),
+    ...(options.files && { files: options.files }),
   });
 
   const scripts = createScripts({
@@ -231,6 +245,7 @@ export function createCalls(options: CallsOptions) {
       vouches: async (threadId, branchId) => store.vouches(threadId, branchId),
       judge: async (ask) => judge(options.tools, ask),
       requested: async (row) => (await store.insert([row]))[0]!,
+      kept: async (output) => keptOutput(options.files, output),
       ran,
       async pause(threadId, callId, kept) {
         const paused = await store.pause(threadId, callId, kept);
@@ -309,6 +324,7 @@ export function createCalls(options: CallsOptions) {
     data: EventDataMap["tool.ran"],
   ) {
     await append({ type: "tool.ran", actor: ACTOR, data });
+    await linkRan(options.files, threadId, data);
     await (data.ok ? store.complete : store.fail)(threadId, data.callId);
   }
 
@@ -737,8 +753,12 @@ export function createCalls(options: CallsOptions) {
           options.live?.close(call.id);
         }
       }
-      spanEnded(span, output);
-      if (job) return;
+      if (job) {
+        spanEnded(span, output);
+        return;
+      }
+      const kept = await keptOutput(options.files, output);
+      spanEnded(span, kept.output);
       const ms = Math.max(0, now().getTime() - started);
       await held(hold, async (append) => {
         // What it printed while it ran goes as its result is recorded.
@@ -746,7 +766,10 @@ export function createCalls(options: CallsOptions) {
         await ran(
           append,
           run.threadId,
-          ranData(run.id, call.id, output, ms, { ...(standingOn && { standingOn }) }),
+          ranData(run.id, call.id, kept.output, ms, {
+            ...(standingOn && { standingOn }),
+            files: kept.files,
+          }),
         );
       });
     },

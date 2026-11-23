@@ -434,6 +434,7 @@ export function compose(deps: ComposeDeps) {
     keeper: sync.keeper,
     transact,
     claimDue: sync.claimDue,
+    ...(files.enabled && { files }),
   });
   const scheduleStore = createScheduleStore(db);
   // Timers and schedules, as one more instance on the database would tick them.
@@ -519,6 +520,7 @@ export function compose(deps: ComposeDeps) {
     traces: deps.traces,
     runsIn: async (space) => spaces.runsIn(space),
     hooks,
+    ...(files.enabled && { files }),
     ...(options.worker && { overrides: options.worker }),
   });
   const subagents = createSubagents({

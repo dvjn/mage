@@ -30,6 +30,7 @@ import type { McpServerGuidance } from "@/server/execution/context.ts";
 import type {
   AddedToolsets,
   AnyToolSpec,
+  ProducedFile,
   ToolContext,
   ToolOutput,
   ToolNames,
@@ -69,6 +70,7 @@ import {
   type McpStatus,
   type McpTransport,
 } from "@/shared/mcp.ts";
+import { MAX_FILE_BYTES, MAX_FILES_PER_MESSAGE } from "@/shared/files.ts";
 import type { ToolRisk } from "@/shared/threads/events.ts";
 import type { ToolConnection, ToolDefinition } from "@/shared/tools.ts";
 
@@ -297,14 +299,30 @@ export function riskOfAnnotations(annotations: Record<string, unknown> | undefin
 // A tool's result as the thread keeps it: its structured content, else its text, or its content
 // parts where they hold more than text, such as images and links; or why it failed.
 export function outputOf(result: McpCallResult): ToolOutput {
-  const parts = result.content.filter(
+  const given = result.content.filter(
     (part): part is McpContentPart => typeof part.type === "string",
   );
-  const text = contentText(parts);
+  const text = contentText(given);
   if (result.isError) return { ok: false, error: text || "The tool failed." };
-  if (result.structuredContent) return { ok: true, value: result.structuredContent };
+  // Images go back as files, as many as one result keeps; their parts stay, named by their type,
+  // without their bytes.
+  const files: ProducedFile[] = [];
+  const parts = given.map((part) => {
+    if (part.type !== "image" || typeof part.data !== "string") return part;
+    const { data, ...rest } = part;
+    // Base64 holds three bytes in four characters; one too large is never decoded.
+    if (
+      files.length < MAX_FILES_PER_MESSAGE &&
+      Math.floor((data.length * 3) / 4) <= MAX_FILE_BYTES + 2
+    ) {
+      files.push({ data: new Uint8Array(Buffer.from(data, "base64")) });
+    }
+    return rest;
+  });
+  const produced = files.length > 0 ? { files } : {};
+  if (result.structuredContent) return { ok: true, value: result.structuredContent, ...produced };
   const plain = parts.every((part) => part.type === "text");
-  return { ok: true, value: plain ? text : { content: parts } };
+  return { ok: true, value: plain ? text : { content: parts }, ...produced };
 }
 
 // Headers as the server keeps them: a value left out keeps the one stored under its name.

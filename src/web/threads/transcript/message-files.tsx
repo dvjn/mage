@@ -2,6 +2,7 @@
 // the transcript does not move as they load; one that cannot be read says so in its place. A tile
 // in the transcript opens the image full size, to download; small ones in the waiting tray do not.
 
+import { useParams } from "@tanstack/react-router";
 import { cn } from "cn";
 import { DownloadIcon } from "lucide-react";
 import { useState } from "react";
@@ -70,6 +71,13 @@ export function MessageFiles({
       )}
     </>
   );
+}
+
+// The files in the thread shown, which holds them; nothing outside one.
+export function ThreadFiles({ files }: { files: readonly FilePart[] }) {
+  const { threadId } = useParams({ strict: false });
+  if (!threadId) return null;
+  return <MessageFiles threadId={threadId} files={files} />;
 }
 
 function FileTile({

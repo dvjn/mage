@@ -17,7 +17,7 @@ import { ulid } from "ulid";
 import type { Db } from "@/server/db/db.ts";
 import { orgFormerMember, user, userHandle } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
-import { spokenText } from "@/shared/plain-text.ts";
+import { previewText } from "@/shared/plain-text.ts";
 import { LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";
 
@@ -293,13 +293,14 @@ export function createThreadStore(db: Db): ThreadStore {
         "desc",
         1,
       );
-      const parts = (last?.data as { parts?: Parameters<typeof spokenText>[0] } | undefined)?.parts;
+      const parts = (last?.data as { parts?: Parameters<typeof previewText>[0] } | undefined)
+        ?.parts;
       return (
         await db
           .update(thread)
           .set({
             currentBranchId: branchId,
-            lastMessageText: parts ? spokenText(parts) : null,
+            lastMessageText: parts ? previewText(parts) : null,
             updatedAt: dbNow,
           })
           .where(eq(thread.id, threadId))
@@ -615,7 +616,7 @@ export function createThreadStore(db: Db): ThreadStore {
               }),
               ...((event.type === "message" || event.type === "message.completed") && {
                 lastMessageText: sql`case when ${branch} = ${current}
-                                        then ${spokenText(event.data.parts)}
+                                        then ${previewText(event.data.parts)}
                                         else ${thread.lastMessageText} end`,
               }),
             })

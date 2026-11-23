@@ -24,6 +24,14 @@ export function spokenText(parts: readonly { type: string; text?: string }[]) {
     .trim();
 }
 
+// What a list shows of a message or reply: its words, or for one of only images, how many.
+export function previewText(parts: readonly { type: string; text?: string }[]) {
+  const spoken = spokenText(parts);
+  if (spoken) return spoken;
+  const images = parts.filter((part) => part.type === "file").length;
+  return images === 0 ? "" : images === 1 ? "Image" : `${images} images`;
+}
+
 // The first line of markdown that says something: not blank, a code fence or a bare heading
 // marker, and without its heading marker.
 export function previewLine(markdown: string) {

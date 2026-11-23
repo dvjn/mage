@@ -87,6 +87,8 @@ export interface AgentRow {
   usage: Usage | null;
   // A later run tried the reply again.
   retried: boolean;
+  // The images the model gave back with it.
+  files?: FilePart[];
 }
 
 // A run that ended without finishing, and why.
@@ -157,6 +159,8 @@ export interface ToolRow {
     | { ok: false; error: string }
     | null;
   ms: number | null;
+  // The images it gave back, kept as files the thread holds.
+  files?: FilePart[];
   // A job: a call that runs in the background, which `runId`'s run neither waits for nor stops;
   // one started there belongs to no reply, one moved there stays in the reply that asked for it.
   background?: true;
@@ -344,10 +348,12 @@ export interface Transcript {
 }
 
 function textOf(parts: readonly (ReplyPart | MessagePart)[], type: ReplyPart["type"] = "text") {
-  return parts.flatMap((part) => (part.type === type ? [part.text] : [])).join("");
+  return parts
+    .flatMap((part) => (part.type === type && "text" in part ? [part.text] : []))
+    .join("");
 }
 
-function filesOf(parts: readonly MessagePart[]) {
+function filesOf(parts: readonly (ReplyPart | MessagePart)[]) {
   return parts.filter((part) => part.type === "file");
 }
 
@@ -361,7 +367,7 @@ export interface AgentTurn {
 
 // Whether an agent row shows: one that only called tools shows as its calls.
 function showsAgent(row: AgentRow) {
-  return !(row.status === "completed" && !row.text && !row.reasoning);
+  return !(row.status === "completed" && !row.text && !row.reasoning && !row.files);
 }
 
 // The agent's rows, its tool calls and replies, follow one another in its turns.
@@ -659,6 +665,8 @@ export function createFold(from?: FoldState): TranscriptFold {
         reply.thoughtMs =
           event.data.parts.find((part) => part.type === "reasoning")?.durationMs ?? null;
         reply.status = event.data.status;
+        const files = filesOf(event.data.parts);
+        if (files.length > 0) reply.files = files;
         if (event.data.usage) {
           reply.usage = event.data.usage;
           addUsage(usage, event.data.usage);
@@ -795,6 +803,7 @@ export function createFold(from?: FoldState): TranscriptFold {
             }
           : { ok: false, error: event.data.error ?? "The tool failed." };
         call.ms = event.data.ms;
+        if (event.data.files?.length) call.files = event.data.files;
         touch(call.id);
         break;
       }

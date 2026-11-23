@@ -135,10 +135,36 @@ describe("a tool's result", () => {
       { type: "image", mimeType: "image/png", data: "iVBO" },
       { type: "resource_link", name: "Spec", uri: "https://example.com/spec.md" },
     ];
-    expect(outputOf({ content: parts })).toEqual({ ok: true, value: { content: parts } });
-    expect(valueForAgent({ content: parts })).toBe(
+    const kept = [parts[0], { type: "image", mimeType: "image/png" }, parts[2]];
+    expect(outputOf({ content: parts })).toEqual({
+      ok: true,
+      value: { content: kept },
+      files: [{ data: new Uint8Array(Buffer.from("iVBO", "base64")) }],
+    });
+    expect(valueForAgent({ content: kept })).toBe(
       "Here\n[image image/png]\nSpec https://example.com/spec.md",
     );
+    // Structured content stays the value, its images still files; one too large is never decoded.
+    const image = { type: "image", mimeType: "image/png", data: "iVBO" };
+    expect(outputOf({ content: [image], structuredContent: { id: "n" } })).toEqual({
+      ok: true,
+      value: { id: "n" },
+      files: [{ data: new Uint8Array(Buffer.from("iVBO", "base64")) }],
+    });
+    // Past the most one result keeps, the rest stay named and are not decoded.
+    const many = outputOf({ content: Array.from({ length: 12 }, () => image) });
+    expect(many.ok && many.files).toHaveLength(10);
+    expect(JSON.stringify(many.ok && many.value)).not.toContain("iVBO");
+    const huge = { ...image, data: "A".repeat(5_100_000) };
+    expect(outputOf({ content: [{ type: "text", text: "Big" }, huge] })).toEqual({
+      ok: true,
+      value: {
+        content: [
+          { type: "text", text: "Big" },
+          { type: "image", mimeType: "image/png" },
+        ],
+      },
+    });
     expect(outputOf({ content: [{ type: "text", text: "No note" }], isError: true })).toEqual({
       ok: false,
       error: "No note",
@@ -935,6 +961,46 @@ describe("MCP tools in a thread", () => {
       title: "Rename",
       toolset: "Thread",
     });
+  });
+
+  it("give back images as files the thread holds, for whoever reads it, the value naming them", async () => {
+    const t = await mcpThread(`${MCP_ORIGIN}/sketch/mcp`);
+    const { ada, alan, api, thread, post, calls, model, worker, start, named, toolRows, events } =
+      t;
+    await start();
+    await post(ada, "Draw a cat");
+    await calls(named("draw"), { what: "a cat" });
+    const next = await model.next();
+    next.reply("Drawn.");
+    await worker.idle();
+
+    expect(next.texts.at(-1)).toBe(
+      `result ${named("draw")}: {"ok":true,"value":"A sketch of a cat.\\n[image image/png]"}`,
+    );
+    const ran = (await events()).findLast((event) => event.type === "tool.ran")!;
+    expect(ran.data).toMatchObject({
+      ok: true,
+      value: { content: [{ type: "text" }, { type: "image", mimeType: "image/png" }] },
+      files: [{ type: "file", mediaType: "image/png", size: 70 }],
+    });
+    expect(JSON.stringify(ran.data)).not.toContain("iVBOR");
+    const [row] = await toolRows();
+    const fileId = row!.files![0]!.fileId;
+    const detail = (await (
+      await api("GET", `/threads/${thread.id}`, ada.cookie)
+    ).json()) as ThreadDetail;
+    expect(rowIn(detail, row!.id)).toMatchObject({ files: [{ fileId }] });
+
+    const read = (cookie: string) => api("GET", `/threads/${thread.id}/files/${fileId}`, cookie);
+    expect((await read(alan.cookie)).status).toBe(200);
+    const hedy = await t.signUp("Hedy Lamarr", "hedy@example.com");
+    expect((await read(hedy.cookie)).status).toBe(404);
+    const invited = await api("POST", `/threads/${thread.id}/invites`, ada.cookie, {
+      accessFor: "1d",
+    });
+    const token = ((await invited.json()) as { url: string }).url.split("/invite/")[1]!;
+    await api("POST", "/invites/accept", hedy.cookie, { token });
+    expect((await read(hedy.cookie)).status).toBe(200);
   });
 
   it("show what the server says while one runs, and hang up on it once the run is stopped", async () => {

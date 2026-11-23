@@ -436,3 +436,57 @@ describe("a model reading a message's images", () => {
     });
   });
 });
+
+describe("an image a model gives back", () => {
+  it("is kept as a file its reply names and its thread holds, a reply of only images shown", async () => {
+    const t = await postingThread();
+    await t.start();
+    const call = await t.model.next();
+    call.startStep();
+    call.file(new Uint8Array(PNG));
+    call.endStep();
+    call.end();
+    await t.worker.idle();
+
+    const completed = (await t.events()).findLast((event) => event.type === "message.completed")!;
+    const parts = (completed.data as { parts: { type: string; fileId?: string }[] }).parts;
+    expect(parts).toEqual([
+      { type: "file", fileId: expect.any(String), mediaType: "image/png", size: PNG.length },
+    ]);
+    const fileId = parts[0]!.fileId!;
+    expect(await t.linked()).toEqual([{ thread_id: t.thread.id, file_id: fileId }]);
+    const reply = (await t.detail(t.alan)).rows.findLast((row) => row.kind === "agent");
+    expect(reply).toMatchObject({ text: "", files: [{ fileId }] });
+    expect((await read(t, t.alan.cookie, t.thread.id, fileId)).status).toBe(200);
+  });
+
+  it("leaves out what is no image taken, and keeps nothing while storage is off", async () => {
+    const t = await agentThread();
+    expect(await t.files.keep([{ data: new TextEncoder().encode("GIF89a....") }])).toEqual([]);
+    const large = new Uint8Array(3_750_001);
+    large.set(PNG);
+    const kept = await t.files.keep([{ data: large }, { data: new Uint8Array(PNG), name: "a" }]);
+    expect(kept).toEqual([
+      { type: "file", fileId: expect.any(String), mediaType: "image/png", name: "a", size: 70 },
+    ]);
+    const many = Array.from({ length: 12 }, () => ({ data: new Uint8Array(PNG) }));
+    expect(await t.files.keep(many)).toHaveLength(10);
+    // Kept but never held by a thread, they are swept with the rest.
+    expect(await t.files.sweep(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000))).toBe(11);
+
+    const off = await agentThread({}, { storage: null });
+    expect(await off.files.keep([{ data: new Uint8Array(PNG) }])).toEqual([]);
+  });
+
+  it("keeps nothing when its records cannot be written, never throwing", async () => {
+    const t = await agentThread();
+    const store = createFileStore(t.db);
+    const failing = createFiles({
+      store: { ...store, insert: async () => Promise.reject(new Error("down")) },
+      storage: t.storage!,
+      access: t.access,
+      logger: { warn: () => {} },
+    });
+    expect(await failing.keep([{ data: new Uint8Array(PNG) }])).toEqual([]);
+  });
+});

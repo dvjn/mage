@@ -23,7 +23,13 @@ export const reasoningPartSchema = z.object({
   durationMs: z.number().int().nonnegative().optional(),
 });
 
-export const replyPartSchema = z.discriminatedUnion("type", [textPartSchema, reasoningPartSchema]);
+// What a reply is made of: its thinking and text, then the images the model gave back, kept as
+// files the thread holds.
+export const replyPartSchema = z.discriminatedUnion("type", [
+  textPartSchema,
+  reasoningPartSchema,
+  filePartSchema,
+]);
 
 export type ReplyPart = z.infer<typeof replyPartSchema>;
 
@@ -440,6 +446,9 @@ export const eventDataSchemas = {
     ms: z.number().int().nonnegative(),
     ranAs: z.string().optional(),
     standingOn: z.string().optional(),
+    // The images it gave back, kept as files the thread holds; they stay here when the value is
+    // kept apart.
+    files: z.array(filePartSchema).optional(),
   }),
   // The call went on in the background after it ran `ms` milliseconds in its run (0 for one that
   // waited); it keeps its id, and what settles it later settles the same call.
@@ -555,3 +564,22 @@ export const liveChunkSchema = z.object({
 });
 
 export type LiveChunk = z.infer<typeof liveChunkSchema>;
+
+// The files an event names: a person's message's, a reply's or a call's result's.
+export function fileIdsOf(event: { type: string; data: unknown }): string[] {
+  const data = event.data as {
+    parts?: readonly { type: string; fileId?: string }[];
+    files?: readonly { fileId: string }[];
+  };
+  switch (event.type) {
+    case "message":
+    case "message.completed":
+      return (data.parts ?? []).flatMap((part) =>
+        part.type === "file" && part.fileId ? [part.fileId] : [],
+      );
+    case "tool.ran":
+      return (data.files ?? []).map((file) => file.fileId);
+    default:
+      return [];
+  }
+}

@@ -47,6 +47,7 @@ import {
 } from "@/server/tools/signatures.ts";
 import { learnedScript, RUN_SCRIPT } from "@/server/skills/scripts.ts";
 import { CHECK_JOB, START_JOB } from "@/shared/jobs.ts";
+import type { FilePart } from "@/shared/files.ts";
 import { valueForAgent } from "@/shared/mcp.ts";
 import type { EventDataMap, ToolRisk } from "@/shared/threads/events.ts";
 import { textOf, type ToolText, wireToolName } from "@/shared/tools.ts";
@@ -193,6 +194,8 @@ export interface ScriptSteps {
   }): Promise<Decision>;
   // Makes the call's row, inside the write that appends its request.
   requested(row: NewCallRow): Promise<CallRow>;
+  // What the call gave back with its files kept, before the write that records it.
+  kept(output: ToolOutput): Promise<{ output: ToolOutput; files: FilePart[] }>;
   // Records the call's result and ends its row as it says.
   ran(
     append: (event: NewEvent) => Promise<unknown>,
@@ -437,6 +440,8 @@ export function createScripts(options: ScriptsOptions) {
           logger.warn({ err, runId: ctx.runId, toolId: spec.name }, "tool failed");
           output = { ok: false, error: messageOf(err) };
         }
+        const kept = await steps.kept(output);
+        output = kept.output;
         spanEnded(span, output);
         const ms = Math.max(0, now().getTime() - started);
         const { standingOn } = how;
@@ -444,7 +449,10 @@ export function createScripts(options: ScriptsOptions) {
           steps.ran(
             append,
             thread.id,
-            ranData(runId, id, output, ms, { ...(standingOn && { standingOn }) }),
+            ranData(runId, id, output, ms, {
+              ...(standingOn && { standingOn }),
+              files: kept.files,
+            }),
           ),
         );
         if (!output.ok) throw new PythonError("RuntimeError", output.error);

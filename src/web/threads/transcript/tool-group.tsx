@@ -2,7 +2,7 @@
 // toolsets they came from and what did not run, a job judged by where it stands, and the state that
 // needs most notice, of those calls and the calls under them: a call waiting for a decision, then
 // one running. It opens on the calls' own lines and the thinking between them, and stays open while
-// a call in it or under it waits for a decision.
+// a call in it or under it waits for a decision. Folded, the images its calls gave back show under it.
 
 import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
@@ -22,7 +22,7 @@ import { TranscriptRowFrame } from "@/web/threads/transcript/row-frame";
 import { MoveToBackground } from "@/web/threads/transcript/activity-actions";
 import { ToolCall } from "@/web/threads/transcript/tool-call";
 import { GIVES_WAY } from "@/web/threads/transcript/tool-crumb";
-import { counted, definitionOf, StandingIcon } from "@/web/threads/transcript/tool-line";
+import { CallFiles, counted, definitionOf, StandingIcon } from "@/web/threads/transcript/tool-line";
 
 export function ToolGroup({
   rows,
@@ -77,6 +77,9 @@ export function ToolGroup({
         </CollapsibleTrigger>
         {current && <MoveToBackground row={current} />}
       </div>
+      {!(open || waiting) && (
+        <CallFiles files={[...calls, ...under].flatMap((call) => call.files ?? [])} />
+      )}
       <CollapsibleContent className="mt-1 flex flex-col gap-1 pl-5">
         {rows.map((row) =>
           row.kind === "tool" ? (

@@ -1,7 +1,8 @@
 // An agent's reply under its turn's Agent header, which names the model that wrote it: what the
 // model thought first, folded away once it answers, then its Markdown with any layouts it wrote
-// drawn in place; a reply that was cut short says so. Once written, what can be done from it shows
-// from its action bar, with versions and existing side questions below.
+// drawn in place, and the images it gave back; a reply that was cut short says so. Once written,
+// what can be done from it shows from its action bar, with versions and existing side questions
+// below.
 
 import type { AgentRow } from "@/shared/threads/rows.ts";
 import { MessageResponse } from "@/web/components/ai-elements/message";
@@ -12,6 +13,7 @@ import {
 } from "@/web/components/ai-elements/reasoning";
 import { RichReply } from "@/web/replies/rich-reply";
 import { useThreadAgent, caret } from "@/web/threads/transcript/agent";
+import { ThreadFiles } from "@/web/threads/transcript/message-files";
 import { TranscriptRowFrame } from "@/web/threads/transcript/row-frame";
 import { RowToolbar, RowHistoryFooter } from "@/web/threads/transcript/row-history";
 
@@ -63,7 +65,7 @@ export function AgentReply({
       <div className="flex flex-col gap-2 text-sm" aria-busy={streaming}>
         {row.reasoning && <ReplyReasoning row={row} />}
         {!row.text ? (
-          streaming && !row.reasoning && caret
+          streaming && !row.reasoning && !row.files && caret
         ) : (
           <RichReply
             text={row.text}
@@ -75,6 +77,7 @@ export function AgentReply({
             )}
           />
         )}
+        {row.files && <ThreadFiles files={row.files} />}
       </div>
     </TranscriptRowFrame>
   );

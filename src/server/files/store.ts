@@ -27,8 +27,9 @@ export function createFileStore(db: Db): FileStore {
     createdAt: file.createdAt,
   };
   return {
-    async insert(record) {
-      await db.insert(file).values(record);
+    async insert(records) {
+      if (records.length === 0) return;
+      await db.insert(file).values([...records]);
     },
 
     async withLinks(ids) {

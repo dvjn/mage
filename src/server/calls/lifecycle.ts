@@ -3,6 +3,7 @@
 
 import { type Span, SpanStatusCode } from "@opentelemetry/api";
 
+import type { Files } from "@/server/files/service.ts";
 import { contentRecorded, tracer } from "@/server/kernel/tracing.ts";
 import type { Space } from "@/server/spaces/service.ts";
 import type { Thread } from "@/server/threads/types.ts";
@@ -17,6 +18,7 @@ import type {
   Vouch,
 } from "@/server/tools/registry.ts";
 import type { Word } from "@/server/queue/queue.ts";
+import type { FilePart } from "@/shared/files.ts";
 import type { EventDataMap } from "@/shared/threads/events.ts";
 
 // Whether a call of the tool with this input runs now, on a standing approval, or waits, with the
@@ -103,21 +105,49 @@ export class CallPaused extends Error {
   }
 }
 
-// What the call's result event says: what it gave back or why it failed, how long it ran, whose
-// login it ran with and the standing approval it ran on.
+// What the call gave back, ready to record: the files it gave back kept as files, before the write
+// that records it, and the output without their bytes. Without files to keep them in, they are
+// dropped and the value, which names them, stays.
+export async function keptOutput(
+  files: Pick<Files, "keep"> | undefined,
+  output: ToolOutput,
+): Promise<{ output: ToolOutput; files: FilePart[] }> {
+  if (!output.ok || !output.files) return { output, files: [] };
+  const { files: given, ...rest } = output;
+  return { output: rest, files: files && given.length > 0 ? await files.keep(given) : [] };
+}
+
+// Has the thread hold the files a result names, in the write that records it.
+export async function linkRan(
+  files: Pick<Files, "link"> | undefined,
+  threadId: string,
+  data: EventDataMap["tool.ran"],
+) {
+  if (files && data.files?.length) {
+    await files.link(
+      threadId,
+      data.files.map((file) => file.fileId),
+    );
+  }
+}
+
+// What the call's result event says: what it gave back or why it failed, the files it gave back,
+// how long it ran, whose login it ran with and the standing approval it ran on.
 export function ranData(
   runId: string,
   callId: string,
   output: ToolOutput,
   ms: number,
-  extra: { standingOn?: string } = {},
+  extra: { standingOn?: string; files?: FilePart[] } = {},
 ): EventDataMap["tool.ran"] {
+  const { files, ...rest } = extra;
   return {
     runId,
     callId,
     ms,
     ...(output.ok ? { ok: true, value: output.value } : { ok: false, error: output.error }),
     ...(output.ranAs && { ranAs: output.ranAs }),
-    ...extra,
+    ...(files?.length && { files }),
+    ...rest,
   };
 }

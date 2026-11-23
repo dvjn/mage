@@ -8796,6 +8796,9 @@
         },
         {
           "$ref": "threads/events.ts#reasoningPartSchema"
+        },
+        {
+          "$ref": "files.ts#filePartSchema"
         }
       ]
     },
@@ -10356,6 +10359,12 @@
                 },
                 "standingOn": {
                   "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "files.ts#filePartSchema"
+                  }
                 }
               },
               "required": [
@@ -11813,6 +11822,12 @@
               "null"
             ]
           },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "files.ts#filePartSchema"
+            }
+          },
           "ranAs": {
             "type": "object",
             "properties": {
@@ -12127,6 +12142,12 @@
                   "number",
                   "null"
                 ]
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "$ref": "files.ts#filePartSchema"
+                }
               },
               "ranAs": {
                 "type": "object",
@@ -12664,6 +12685,12 @@
             },
             "retried": {
               "type": "boolean"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "files.ts#filePartSchema"
+              }
             }
           },
           "required": [
@@ -12899,6 +12926,12 @@
                 "number",
                 "null"
               ]
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "files.ts#filePartSchema"
+              }
             },
             "ranAs": {
               "type": "object",
@@ -13214,6 +13247,12 @@
                     "number",
                     "null"
                   ]
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "files.ts#filePartSchema"
+                  }
                 },
                 "ranAs": {
                   "type": "object",
@@ -13916,6 +13955,12 @@
                     "number",
                     "null"
                   ]
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "files.ts#filePartSchema"
+                  }
                 },
                 "ranAs": {
                   "type": "object",
@@ -15057,6 +15102,12 @@
                     "number",
                     "null"
                   ]
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "files.ts#filePartSchema"
+                  }
                 },
                 "ranAs": {
                   "type": "object",

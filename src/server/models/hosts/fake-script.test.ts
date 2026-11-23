@@ -4,7 +4,7 @@ import type { ModelEvent } from "@/server/models/gateway.ts";
 import { ModelError } from "@/server/models/gateway.ts";
 
 import { createFakeGateway } from "./fake-gateway.ts";
-import { type ScriptRequest, scriptStep } from "./fake-script.ts";
+import { SCRIPT_PNG, type ScriptRequest, scriptStep } from "./fake-script.ts";
 
 function step(text: string, more: Partial<ScriptRequest> = {}) {
   return scriptStep({
@@ -121,6 +121,21 @@ describe("the in-process stand-in model", () => {
     }
     return { events, err: null };
   }
+
+  it("gives back a picture after its words when a line asks for one", async () => {
+    const { events, err } = await run("Draw\n^image");
+    expect(err).toBeNull();
+    const types = events.map((event) => event.type);
+    expect(types.indexOf("file")).toBeGreaterThan(types.lastIndexOf("delta"));
+    expect(types.at(-1)).toBe("step-end");
+    const file = events.find((event) => event.type === "file")!;
+    expect(file).toEqual({
+      type: "file",
+      mediaType: "image/png",
+      data: new Uint8Array(Buffer.from(SCRIPT_PNG, "base64")),
+    });
+    expect((await run("Hello")).events.some((event) => event.type === "file")).toBe(false);
+  });
 
   it("refuses as a provider would, sorted by its status", async () => {
     const { events, err } = await run("^status 429 retry-after=60 Slow down");
