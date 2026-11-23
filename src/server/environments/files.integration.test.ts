@@ -1,7 +1,7 @@
 import { ulid } from "ulid";
-import { describe, expect, test } from "vite-plus/test";
+import { afterAll, describe, expect, test } from "vite-plus/test";
 
-import { testHost } from "@/server/testing/ssh.ts";
+import { testHost, testSshAdapter } from "@/server/testing/ssh.ts";
 
 import { usernameFor } from "./command.ts";
 import {
@@ -16,9 +16,9 @@ import {
   WHOLE_SCRIPT,
   WRITE_SCRIPT,
 } from "./files.ts";
-import { createSshAdapter } from "./ssh.ts";
 
-const ssh = createSshAdapter();
+const ssh = testSshAdapter();
+afterAll(async () => ssh.removeMade());
 const host = testHost();
 
 async function user() {

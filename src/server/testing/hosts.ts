@@ -11,14 +11,17 @@ import {
 export const HOST_KEY = "ssh-ed25519 AAAAhost";
 
 // A stand-in for the machines: `plain` has no sudo, port 1 answers nothing, users are not made
-// while `failUsers` is set, every command echoes what ran it once `commandsWait` lets it, and the
-// server's scripts are answered by `onScript`, or end well having printed nothing.
+// while `failUsers` is set, users are not deleted while `down` is set, every command echoes what
+// ran it once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or end
+// well having printed nothing.
 export function fakeHosts() {
   const state = {
     hostKey: HOST_KEY,
     users: new Set<string>(),
     made: 0,
     failUsers: false,
+    down: false,
+    destroyed: 0,
     ran: [] as { as: string; command: string }[],
     // What commands wait on before they answer.
     commandsWait: null as Promise<void> | null,
@@ -53,6 +56,11 @@ export function fakeHosts() {
       if (!state.users.has(username)) state.made += 1;
       state.users.add(username);
       return Promise.resolve({ home: `/home/${username}` });
+    },
+    destroyUser(_target, username) {
+      if (state.down) return Promise.reject(new HostError("The host did not answer"));
+      if (state.users.delete(username)) state.destroyed += 1;
+      return Promise.resolve();
     },
     async exec(_target, as, command, opts): Promise<ExecResult> {
       state.ran.push({ as, command });

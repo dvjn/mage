@@ -1,7 +1,7 @@
 // Hosts and workspaces in their tables. A host's private key is sealed here, bound to the host,
 // and opened only to reach it.
 
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
@@ -42,11 +42,12 @@ export interface NewHost {
 
 export interface WorkspaceRow {
   id: string;
-  threadId: string;
+  // Null once its thread is deleted.
+  threadId: string | null;
   hostId: string;
   username: string;
   home: string | null;
-  status: "opening" | "open";
+  status: "opening" | "open" | "closing";
 }
 
 const hostColumns = {
@@ -78,9 +79,31 @@ const workspaceColumns = {
 // What a sealed key is bound to, so one host's key never opens as another's.
 const contextOf = (hostId: string) => `environment_host:${hostId}`;
 
+// What reaching a host takes, its key still sealed.
+const targetColumns = {
+  address: environmentHost.address,
+  port: environmentHost.port,
+  login: environmentHost.login,
+  hostKey: environmentHost.hostKey,
+  keyVersion: environmentHost.keyVersion,
+  sealedKey: environmentHost.sealedKey,
+};
+
 export type EnvironmentStore = ReturnType<typeof createEnvironmentStore>;
 
 export function createEnvironmentStore(db: Db, cipher: Cipher) {
+  function opened(
+    hostId: string,
+    {
+      keyVersion,
+      sealedKey,
+      ...target
+    }: { keyVersion: number; sealedKey: Buffer } & Omit<HostTarget, "privateKey">,
+  ): HostTarget {
+    const privateKey = cipher.open({ keyVersion, data: sealedKey }, contextOf(hostId)).toString();
+    return { ...target, privateKey };
+  }
+
   return {
     // The new host, or null when the org has one of its name already.
     async create(input: NewHost): Promise<HostRow | null> {
@@ -140,21 +163,11 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
     // How the adapter reaches the host, its key opened.
     async targetOf(id: string): Promise<HostTarget | null> {
       const [row] = await db
-        .select({
-          address: environmentHost.address,
-          port: environmentHost.port,
-          login: environmentHost.login,
-          hostKey: environmentHost.hostKey,
-          keyVersion: environmentHost.keyVersion,
-          sealedKey: environmentHost.sealedKey,
-        })
+        .select(targetColumns)
         .from(environmentHost)
         .where(eq(environmentHost.id, id))
         .limit(1);
-      if (!row) return null;
-      const { keyVersion, sealedKey, ...target } = row;
-      const privateKey = cipher.open({ keyVersion, data: sealedKey }, contextOf(id)).toString();
-      return { ...target, privateKey };
+      return row ? opened(id, row) : null;
     },
 
     // Keeps what a check found, pinning the host key it saw where none was. A check that saw a key
@@ -232,6 +245,72 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .where(
           and(eq(threadWorkspace.id, id), workspaceMachine.from("open", threadWorkspace.status)),
         );
+    },
+
+    // Marks the workspace to be closed; one closing already stays so.
+    async closing(id: string) {
+      await db
+        .update(threadWorkspace)
+        .set(workspaceMachine.to("close"))
+        .where(
+          and(eq(threadWorkspace.id, id), workspaceMachine.from("close", threadWorkspace.status)),
+        );
+    },
+
+    // Marks every workspace whose thread is gone to be closed.
+    async orphaned() {
+      await db
+        .update(threadWorkspace)
+        .set(workspaceMachine.to("close"))
+        .where(
+          and(
+            isNull(threadWorkspace.threadId),
+            workspaceMachine.from("close", threadWorkspace.status),
+          ),
+        );
+    },
+
+    // Closing workspaces not tried since the time, with how to reach their hosts.
+    async closable(before: Date, limit: number) {
+      const rows = await db
+        .select({
+          id: threadWorkspace.id,
+          hostId: threadWorkspace.hostId,
+          username: threadWorkspace.username,
+          ...targetColumns,
+        })
+        .from(threadWorkspace)
+        .innerJoin(environmentHost, eq(environmentHost.id, threadWorkspace.hostId))
+        .where(
+          and(
+            eq(threadWorkspace.status, "closing"),
+            or(isNull(threadWorkspace.closeTriedAt), lt(threadWorkspace.closeTriedAt, before)),
+          ),
+        )
+        .orderBy(sql`${threadWorkspace.closeTriedAt} asc nulls first`, asc(threadWorkspace.id))
+        .limit(limit);
+      return rows.map(({ id, hostId, username, ...target }) => ({
+        id,
+        username,
+        target: opened(hostId, target),
+      }));
+    },
+
+    // Deletes closing workspaces whose users are gone.
+    async closed(ids: string[]) {
+      if (ids.length === 0) return;
+      await db
+        .delete(threadWorkspace)
+        .where(and(inArray(threadWorkspace.id, ids), eq(threadWorkspace.status, "closing")));
+    },
+
+    // Notes that closing them found their hosts not answering.
+    async closeTried(ids: string[], at: Date) {
+      if (ids.length === 0) return;
+      await db
+        .update(threadWorkspace)
+        .set({ closeTriedAt: at })
+        .where(and(inArray(threadWorkspace.id, ids), eq(threadWorkspace.status, "closing")));
     },
 
     // Drops a workspace whose user could not be made, so the thread may open one elsewhere.

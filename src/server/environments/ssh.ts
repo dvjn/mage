@@ -16,6 +16,7 @@ import {
   TIMED_OUT,
   asUser,
   asUserScript,
+  destroyUserScript,
   ensureUserScript,
   killUser,
   outputBuffer,
@@ -240,6 +241,16 @@ export function createSshAdapter(): EnvironmentAdapter {
           throw new HostError(`The user could not be made: ${made.output.trim()}`);
         }
         return { home };
+      });
+    },
+
+    async destroyUser(target, username) {
+      const script = destroyUserScript(username);
+      await withConnection(target, async ({ client }) => {
+        const removed = await run(client, script, { timeoutMs: 30_000 });
+        if (removed.exitCode !== 0) {
+          throw new HostError(`The user could not be deleted: ${removed.output.trim()}`);
+        }
       });
     },
 

@@ -361,10 +361,12 @@ export function compose(deps: ComposeDeps) {
     adapter: {
       check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
       ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
+      destroyUser: sync.outside("host user", hostAdapter.destroyUser.bind(hostAdapter)),
       exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),
       script: sync.outside("host file", hostAdapter.script.bind(hostAdapter)),
     },
     generateKeypair: ports.hostKeypairs ?? generateKeypair,
+    ...(options.now && { now: options.now }),
   });
   const instructions = createInstructions({ store: createInstructionStore(db), spaces });
   const skillStore = createSkillStore(db, cipher);
@@ -889,6 +891,18 @@ export function compose(deps: ComposeDeps) {
     { singleton: true },
   );
 
+  // Workspaces whose threads were deleted, and those a host did not answer for, are closed on
+  // start and then every minute, by one instance at a time.
+  const workspaceSweep = sync.ticker(
+    "workspace-sweep",
+    async () => {
+      const closed = await environments.sweep();
+      if (closed > 0) logger.info({ closed }, "closed workspaces");
+    },
+    60 * 1000,
+    { singleton: true },
+  );
+
   return {
     db,
     sync,
@@ -947,9 +961,11 @@ export function compose(deps: ComposeDeps) {
     spaceSweep: sweep,
     files,
     fileSweep,
+    workspaceSweep,
 
     // Begins the background work: what other instances send, runs and background calls a stopped
-    // server left, the run worker, timers and schedules, and the sweep of expired spaces.
+    // server left, the run worker, timers and schedules, and the sweeps of expired spaces, unheld
+    // files and closed workspaces.
     async start() {
       // What other instances on the database write reaches this one's streams and worker.
       await sync.start();
@@ -965,6 +981,7 @@ export function compose(deps: ComposeDeps) {
       await connections.start();
       await sweep.start();
       if (files.enabled) await fileSweep.start();
+      await workspaceSweep.start();
     },
 
     // Stops the background work and lets runs and background calls go, for recovery here or

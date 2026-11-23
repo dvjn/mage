@@ -21,6 +21,7 @@ import {
 } from "@/shared/environments.ts";
 
 import type { EnvironmentAdapter } from "./adapter.ts";
+import { createCloser } from "./closing.ts";
 import type { EnvironmentStore, HostRow } from "./store.ts";
 import { workspaceToolset } from "./workspaces.ts";
 
@@ -59,6 +60,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
   const now = options.now ?? (() => new Date());
   // What is done on a workspace, one call at a time.
   const serial = serialByKey();
+  const closer = createCloser({ store, adapter, now });
 
   // The host when the principal may manage it: an org's by its owners, a space's by those who
   // manage the space. One of another org is not found.
@@ -136,8 +138,14 @@ export function createEnvironments(options: EnvironmentsOptions) {
       await store.remove(id);
     },
 
+    // Closes the workspaces of deleted threads and those a host did not answer for; answers how
+    // many it closed.
+    sweep() {
+      return closer.sweep();
+    },
+
     toolset(): Toolset {
-      return workspaceToolset({ store, adapter, serial, now });
+      return workspaceToolset({ store, adapter, serial, closer, now });
     },
   };
 }

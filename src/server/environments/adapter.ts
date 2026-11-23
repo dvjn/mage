@@ -1,6 +1,6 @@
 // How the server works on a machine an org or a space added: checking it can log in, making a
-// thread's Unix user, and running a command or one of the server's own scripts as that user. One
-// adapter per kind of machine.
+// thread's Unix user and deleting it, and running a command or one of the server's own scripts as
+// that user. One adapter per kind of machine.
 
 export interface HostTarget {
   address: string;
@@ -35,6 +35,9 @@ export interface EnvironmentAdapter {
     command: string,
     opts: { timeoutMs: number; signal?: AbortSignal; onOutput?(text: string): void },
   ): Promise<ExecResult>;
+  // Idempotent: ends what the user runs, removes what it left in shared temp directories, then
+  // the user and its home. A user that is not there is done.
+  destroyUser(target: HostTarget, username: string): Promise<void>;
   // The server's own fixed script as the user, in its home: no login shell, nothing ended around
   // it, its arguments passed as words, stdout kept apart from stderr up to a limit.
   script(

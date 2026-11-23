@@ -1,14 +1,22 @@
+import { eq } from "drizzle-orm";
+import { ulid } from "ulid";
 import { describe, expect, it } from "vite-plus/test";
 
 import { eventually, world, type World } from "@/server/testing/contract.ts";
 import { fakeHosts, host, keypairs } from "@/server/testing/hosts.ts";
-import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY } from "@/server/testing/ssh.ts";
+import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY, testHost } from "@/server/testing/ssh.ts";
+import { space } from "@/server/spaces/schema.ts";
+import { queries } from "@/server/testing/tracing.ts";
 import type { EnvironmentHost } from "@/shared/environments.ts";
 
 import type { ToolContext } from "@/server/tools/registry.ts";
 
+import { usernameFor } from "./command.ts";
 import { SEARCH_SCRIPT, WHOLE_SCRIPT, WRITE_SCRIPT } from "./files.ts";
+import { threadWorkspace } from "./schema.ts";
+import { createSshAdapter } from "./ssh.ts";
 import {
+  CLEAN_UP,
   EDIT_FILE,
   LIST_HOSTS,
   OPEN_WORKSPACE,
@@ -276,6 +284,133 @@ describe("files in the agent's workspace", () => {
   });
 });
 
+// The workspaces in the database, in the order made.
+async function workspaceRows(w: World) {
+  return w.db
+    .select({
+      threadId: threadWorkspace.threadId,
+      username: threadWorkspace.username,
+      status: threadWorkspace.status,
+    })
+    .from(threadWorkspace)
+    .orderBy(threadWorkspace.createdAt);
+}
+
+describe("cleaning up the agent's workspace", () => {
+  it("asks, then deletes the user and the workspace; opening again gives a new one", async () => {
+    const w = await hostsWorld();
+    await w.addHost(host("build"));
+    await w.post(w.ada, "Clean up");
+    const [opened, cleaned, shell, again] = await agentCalls(
+      w,
+      [OPEN_WORKSPACE, { host: "build" }],
+      [CLEAN_UP, {}],
+      [SHELL, { command: "ls" }],
+      [OPEN_WORKSPACE, { host: "build" }],
+    );
+    const { user } = opened!.value as { user: string };
+    expect(cleaned).toEqual({ ok: true, value: { host: "build", user } });
+    expect(shell).toMatchObject({ ok: false, error: expect.stringMatching(/open one first/) });
+    const next = (again!.value as { user: string }).user;
+    expect(next).not.toBe(user);
+    expect([...w.fake.state.users]).toEqual([next]);
+    expect(await workspaceRows(w)).toEqual([
+      { threadId: w.threadId, username: next, status: "open" },
+    ]);
+    const decided = (await calls(w)).filter((row) => row.decision).map((row) => row.toolId);
+    expect(decided).toEqual([CLEAN_UP, SHELL]);
+  });
+
+  it("left closing while the host does not answer, is finished by the sweep once it does", async () => {
+    const w = await hostsWorld();
+    await w.addHost(host("build"));
+    await w.post(w.ada, "Clean up");
+    const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    const { user } = opened!.value as { user: string };
+    w.fake.state.down = true;
+    await w.post(w.ada, "Clean up now");
+    const [pending] = await agentCalls(w, [CLEAN_UP, {}]);
+    expect(pending).toEqual({
+      ok: false,
+      error: "The host did not answer; it will be cleaned up when the host answers.",
+    });
+    expect(await workspaceRows(w)).toMatchObject([{ username: user, status: "closing" }]);
+
+    // Not tried again until a while after the host last failed to answer.
+    w.fake.state.down = false;
+    expect(await w.environments.sweep()).toBe(0);
+    expect(w.fake.state.users.has(user)).toBe(true);
+    w.clock.now = new Date(w.clock.now.getTime() + 11 * 60 * 1000);
+    expect(await w.environments.sweep()).toBe(1);
+    expect(w.fake.state.users.has(user)).toBe(false);
+    expect(await workspaceRows(w)).toEqual([]);
+  });
+
+  it("of a deleted thread, or a thread gone with its space, is closed by the sweep", async () => {
+    const w = await hostsWorld();
+    await w.addHost(host("build"));
+    await w.post(w.ada, "Open it");
+    const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    const { user } = opened!.value as { user: string };
+
+    const other = await w.json<{ id: string }>(
+      await w.api("POST", "/spaces", w.ada.cookie, { name: "Other" }),
+    );
+    const there = await w.json<{ id: string }>(
+      await w.api("POST", `/spaces/${other.id}/threads`, w.ada.cookie, { text: "Hi" }),
+    );
+    await w.answers(there.id, "Hello.");
+    await w.settled();
+    const [first] = await w.db
+      .select({ hostId: threadWorkspace.hostId })
+      .from(threadWorkspace)
+      .limit(1);
+    w.fake.state.users.add("ws-elsewhere");
+    await w.db.insert(threadWorkspace).values({
+      id: "elsewhere",
+      threadId: there.id,
+      hostId: first!.hostId,
+      username: "ws-elsewhere",
+      status: "open",
+    });
+
+    expect((await w.api("DELETE", `/threads/${w.threadId}`, w.ada.cookie)).status).toBe(200);
+    // As the space sweep deletes a space, its threads with it.
+    await w.db.delete(space).where(eq(space.id, other.id));
+    expect((await workspaceRows(w)).map((row) => row.threadId)).toEqual([null, null]);
+    expect(await w.environments.sweep()).toBe(2);
+    expect(w.fake.state.users.has(user)).toBe(false);
+    expect(w.fake.state.users.has("ws-elsewhere")).toBe(false);
+    expect(await workspaceRows(w)).toEqual([]);
+  });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("the workspace sweep", () => {
+  it("makes as many queries for ten workspaces as for one", async () => {
+    const w = await hostsWorld();
+    const { id: hostId } = await w.addHost(host("build"));
+    const orphans = async (count: number) => {
+      const ids = Array.from({ length: count }, (_, index) => `${count}-${index}`);
+      for (const id of ids) w.fake.state.users.add(`ws-${id}`);
+      await w.db.insert(threadWorkspace).values(
+        ids.map((id) => ({
+          id,
+          threadId: null,
+          hostId,
+          username: `ws-${id}`,
+          status: "open" as const,
+        })),
+      );
+      const { result, count: made } = await queries(() => w.environments.sweep());
+      expect(result).toBe(count);
+      return made;
+    };
+    const one = await orphans(1);
+    expect(one).toBeGreaterThan(0);
+    expect(await orphans(10)).toBe(one);
+  });
+});
+
 // The thread's tool rows, in order.
 async function calls(w: World) {
   return (await w.detail()).rows.filter((row) => row.kind === "tool") as unknown as {
@@ -350,7 +485,7 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
     expect(checked).toMatchObject({ status: "ready", error: null });
 
     await w.post(w.ada, "Who are you there?");
-    const [opened, ran, wrote, edited, read, found] = await agentCalls(
+    const [opened, ran, wrote, edited, read, found, cleaned] = await agentCalls(
       w,
       [OPEN_WORKSPACE, { host: "sshd" }],
       [SHELL, { command: "whoami && pwd" }],
@@ -358,6 +493,7 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
       [EDIT_FILE, { path: "src/app.ts", old_string: "'hi'", new_string: "'hello'" }],
       [READ_FILE, { path: "~/src/app.ts" }],
       [SEARCH_FILES, { pattern: "greet", glob: "*.ts" }],
+      [CLEAN_UP, {}],
     );
     const { user, home } = opened!.value as { user: string; home: string };
     expect(ran).toEqual({
@@ -379,5 +515,11 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
         truncated: false,
       },
     });
+    expect(cleaned).toEqual({ ok: true, value: { host: "sshd", user } });
+    const ssh = createSshAdapter();
+    const looker = usernameFor(ulid());
+    await ssh.ensureUser(testHost(), looker);
+    const gone = await ssh.exec(testHost(), looker, `id ${user}`, { timeoutMs: 10_000 });
+    expect(gone.exitCode).not.toBe(0);
   });
 });

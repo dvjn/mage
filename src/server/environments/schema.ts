@@ -51,7 +51,7 @@ export const environmentHost = pgTable(
   ],
 );
 
-export const WORKSPACE_STATES = ["opening", "open"] as const;
+export const WORKSPACE_STATES = ["opening", "open", "closing"] as const;
 
 export type WorkspaceStatus = (typeof WORKSPACE_STATES)[number];
 
@@ -60,18 +60,19 @@ export const workspaceMachine = machine({
   transitions: {
     // Its user and home exist on the host.
     open: { from: ["opening"], to: "open" },
+    // Its user is to be deleted from the host; the row goes once it is.
+    close: { from: ["opening", "open"], to: "closing" },
   },
 });
 
 // A thread's place on a host: a Unix user of its own, with a private home, that its commands run
-// as. A row left opening is finished by the next open.
+// as. A row left opening is finished by the next open. A deleted thread leaves its row behind,
+// threadless, for the sweep to close: the row stays until its user is gone from the host.
 export const threadWorkspace = pgTable(
   "thread_workspace",
   {
     id: text("id").primaryKey(),
-    threadId: text("thread_id")
-      .notNull()
-      .references(() => thread.id, { onDelete: "cascade" }),
+    threadId: text("thread_id").references(() => thread.id, { onDelete: "set null" }),
     hostId: text("host_id")
       .notNull()
       .references(() => environmentHost.id, { onDelete: "cascade" }),
@@ -81,6 +82,8 @@ export const threadWorkspace = pgTable(
     status: text("status", { enum: WORKSPACE_STATES }).notNull(),
     createdAt: at("created_at").default(NOW).notNull(),
     openedAt: at("opened_at"),
+    // When closing it last found the host not answering.
+    closeTriedAt: at("close_tried_at"),
   },
   (table) => [
     uniqueIndex("thread_workspace_thread_host_idx").on(table.threadId, table.hostId),

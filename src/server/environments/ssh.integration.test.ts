@@ -1,12 +1,13 @@
 import { ulid } from "ulid";
-import { describe, expect, test } from "vite-plus/test";
+import { afterAll, describe, expect, test } from "vite-plus/test";
 
-import { testHost } from "@/server/testing/ssh.ts";
+import { testHost, testSshAdapter } from "@/server/testing/ssh.ts";
 
 import { usernameFor } from "./command.ts";
-import { createSshAdapter, generateKeypair } from "./ssh.ts";
+import { generateKeypair } from "./ssh.ts";
 
-const ssh = createSshAdapter();
+const ssh = testSshAdapter();
+afterAll(async () => ssh.removeMade());
 
 // A workspace user of its own that looks at the others; commands as one end what it runs, so the
 // login user never runs them.
@@ -154,5 +155,44 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
     const result = await ssh.exec(host, a, `cat ${home}/note`, { timeoutMs: 10_000 });
     expect(result.exitCode).not.toBe(0);
     expect(result.output).toContain("Permission denied");
+  });
+
+  test("a deleted user is gone with its home, what it ran and what it left in /tmp", async () => {
+    const host = testHost();
+    const name = usernameFor(ulid());
+    const { home } = await ssh.ensureUser(host, name);
+    const leftAt = `/tmp/${name}-left`;
+    const running = ssh.exec(host, name, `echo x > ${leftAt}; echo started; sleep 600`, {
+      timeoutMs: 700_000,
+    });
+    const look = async (command: string) =>
+      (await ssh.exec(host, await observer(), command, { timeoutMs: 10_000 })).output.trim();
+    for (let tries = 0; (await look(`pgrep -u ${name} sleep || true`)) === ""; tries += 1) {
+      if (tries > 100) throw new Error("the command never started");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await ssh.destroyUser(host, name);
+    expect((await running).exitCode).not.toBe(0);
+    expect(await look(`getent passwd ${name} | wc -l`)).toBe("0");
+    expect(await look(`test -e ${home} && echo there || echo gone`)).toBe("gone");
+    expect(await look(`test -e ${leftAt} && echo there || echo gone`)).toBe("gone");
+    // Twice is fine.
+    await ssh.destroyUser(host, name);
+  });
+
+  test("two deletes of one user at once both succeed", async () => {
+    const host = testHost();
+    const name = usernameFor(ulid());
+    await ssh.ensureUser(host, name);
+    await ssh.exec(host, name, "sleep 300 >/dev/null 2>&1 &", { timeoutMs: 10_000 });
+    await Promise.all([ssh.destroyUser(host, name), ssh.destroyUser(host, name)]);
+    const left = await ssh.exec(host, await observer(), `getent passwd ${name} | wc -l`, {
+      timeoutMs: 10_000,
+    });
+    expect(left.output.trim()).toBe("0");
+  });
+
+  test("no user but a workspace's is ever deleted", async () => {
+    await expect(ssh.destroyUser(testHost(), "admin")).rejects.toThrow(/not a workspace user/);
   });
 });

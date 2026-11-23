@@ -1,8 +1,9 @@
 // The agent's tools for working on a host: listing the hosts its space may use, opening the
 // thread's workspace on one (a Unix user of the thread's own and its private home), running a
 // command there as that user, and reading, writing, editing and searching its files. A thread has
-// one workspace, on one host. Commands ask for approval until the org sets a policy; the rest do
-// not, since what they write runs only once a command runs it. What a call does on the host waits
+// one workspace, on one host, until it is cleaned up. Commands and cleaning up ask for approval
+// until the org sets a policy; the rest do not, since what they write runs only once a command
+// runs it. What a call does on the host waits
 // for the workspace's calls before it, since a command ends whatever the user still runs.
 
 import { ulid } from "ulid";
@@ -12,6 +13,7 @@ import type { Serial } from "@/server/kernel/async.ts";
 import type { ToolContext, Toolset, ToolSpec, UseTest } from "@/server/tools/registry.ts";
 
 import { type EnvironmentAdapter, HostError, type HostTarget } from "./adapter.ts";
+import type { Closer } from "./closing.ts";
 import { usernameFor } from "./command.ts";
 import {
   FILE_LIMIT,
@@ -38,6 +40,7 @@ export const READ_FILE = "workspace.read";
 export const SEARCH_FILES = "workspace.search";
 export const WRITE_FILE = "workspace.write";
 export const EDIT_FILE = "workspace.edit";
+export const CLEAN_UP = "workspace.clean_up";
 
 const DEFAULT_TIMEOUT_SECS = 120;
 const MAX_TIMEOUT_SECS = 600;
@@ -69,9 +72,10 @@ export function workspaceToolset(options: {
   store: EnvironmentStore;
   adapter: EnvironmentAdapter;
   serial: Serial;
+  closer: Closer;
   now: () => Date;
 }): Toolset {
-  const { store, adapter, serial, now } = options;
+  const { store, adapter, serial, closer, now } = options;
 
   async function readyIn(orgId: string, spaceId: string): Promise<HostRow[]> {
     return (await store.usable(orgId, spaceId)).filter((host) => host.status === "ready");
@@ -79,16 +83,17 @@ export function workspaceToolset(options: {
 
   const usefulIn: UseTest = (_space, { loaded }) => (loaded as HostRow[]).length > 0;
 
+  const noWorkspace = (ctx: ToolContext) =>
+    new ToolRefusal(
+      `This thread has no workspace open; open one first with ${ctx.named(OPEN_WORKSPACE)}.`,
+    );
+
   // The thread's open workspace and how to reach its host, which must be ready.
   async function working(ctx: ToolContext): Promise<At> {
     const workspace = (await store.workspacesOf(ctx.threadId)).find(
       (candidate) => candidate.status === "open",
     );
-    if (!workspace) {
-      throw new ToolRefusal(
-        `This thread has no workspace open; open one first with ${ctx.named(OPEN_WORKSPACE)}.`,
-      );
-    }
+    if (!workspace) throw noWorkspace(ctx);
     if (workspace.hostStatus !== "ready") {
       throw new ToolRefusal(`${workspace.hostName} is not ready; its last check failed.`);
     }
@@ -176,12 +181,23 @@ export function workspaceToolset(options: {
             `No ready host is named ${input.host}; see ${ctx.named(LIST_HOSTS)}.`,
           );
         }
-        const elsewhere = (await store.workspacesOf(ctx.threadId)).find(
-          (workspace) => workspace.hostId !== host.id,
+        const theirs = await store.workspacesOf(ctx.threadId);
+        const elsewhere = theirs.find(
+          (workspace) => workspace.hostId !== host.id && workspace.status !== "closing",
         );
         if (elsewhere) {
           throw new ToolRefusal(
             `This thread's workspace is on ${elsewhere.hostName}; a thread has one workspace.`,
+          );
+        }
+        // One cleaned up here is finished first; a workspace is never opened again once closing.
+        const closing = theirs.find(
+          (workspace) => workspace.hostId === host.id && workspace.status === "closing",
+        );
+        const closed = closing && (await closer.close(closing));
+        if (closed && closed !== "closed") {
+          throw new ToolRefusal(
+            `This thread's last workspace on ${host.name} is not yet cleaned up: ${closed.pending}`,
           );
         }
         const id = ulid();
@@ -453,14 +469,39 @@ export function workspaceToolset(options: {
     },
   };
 
+  const cleanUp: ToolSpec<Record<string, never>> = {
+    name: CLEAN_UP,
+    title: "Clean up workspace",
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    description:
+      "Delete this thread's workspace: its user, everything in its home, and whatever it runs. Open one again for a new, empty one. Returns the host and the user.",
+    input: z.object({}),
+    risk: () => "normal",
+    byDefault: "ask",
+    movable: false,
+    run(_input, ctx) {
+      return refusing(async () => {
+        const workspace = (await store.workspacesOf(ctx.threadId)).find(
+          (candidate) => candidate.status !== "closing",
+        );
+        if (!workspace) throw noWorkspace(ctx);
+        const closed = await closer.close(workspace);
+        if (closed !== "closed") {
+          throw new ToolRefusal(`${closed.pending}; it will be cleaned up when the host answers.`);
+        }
+        return { host: workspace.hostName, user: workspace.username };
+      });
+    },
+  };
+
   return {
     id: WORKSPACE_TOOLSET,
     title: "Workspace",
     source: "builtin",
     description: "Hosts the agent opens a workspace on, runs commands in and works on files in",
     guidance: (named) =>
-      `This space has hosts to work on. ${named(OPEN_WORKSPACE)} gives this thread its own Unix user and home on one; ${named(SHELL)} runs commands there, and ${named(READ_FILE)}, ${named(SEARCH_FILES)}, ${named(WRITE_FILE)} and ${named(EDIT_FILE)} work on its files.`,
-    tools: [listHosts, open, shell, read, search, write, edit],
+      `This space has hosts to work on. ${named(OPEN_WORKSPACE)} gives this thread its own Unix user and home on one; ${named(SHELL)} runs commands there, and ${named(READ_FILE)}, ${named(SEARCH_FILES)}, ${named(WRITE_FILE)} and ${named(EDIT_FILE)} work on its files; ${named(CLEAN_UP)} deletes it all.`,
+    tools: [listHosts, open, shell, read, search, write, edit, cleanUp],
     load: async (space) => readyIn(space.orgId, space.id),
     usefulIn,
   };

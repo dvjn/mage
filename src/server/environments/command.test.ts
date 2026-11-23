@@ -2,7 +2,15 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, test } from "vite-plus/test";
 
-import { asUser, asUserScript, outputBuffer, shellQuote, usernameFor } from "./command.ts";
+import {
+  asUser,
+  asUserScript,
+  destroyUserScript,
+  killUser,
+  outputBuffer,
+  shellQuote,
+  usernameFor,
+} from "./command.ts";
 
 function throughShell(word: string): string {
   return execFileSync("sh", ["-c", `printf '%s' ${word}`]).toString();
@@ -67,6 +75,25 @@ describe("running a script as a user", () => {
 
   test("refuses a name that is not one", () => {
     expect(() => asUserScript("root; id", "true", [], 1)).toThrow();
+  });
+});
+
+describe("deleting a user", () => {
+  test("ends what it runs, clears its temp files, then deletes it and its home", () => {
+    expect(destroyUserScript("ws-a").split("\n")).toEqual([
+      "id -u ws-a >/dev/null 2>&1 || exit 0",
+      "sudo -n pkill -KILL -u ws-a",
+      "sudo -n find /tmp /var/tmp /dev/shm -xdev -user ws-a -delete 2>/dev/null",
+      "sudo -n userdel --remove ws-a 2>/dev/null && exit 0",
+      "sleep 1",
+      "sudo -n pkill -KILL -u ws-a",
+      "sudo -n userdel --remove ws-a || ! id -u ws-a >/dev/null 2>&1",
+    ]);
+  });
+
+  test("is refused for any user that is not a workspace's", () => {
+    expect(() => destroyUserScript("admin")).toThrow(/not a workspace user/);
+    expect(() => killUser("admin")).toThrow(/not a workspace user/);
   });
 });
 

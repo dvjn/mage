@@ -59,13 +59,35 @@ export function asUserScript(
   ].join(" ");
 }
 
-// Ends whatever the user still runs; workspace users run nothing else, and no other user is ever
-// sent this, as the login user's own session would end with it.
-export function killUser(username: string): string {
+// A workspace's user, and never any other: what is sent with it ends or deletes all it has.
+function workspaceUser(username: string): string {
   if (!checked(username).startsWith(WORKSPACE_PREFIX)) {
     throw new Error(`not a workspace user: ${username}`);
   }
-  return `sudo -n pkill -KILL -u ${username}`;
+  return username;
+}
+
+// Ends whatever the user still runs; workspace users run nothing else, and no other user is ever
+// sent this, as the login user's own session would end with it.
+export function killUser(username: string): string {
+  return `sudo -n pkill -KILL -u ${workspaceUser(username)}`;
+}
+
+// Deletes the user: ends what it runs, removes what it left in the shared temp directories (a
+// later user may be given its uid), then the user and its home, trying once more after another
+// kill when userdel finds it still in use. Done for a user that is not there, or that another
+// close deleted meanwhile.
+export function destroyUserScript(username: string): string {
+  const name = workspaceUser(username);
+  return [
+    `id -u ${name} >/dev/null 2>&1 || exit 0`,
+    `sudo -n pkill -KILL -u ${name}`,
+    `sudo -n find /tmp /var/tmp /dev/shm -xdev -user ${name} -delete 2>/dev/null`,
+    `sudo -n userdel --remove ${name} 2>/dev/null && exit 0`,
+    `sleep 1`,
+    `sudo -n pkill -KILL -u ${name}`,
+    `sudo -n userdel --remove ${name} || ! id -u ${name} >/dev/null 2>&1`,
+  ].join("\n");
 }
 
 // The exit code `timeout` gives when it ended the command.

@@ -211,6 +211,13 @@
       "when": 1795392132896,
       "tag": "0029_space_level",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795395816257,
+      "tag": "0030_workspace_closing",
+      "breakpoints": true
     }
   ]
 }

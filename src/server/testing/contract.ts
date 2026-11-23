@@ -151,6 +151,7 @@ export async function world(
     // Hosts and workspaces, for tests that work on them beside the agent.
     environments: base.environments,
     clock: base.clock,
+    db: base.db,
 
     // Signs someone else up, outside the thread's space.
     async signUp(name: string, email: string): Promise<Person> {
