@@ -3,7 +3,7 @@
 
 import type { ChatStatus } from "ai";
 import { cn } from "cn";
-import { CornerDownLeftIcon, SquareIcon, XIcon } from "lucide-react";
+import { CornerDownLeftIcon, PaperclipIcon, SquareIcon, XIcon } from "lucide-react";
 import type {
   ChangeEvent,
   ClipboardEventHandler,
@@ -119,8 +119,7 @@ export const PromptInputTextarea = ({
     (event) => {
       const items = event.clipboardData?.items;
 
-      // An input that takes no files lets a paste through as text.
-      if (!items || !attachments.accept) {
+      if (!items) {
         return;
       }
 
@@ -135,10 +134,12 @@ export const PromptInputTextarea = ({
         }
       }
 
-      if (files.length > 0) {
-        event.preventDefault();
-        attachments.add(files);
-      }
+      // An input that takes no files lets a paste holding text through as that text; files alone
+      // go to it, which says it takes none.
+      if (files.length === 0) return;
+      if (!attachments.accept && event.clipboardData.getData("text/plain")) return;
+      event.preventDefault();
+      attachments.add(files);
     },
     [attachments],
   );
@@ -188,6 +189,23 @@ type PromptInputToolsProps = HTMLAttributes<HTMLDivElement>;
 export const PromptInputTools = ({ className, ...props }: PromptInputToolsProps) => (
   <div className={cn("flex min-w-0 items-center gap-1", className)} {...props} />
 );
+
+// Opens the file picker; shown only where the input takes files.
+export const PromptInputAttach = () => {
+  const attachments = usePromptInputAttachments();
+  if (!attachments.accept) return null;
+  return (
+    <WithTooltip label="Attach images">
+      <InputGroupButton
+        size="icon-sm"
+        aria-label="Attach images"
+        onClick={() => attachments.openFileDialog()}
+      >
+        <PaperclipIcon className="size-4" />
+      </InputGroupButton>
+    </WithTooltip>
+  );
+};
 
 type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
   status?: ChatStatus;

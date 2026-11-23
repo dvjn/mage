@@ -89,6 +89,8 @@ export interface ModelAvailability {
   ref: string;
   name: string;
   status: "ok" | "off" | "unavailable";
+  // It takes images; known for a model that can reply.
+  images?: boolean;
 }
 
 // The model a thread names, its own or the default it follows, and the one that replies instead
@@ -162,6 +164,12 @@ export function modelRef(connection: Pick<Connection, "id" | "authKind" | "host"
   return `${connection.authKind === "oauth" ? connection.host : connection.id}/${id}`;
 }
 
+// Whether a thread replying with this model may be given images: when its model takes them, and
+// while no model can reply, when that is decided as it does.
+export function replyTakesImages(reply: Pick<ReplyModel, "used"> | null) {
+  return reply?.used ? !!reply.used.images : true;
+}
+
 // The one place that decides what a thread follows where it has no model or effort of its own: its
 // space's defaults, then its org's.
 export function defaultsOf(
@@ -190,6 +198,11 @@ export async function pickReplyModel(
     if (found.status === "ok") return { chosen: first.chosen, used: found, effort };
   }
   return first;
+}
+
+// Whether a model takes images: as its list says, else as the vendored data says.
+function imagesOf(host: HostId, id: string, listed?: { images?: boolean }): boolean {
+  return listed?.images ?? takesImages(host, id);
 }
 
 export function createModels(options: ModelsOptions) {
@@ -251,7 +264,7 @@ export function createModels(options: ModelsOptions) {
     );
     return models.map((model) => ({
       ...model,
-      ...((model.images ?? takesImages(connection.host, model.id)) && { images: true }),
+      ...(imagesOf(connection.host, model.id, model) && { images: true }),
       ...(connection.authKind !== "oauth" &&
         pricingOf(connection.host, model.id) && {
           pricing: model.pricing ?? pricingOf(connection.host, model.id),
@@ -379,13 +392,14 @@ export function createModels(options: ModelsOptions) {
     ref: string,
   ): ModelAvailability {
     const found = models.find((model) => model.ref === ref);
-    if (found) return { ref, name: found.name, status: "ok" };
+    if (found) return { ref, name: found.name, status: "ok", images: !!found.images };
     const off = turnedOff.find((model) => model.ref === ref);
     if (off) return { ref, name: off.name, status: "off" };
     const { connectionId, modelId } = parseModelRef(ref);
     const connection = namedBy(list, connectionId);
     const unread = !!connection && errors.some((e) => e.connectionId === connection.id);
-    return { ref, name: modelId, status: unread ? "ok" : "unavailable" };
+    if (!unread) return { ref, name: modelId, status: "unavailable" };
+    return { ref, name: modelId, status: "ok", images: imagesOf(connection.host, modelId) };
   }
 
   // The model and effort a thread with `own` replies with; a thread that follows the defaults has
@@ -418,7 +432,12 @@ export function createModels(options: ModelsOptions) {
     // The org default gone too: the first model still on, in the list's order.
     const first = (await read.models()).models[0];
     if (!first) return picked;
-    const used = { ref: first.ref, name: first.name, status: "ok" as const };
+    const used = {
+      ref: first.ref,
+      name: first.name,
+      status: "ok" as const,
+      images: !!first.images,
+    };
     return { chosen: picked?.chosen ?? used, used, effort: null };
   }
 
@@ -564,7 +583,7 @@ export function createModels(options: ModelsOptions) {
       const listed = (await withChoices(connection, catalog, slug)).find((m) => m.id === model);
       if (listed && !listed.enabled) throw new ModelTurnedOff(listed.name);
       const gateway = gateways[connection.host];
-      const images = listed?.images ?? takesImages(connection.host, model);
+      const images = imagesOf(connection.host, model, listed);
       const load = options.files ?? (async () => null);
       return {
         ...(listed?.contextWindow && { contextWindow: listed.contextWindow }),

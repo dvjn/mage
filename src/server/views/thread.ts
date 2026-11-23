@@ -15,7 +15,7 @@ import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
 import type { CallPresentation, CallStates, Tools } from "@/server/tools/registry.ts";
 
 import type { Signals, ThreadHint } from "@/server/sync/signals.ts";
-import type { Models } from "@/server/models/service.ts";
+import { type Models, replyTakesImages } from "@/server/models/service.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import { agentNameFrom, type Space } from "@/server/spaces/service.ts";
 import type { Access, Reader as AccessReader, ThreadAccess } from "@/server/access/access.ts";
@@ -324,17 +324,21 @@ export function createThreadViews(options: ThreadViewsOptions) {
     return thread && (await access.canRead(principal, thread, read)) ? thread : null;
   }
 
-  // What the person may do in the thread, from what was read of them before it when given.
+  // What the person may do in the thread, from what was read of them before it when given; with
+  // whether the model that replies takes images when known, which attaching then follows.
   async function canIn(
     principal: AccessReader["principal"],
     thread: Thread,
     read?: AccessReader,
+    images?: boolean,
   ): Promise<ThreadCan> {
     const may = read ?? (await access.reader(principal, thread));
     const post = may.can("post") && !(await retired(thread));
+    const stored = post && attaching;
     return {
       post,
-      attach: post && attaching,
+      attach: stored && images !== false,
+      ...(stored && images === false && { attachOff: "model" as const }),
       arrange: may.can("arrange"),
       share: may.can("share"),
       move: may.can("move"),
@@ -733,6 +737,9 @@ export function createThreadViews(options: ThreadViewsOptions) {
     const subagent = await subagentOf(principal, thread, read);
     // How they come to the thread was read in its space's org when that is theirs.
     const sameOrg = !!space && principal.orgId === space.orgId;
+    const model = space
+      ? await org!.replyModel(space, { model: thread.model, effort: thread.effort })
+      : null;
     const shown =
       space &&
       (await tools.shownTo(
@@ -748,14 +755,12 @@ export function createThreadViews(options: ThreadViewsOptions) {
       thread: threadSummary(thread),
       access: via,
       archived: !!space?.archived,
-      can: await canIn(principal, thread, read),
+      can: await canIn(principal, thread, read, replyTakesImages(model)),
       following: (await follows.of(principal.userId, [thread.id])).has(thread.id),
       levels: shown?.levels ?? {},
       tools: shown?.definitions ?? [],
       defaults: { ...defaults, used: used && { ...used.used, effort: used.effort } },
-      model: space
-        ? await org!.replyModel(space, { model: thread.model, effort: thread.effort })
-        : null,
+      model,
     };
   }
 

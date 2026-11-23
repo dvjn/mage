@@ -51,8 +51,10 @@ export type ThreadDefaults = z.infer<typeof threadDefaultsSchema>;
 // change its model; share it with guests; and move it to another space or delete it.
 export const threadCanSchema = z.object({
   post: z.boolean(),
-  // Attach files to what they post.
+  // Attach images to what they post: storage is on and the model that replies takes them.
   attach: z.boolean(),
+  // Why they may post and storage is on yet cannot attach: the model that replies takes no images.
+  attachOff: z.literal("model").optional(),
   arrange: z.boolean(),
   share: z.boolean(),
   move: z.boolean(),

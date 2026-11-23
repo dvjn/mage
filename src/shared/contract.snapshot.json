@@ -6539,6 +6539,9 @@
         "attach": {
           "type": "boolean"
         },
+        "replyImages": {
+          "type": "boolean"
+        },
         "manage": {
           "type": "boolean"
         },
@@ -6613,6 +6616,7 @@
         "role",
         "post",
         "attach",
+        "replyImages",
         "manage",
         "remove",
         "hear",
@@ -6959,6 +6963,9 @@
         "attach": {
           "type": "boolean"
         },
+        "replyImages": {
+          "type": "boolean"
+        },
         "manage": {
           "type": "boolean"
         },
@@ -7017,6 +7024,7 @@
         "role",
         "post",
         "attach",
+        "replyImages",
         "manage",
         "remove",
         "hear",
@@ -7642,6 +7650,10 @@
         },
         "attach": {
           "type": "boolean"
+        },
+        "attachOff": {
+          "type": "string",
+          "const": "model"
         },
         "arrange": {
           "type": "boolean"

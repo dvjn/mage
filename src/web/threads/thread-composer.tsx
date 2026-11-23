@@ -6,7 +6,8 @@
 // on a tool call, the composer says so. A message starting with a slash opens the menu of the
 // commands the reader may send, and one whose first word names one of them is sent as it; one that
 // needs the reader's own connection to an MCP server offers to connect first. Where the reader may
-// attach files, images pasted in are shown above the text and sent with it. Viewers only read, as
+// attach images, those picked, pasted or dropped in are shown above the text and sent with it; where
+// the model replying takes none, adding one says so. Viewers only read, as
 // does everyone in an archived space, and a line where the composer would be says so. Offline,
 // nothing sends or stops until the app is back online. A thread too long for its model is read-only
 // too, its line offering a compaction to those who may post.
@@ -20,6 +21,7 @@ import type { Delivery } from "@/shared/threads/events.ts";
 import type { HumanRow, WaitingRow } from "@/shared/threads/rows.ts";
 import { uploadFile } from "@/web/api/api-client";
 import {
+  PromptInputAttach,
   PromptInputAttachments,
   PromptInputBody,
   PromptInputFooter,
@@ -67,6 +69,7 @@ export function Composer({
   commands = [],
   onConnected,
   canAttach = false,
+  attachOff,
 }: {
   running: boolean;
   // What the agent waits for from people, if anything.
@@ -86,8 +89,10 @@ export function Composer({
   commands?: readonly ThreadCommand[];
   // Called once the reader connected to a server one of the commands needs.
   onConnected?: () => Promise<unknown>;
-  // Whether the reader may attach files to what they send.
+  // Whether the reader may attach images to what they send, and when not, whether it is because
+  // the model replying takes none.
   canAttach?: boolean;
+  attachOff?: "model";
 }) {
   const mode = useRef<Delivery>("steer");
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -195,8 +200,12 @@ export function Composer({
           multiple: true,
           maxFiles: MAX_FILES_PER_MESSAGE,
           maxFileSize: MAX_FILE_BYTES,
-          onError: ({ code }) => setFileError(FILE_ERRORS[code]),
         })}
+        onError={({ code }) =>
+          setFileError(
+            code === "off" ? (attachOff === "model" ? NO_IMAGES : null) : FILE_ERRORS[code],
+          )
+        }
         onSubmit={async (message) => {
           const delivery = mode.current;
           mode.current = "steer";
@@ -221,7 +230,10 @@ export function Composer({
             aria-autocomplete="list"
             aria-controls={picking ? COMMAND_MENU : undefined}
             aria-activedescendant={picking ? commandOptionId(chosen) : undefined}
-            onChange={(event) => show(event.currentTarget.value)}
+            onChange={(event) => {
+              setFileError(null);
+              show(event.currentTarget.value);
+            }}
             placeholder={
               !online
                 ? "You are offline"
@@ -237,7 +249,10 @@ export function Composer({
           />
         </PromptInputBody>
         <PromptInputFooter>
-          <PromptInputTools className="flex-1">{tools}</PromptInputTools>
+          <PromptInputTools className="flex-1">
+            <PromptInputAttach />
+            {tools}
+          </PromptInputTools>
           <ButtonGroup>
             {running && (
               <InputGroupButton
@@ -299,6 +314,9 @@ const FILE_ERRORS = {
   max_file_size: "Image is larger than 3.75 MB",
   max_files: `At most ${MAX_FILES_PER_MESSAGE} images`,
 } as const;
+
+// What adding an image says where the model replying takes none.
+const NO_IMAGES = "This model does not take images";
 
 // Uploads the files attached, in order, answering their ids.
 async function uploaded(files: readonly { url: string; filename?: string }[]) {

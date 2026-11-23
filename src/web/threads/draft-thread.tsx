@@ -65,6 +65,10 @@ export function NewThreadComposer({ spaceId }: { spaceId: string }) {
   };
   // What replies while the model named is turned off or gone: the space's default, then the org's.
   const used = replying({ model, effort });
+  // Whether it takes images: the model picked, or as the server says of the space's defaults.
+  const images = model
+    ? !!list.find((m) => m.ref === used?.ref)?.images
+    : (space?.replyImages ?? true);
 
   async function send(text: string, _mode: Delivery, command?: CommandInput, files?: string[]) {
     if (!text.trim() && !files?.length) return;
@@ -80,7 +84,8 @@ export function NewThreadComposer({ spaceId }: { spaceId: string }) {
         stopping={false}
         onSend={send}
         onStop={() => {}}
-        canAttach={!!space?.attach}
+        canAttach={!!space?.attach && images}
+        {...(space?.attach && !images && { attachOff: "model" as const })}
         commands={commands.data}
         onConnected={() => commands.refetch()}
         tools={

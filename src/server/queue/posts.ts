@@ -41,7 +41,12 @@ export interface PostsOptions {
   titles?: Pick<Titles, "name">;
   // Has a thread hold the files its message carries; without it, messages carry none.
   attach?: Pick<Files, "attach">;
+  // Whether the model that replies in the thread takes images; asked only of a message with files.
+  takesImages?: (thread: Thread) => Promise<boolean>;
 }
+
+// Why a message with files is refused in a thread whose model takes no images.
+export const NO_IMAGES = "This model does not take images";
 
 // What hears of a person's post, in the write that stores it.
 export type PostListener = (post: { by: string; threadId: string; seq: number }) => Promise<void>;
@@ -53,7 +58,8 @@ export type Opening = (thread: Thread) => Promise<Notice | null>;
 export type Posts = ReturnType<typeof createPosts>;
 
 export function createPosts(options: PostsOptions) {
-  const { queue, access, log, threads, compactable, retired, expand, titles, attach } = options;
+  const { queue, access, log, threads, compactable, retired, expand, titles, attach, takesImages } =
+    options;
   const listeners: PostListener[] = [];
   const openings: Opening[] = [];
 
@@ -68,6 +74,9 @@ export function createPosts(options: PostsOptions) {
   ) {
     if (await retired(thread)) throw new ServiceError(409, "This subagent is archived");
     if (fileIds.length > 0 && !attach) throw new ServiceError(404, "Attaching files is off");
+    if (fileIds.length > 0 && takesImages && !(await takesImages(thread))) {
+      throw new ServiceError(400, NO_IMAGES);
+    }
     const quiet = !command && text.startsWith(QUIET_PREFIX);
     const opening = (await threads.hasMessage(thread.id)) ? [] : await openingsOf(thread);
     let first = false;

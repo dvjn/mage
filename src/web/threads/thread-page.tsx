@@ -923,6 +923,7 @@ export function ThreadPage() {
                     onSend={send}
                     onStop={stop}
                     canAttach={!!can?.attach}
+                    {...(can?.attachOff && { attachOff: can.attachOff })}
                     commands={can?.post ? commands.data : undefined}
                     onConnected={() => commands.refetch()}
                     tools={

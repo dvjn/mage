@@ -77,7 +77,12 @@ import {
 import { createClaudeOAuth } from "@/server/models/hosts/anthropic-claude.ts";
 import { createCodexOAuth } from "@/server/models/hosts/openai-codex.ts";
 import { withFiles } from "@/server/models/attachments.ts";
-import { createModels, type Models, type OpenModel } from "@/server/models/service.ts";
+import {
+  createModels,
+  type Models,
+  type OpenModel,
+  replyTakesImages,
+} from "@/server/models/service.ts";
 import { createAuth, createIdentity } from "@/server/orgs/auth.ts";
 import { createDirectory } from "@/server/orgs/directory-store.ts";
 import { createGroups } from "@/server/orgs/groups.ts";
@@ -687,6 +692,13 @@ export function compose(deps: ComposeDeps) {
     retired,
     expand: async (space, userId, command, text) => commands.expand(space, userId, command, text),
     ...(files.enabled && { attach: files }),
+    takesImages: async (thread) => {
+      const space = await spaceStore.find(thread.spaceId);
+      const reply =
+        space &&
+        (await runModels.replyModel(space, { model: thread.model, effort: thread.effort }));
+      return replyTakesImages(reply || null);
+    },
     // The stand-in model answers every request alike, so it names no threads.
     ...(titleModels && {
       titles: createTitles({ models: titleModels, threads: threadStore, log, logger }),
@@ -1005,7 +1017,7 @@ function fakeRunModels(
   load: (id: string) => Promise<Uint8Array | null>,
 ): Pick<Models, "open" | "replyModel"> {
   const fakeGateway = createFakeGateway();
-  const fakeModel = { ref: FAKE_MODEL_REF, name: "echo", status: "ok" as const };
+  const fakeModel = { ref: FAKE_MODEL_REF, name: "echo", status: "ok" as const, images: true };
   return {
     // Picked as for providers, so a model turned off gives way; with none, the stand-in.
     replyModel: async (space, own) =>

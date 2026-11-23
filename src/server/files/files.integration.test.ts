@@ -172,6 +172,7 @@ describe("sweeping files", () => {
 // with ways to post in it and read it back.
 async function postingThread() {
   const t = await agentThread();
+  await t.models.seeing(["codex/gpt-big"]);
   await t.post(t.ada, "Hello");
   async function send(who: { cookie: string }, body: object) {
     return t.api("POST", `/threads/${t.thread.id}/messages`, who.cookie, {
@@ -295,6 +296,61 @@ describe("a message carrying files", () => {
   });
 });
 
+describe("attaching to a model that takes no images", () => {
+  it("is refused, posting nothing and leaving the file unattached", async () => {
+    const t = await agentThread();
+    const file = await uploaded(t, t.ada.cookie);
+    const path = `/threads/${t.thread.id}/messages`;
+    const refused = await t.api("POST", path, t.ada.cookie, { text: "Look", files: [file.id] });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "This model does not take images" });
+    expect((await t.events()).some((event) => event.type === "message")).toBe(false);
+    const linked = await t.db.execute(sql`select 1 from thread_file`);
+    expect(linked.rows).toEqual([]);
+
+    const started = await t.api("POST", `/spaces/${t.space.id}/threads`, t.ada.cookie, {
+      files: [file.id],
+    });
+    expect(started.status).toBe(400);
+  });
+
+  it("is what the thread says its reader may not do, until its model takes images", async () => {
+    const t = await agentThread();
+    await t.models.seeing(["codex/gpt-eye"]);
+    const can = async (cookie: string) => {
+      const res = await t.api("GET", `/threads/${t.thread.id}`, cookie);
+      return ((await res.json()) as ThreadDetail).can;
+    };
+    expect(await can(t.ada.cookie)).toMatchObject({ attach: false, attachOff: "model" });
+    // A new thread's draft goes by whether the space's defaults reply with a model that takes them.
+    const replyImages = async () => {
+      const res = await t.api("GET", "/spaces", t.ada.cookie);
+      const spaces = (await res.json()) as { id: string; replyImages: boolean }[];
+      return spaces.find((space) => space.id === t.space.id)!.replyImages;
+    };
+    expect(await replyImages()).toBe(false);
+    await t.api("PATCH", `/spaces/${t.space.id}/defaults`, t.ada.cookie, {
+      model: "codex/gpt-eye",
+    });
+    expect(await replyImages()).toBe(true);
+    const path = `/threads/${t.thread.id}`;
+    await t.api("PATCH", path, t.ada.cookie, { model: "codex/gpt-eye" });
+    const now = await can(t.ada.cookie);
+    expect(now.attach).toBe(true);
+    expect(now.attachOff).toBeUndefined();
+
+    const viewer = await can(t.alan.cookie);
+    expect(viewer.attach).toBe(false);
+    expect(viewer.attachOff).toBeUndefined();
+
+    const off = await agentThread({}, { storage: null });
+    const res = await off.api("GET", `/threads/${off.thread.id}`, off.ada.cookie);
+    const stored = ((await res.json()) as ThreadDetail).can;
+    expect(stored.attach).toBe(false);
+    expect(stored.attachOff).toBeUndefined();
+  });
+});
+
 describe("a model reading a message's images", () => {
   it("is sent their bytes when it takes images", async () => {
     const t = await agentThread();
@@ -314,14 +370,20 @@ describe("a model reading a message's images", () => {
     await t.worker.idle();
   });
 
-  it("reads a line saying an image is there when it takes none", async () => {
+  it("reads a line saying an image is there once the thread's model takes none", async () => {
     const t = await agentThread();
+    await t.models.seeing(["codex/gpt-big"]);
+    await t.models.offer(["codex/gpt-small"]);
     const file = await uploaded(t, t.ada.cookie, "chart.png");
     const body = { text: "Look", files: [file.id] };
     await t.api("POST", `/threads/${t.thread.id}/messages`, t.ada.cookie, body);
+    const path = `/threads/${t.thread.id}`;
+    expect((await t.api("PATCH", path, t.ada.cookie, { model: "codex/gpt-small" })).status).toBe(
+      200,
+    );
     await t.start();
     const call = await t.model.next();
-    expect(call.request.messages.at(-1)).toEqual({
+    expect(call.request.messages.at(-2)).toEqual({
       role: "user",
       text: expect.stringMatching(
         /^\[Ada Lovelace \(u:\w+\)\] Look\n\[Attached image: chart\.png \(not shown: this model does not take images\)\]$/,

@@ -14,7 +14,7 @@
 
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Hooks } from "@/server/kernel/hooks.ts";
-import type { Models } from "@/server/models/service.ts";
+import { type Models, type OrgModels, replyTakesImages } from "@/server/models/service.ts";
 import type { Directory, Org, OrgRole } from "@/server/orgs/directory.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
@@ -184,7 +184,9 @@ export interface SpaceStore {
 export interface SpacesOptions {
   spaces: SpaceStore;
   threads: Pick<ThreadStore, "anyInSpace">;
-  models: Pick<Models, "requireModel">;
+  // Checks models chosen, and reads whether the model a space's new threads reply with takes
+  // images.
+  models: Pick<Models, "requireModel" | "inOrg">;
   directory: Pick<
     Directory,
     "org" | "roleIn" | "linkedRole" | "groupIdsOf" | "memberCount" | "user"
@@ -249,6 +251,7 @@ export type SpaceView = Space & {
   role: SpaceRole | null;
   post: boolean;
   attach: boolean;
+  replyImages: boolean;
   manage: boolean;
   remove: boolean;
   hear: boolean;
@@ -376,11 +379,22 @@ export function createSpaces(options: SpacesOptions) {
 
   // The space as the person sees it: their own is their personal space, another's is named for
   // its person.
-  async function view(who: Who, space: Space, given?: SpaceRole | null): Promise<SpaceView> {
-    return viewAs(who, space, await standing(who, space, given));
+  async function view(
+    who: Who,
+    space: Space,
+    given?: SpaceRole | null,
+    org?: OrgModels,
+  ): Promise<SpaceView> {
+    return viewAs(who, space, await standing(who, space, given), org);
   }
 
-  async function viewAs(who: Who, space: Space, stands: Standing): Promise<SpaceView> {
+  // `org` is the space's org's models as read once for every space viewed together.
+  async function viewAs(
+    who: Who,
+    space: Space,
+    stands: Standing,
+    org?: OrgModels,
+  ): Promise<SpaceView> {
     const owner = space.createdBy ? (await directory.user(space.createdBy))?.name : null;
     const name = spaceNameFor(space, owner ?? "A former member", space.createdBy === who.userId);
     const post = allows(who, space, stands, "message");
@@ -390,6 +404,15 @@ export function createSpaces(options: SpacesOptions) {
       role: stands.role,
       post,
       attach: post && !!options.attaching,
+      replyImages:
+        !post ||
+        !options.attaching ||
+        replyTakesImages(
+          await (org ?? (await models.inOrg(space.orgId))).replyModel(space, {
+            model: null,
+            effort: null,
+          }),
+        ),
       manage: allows(who, space, stands, "manage"),
       remove: allows(who, space, stands, "remove"),
       hear: allows(who, space, stands, "hear"),
@@ -477,10 +500,11 @@ export function createSpaces(options: SpacesOptions) {
     // The spaces the principal has a role in and, for a team org's owners, its other shared ones.
     async list(principal: Principal): Promise<SpaceView[]> {
       const roles = await spaces.rolesIn(principal.orgId, principal.userId);
+      const org = await models.inOrg(principal.orgId);
       return await Promise.all(
         (await spaces.listInOrg(principal.orgId))
           .filter((space) => roles.has(space.id) || orgManages(principal, space))
-          .map(async (space) => view(principal, space, roles.get(space.id) ?? null)),
+          .map(async (space) => view(principal, space, roles.get(space.id) ?? null, org)),
       );
     },
 
@@ -495,13 +519,14 @@ export function createSpaces(options: SpacesOptions) {
         throw new ServiceError(403, "Only the organization's owners can see all its spaces");
       }
       const roles = await spaces.rolesIn(principal.orgId, principal.userId);
+      const org = await models.inOrg(principal.orgId);
       const page = await spaces.catalogPage(principal.orgId, params);
       return {
         ...page,
         items: await Promise.all(
           page.items.map(
             async ({ displayName, ownerName, memberCount, threadCount, ...space }) => ({
-              ...(await view(principal, space, roles.get(space.id) ?? null)),
+              ...(await view(principal, space, roles.get(space.id) ?? null, org)),
               name: displayName,
               ownerName,
               memberCount,

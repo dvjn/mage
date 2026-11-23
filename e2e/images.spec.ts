@@ -56,3 +56,78 @@ test("a pasted image is sent with the message, shown in the thread and read by t
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   await expect(events.getByText(`1 image: image/png, ${PNG_BYTES} bytes;`)).toBeVisible();
 });
+
+// Adds a provider whose models are Echo, which takes images, and Echo Mini, which takes none, and
+// has threads start on the one named.
+async function provider(page: Page, model: "echo" | "echo-mini") {
+  const api = (method: string, path: string, data?: object) =>
+    page.request.fetch(`/api/v1${path}`, { method, data });
+  const key = (await (
+    await api("POST", "/connections", {
+      host: "anthropic",
+      method: "api_key",
+      values: { apiKey: "sk-ant-demo-1234" },
+    })
+  ).json()) as { id: string };
+  await api("PUT", "/settings/default-model", { ref: `${key.id}/${model}` });
+  await page.reload();
+}
+
+// Drops the image onto the element, as one dragged from the desktop arrives.
+async function drop(target: Locator, name: string) {
+  await target.evaluate(
+    (element, { base64, name }) => {
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], name, { type: "image/png" }));
+      element.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true }));
+    },
+    { base64: PNG, name },
+  );
+}
+
+test("images are attached from the picker and dropped on the composer", async ({ page }) => {
+  await signUp(page);
+  await provider(page, "echo");
+  await expect(page.getByRole("button", { name: "Attach images" })).toBeVisible();
+  await page.getByLabel("Upload files").setInputFiles({
+    name: "picked.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(PNG, "base64"),
+  });
+  await expect(page.getByRole("img", { name: "picked.png" })).toBeVisible();
+  const field = page.getByLabel("Message", { exact: true });
+  await drop(field, "dropped.png");
+  await expect(page.getByRole("img", { name: "dropped.png" })).toBeVisible();
+  await field.fill("Both");
+  await field.press("Enter");
+
+  await expect(page).toHaveURL(/\/t\/[^/]+$/);
+  const events = page.getByRole("log", { name: "Events" });
+  await expect(events.getByRole("img", { name: "picked.png" })).toBeVisible();
+  await expect(events.getByRole("img", { name: "dropped.png" })).toBeVisible();
+  await expect(events.getByText(/2 images: image\/png/)).toBeVisible();
+});
+
+test("a model that takes no images offers no attaching and says so on a paste", async ({
+  page,
+}) => {
+  await signUp(page);
+  await provider(page, "echo-mini");
+  const field = page.getByLabel("Message", { exact: true });
+  await expect(field).toBeVisible();
+  await expect(page.getByRole("button", { name: "Attach images" })).toHaveCount(0);
+  await paste(field, "chart.png");
+  await expect(page.getByText("This model does not take images")).toBeVisible();
+  await expect(page.getByRole("img", { name: "chart.png" })).toHaveCount(0);
+  await drop(field, "dropped.png");
+  await expect(page.getByRole("img", { name: "dropped.png" })).toHaveCount(0);
+  // Writing clears it.
+  await field.fill("Hello");
+  await expect(page.getByText("This model does not take images")).toHaveCount(0);
+
+  // Picking a model that takes images brings attaching back.
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "Echo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Attach images" })).toBeVisible();
+});

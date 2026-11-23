@@ -6,7 +6,8 @@
     },
     "can": {
       "post": true,
-      "attach": true,
+      "attach": false,
+      "attachOff": "model",
       "arrange": true,
       "share": true,
       "move": true,
@@ -350,7 +351,8 @@
     },
     "can": {
       "post": true,
-      "attach": true,
+      "attach": false,
+      "attachOff": "model",
       "arrange": true,
       "share": true,
       "move": false,

@@ -1730,13 +1730,25 @@ describe("the model a thread replies with", () => {
     const [first] = (await models.resolveModels(owner.orgId)).models;
     expect(await models.replyModel(space, { model: null, effort: null })).toEqual({
       chosen: { ref: "claude/gone", name: "gone", status: "unavailable" },
-      used: { ref: first?.ref, name: first?.name, status: "ok" },
+      used: { ref: first?.ref, name: first?.name, status: "ok", images: !!first?.images },
       effort: null,
     });
     // The org's choice stays as it was.
     expect((await db.select().from(schema.orgSetting).limit(1))[0]?.defaultModel).toBe(
       "claude/gone",
     );
+  });
+});
+
+describe("whether the model a thread replies with takes images", () => {
+  it("is as its list says", async () => {
+    const { ready, models } = setup();
+    const owner = await ready();
+    const space = { orgId: owner.orgId, defaultModel: null, defaultEffort: null };
+    const used = async (model: string) =>
+      (await models.replyModel(space, { model, effort: null }))?.used;
+    expect(await used("codex/gpt-big")).toMatchObject({ ref: "codex/gpt-big", images: true });
+    expect(await used("codex/gpt-mini")).toMatchObject({ ref: "codex/gpt-mini", images: false });
   });
 });
 
