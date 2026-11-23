@@ -127,7 +127,7 @@ function encoder(model: string): Encoder {
     ];
   }
   return {
-    start: () => [
+    start: (usage) => [
       event({
         type: "message_start",
         message: {
@@ -138,7 +138,7 @@ function encoder(model: string): Encoder {
           content: [],
           stop_reason: null,
           stop_sequence: null,
-          usage: { input_tokens: 10, output_tokens: 1 },
+          usage: { input_tokens: usage.inputTokens, output_tokens: 1 },
         },
       }),
     ],

@@ -217,6 +217,7 @@
     "waitingOn": "c-waiting",
     "compacting": false
   },
+  "context": null,
   "usage": {
     "inputTokens": 0,
     "outputTokens": 0

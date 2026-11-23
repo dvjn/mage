@@ -399,6 +399,8 @@ interface Running {
   // The model ref the run replies with, once chosen, and the effort it is asked for.
   ref: string | null;
   effort: Thread["effort"];
+  // The context window of the model it replies with, when known.
+  window?: number;
   controller: AbortController;
   done: Promise<void>;
   span: Span;
@@ -576,6 +578,8 @@ export function createRunWorker(options: RunWorkerOptions) {
       // Set once the model ended the step that writes it with no calls, with the step's token
       // use: it is completed by the next write that needs it, which may also end the run.
       ended: ModelUsage | null;
+      // The context window of the model that writes it, when known.
+      window: number | undefined;
     } | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // The batches being stored, one after another: a reply is completed only after the last of
@@ -632,7 +636,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       clearTimeout(timer);
       timer = undefined;
       if (!open) return;
-      const { id, text, reasoning, reasoningFrom, ended } = open;
+      const { id, text, reasoning, reasoningFrom, ended, window } = open;
       const status = ended ? "completed" : given;
       const usage = stepUsage ?? ended ?? undefined;
       const durationMs = open.reasoningMs ?? (reasoningFrom && now().getTime() - reasoningFrom);
@@ -651,6 +655,7 @@ export function createRunWorker(options: RunWorkerOptions) {
           parts: replyParts(text, reasoning, durationMs ?? undefined),
           status,
           ...(usage && { usage }),
+          ...(usage && window && { contextWindow: window }),
         },
       });
     }
@@ -681,6 +686,7 @@ export function createRunWorker(options: RunWorkerOptions) {
         reasoningFrom: null,
         reasoningMs: null,
         ended: null,
+        window: execution.window,
       };
       return id;
     }
@@ -810,6 +816,7 @@ export function createRunWorker(options: RunWorkerOptions) {
     execution.ref = ref;
     execution.effort = picked.effort;
     const model = await models.open(space.orgId, ref);
+    execution.window = model.contextWindow;
     await runs.setModel(execution.lease, ref);
     return { model, effort: picked.effort, own };
   }

@@ -1,0 +1,92 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// Sign-ups are rate limited per client address; each person counts as their own client, in every
+// worker running this file.
+let client = 520;
+test.beforeEach(async ({ context }, testInfo) => {
+  client += 1;
+  await context.setExtraHTTPHeaders({
+    "X-Forwarded-For": `192.0.${testInfo.parallelIndex}.${client}`,
+  });
+});
+
+async function signUp(page: Page) {
+  await page.goto("/signup");
+  await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
+  await page.getByLabel("Email").fill(`${crypto.randomUUID()}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
+  await page.getByLabel("Confirm password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/s\/[^/]+$/);
+}
+
+function replies(page: Page) {
+  return page.getByRole("log", { name: "Events" }).getByRole("article", {
+    name: "Message from Agent",
+  });
+}
+
+async function write(page: Page, text: string) {
+  const box = page.getByLabel("Message", { exact: true });
+  await box.fill(text);
+  await expect(box).toHaveValue(text);
+  await box.press("Enter");
+  await expect(box).toHaveValue("");
+}
+
+async function idle(page: Page) {
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+}
+
+function indicator(page: Page) {
+  return page.getByRole("status", { name: /^Context:/ });
+}
+
+test("the composer shows the context left, and an estimate after a compaction", async ({
+  page,
+}) => {
+  await signUp(page);
+  await write(page, "Hello\n^usage 150000");
+  await expect(replies(page).last()).toContainText("I have read 1 message,");
+  await expect(indicator(page)).toHaveText("50k free");
+  await expect(indicator(page)).toHaveAccessibleName("Context: 50k free, 150k of 200k used");
+  await idle(page);
+  await write(page, "Second\n^usage 150000");
+  await expect(replies(page).last()).toContainText("I have read 2 messages,");
+  await idle(page);
+
+  await write(page, "/compact");
+  await expect(page.getByRole("group", { name: "Compaction" })).toBeVisible();
+  await idle(page);
+  // The estimate stays until the next reply measures it.
+  await expect(indicator(page)).toBeVisible();
+  await write(page, "Again");
+  await expect(replies(page).last()).toContainText("I have read");
+  await expect(indicator(page)).toHaveText("200k free");
+});
+
+test("a model whose window is not known shows no context", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("button", { name: "Switch space" }).click();
+  await page.getByRole("menuitem", { name: "Organization settings" }).click();
+  await page
+    .getByRole("navigation", { name: "Organization settings" })
+    .getByRole("link", { name: "Model providers" })
+    .click();
+  await page.getByRole("button", { name: "Add provider" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("option", { name: /^Anthropic ·/ }).click();
+  await dialog.getByLabel("API key").fill("sk-ant-demo-1234");
+  await dialog.getByRole("button", { name: "Add key" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Connected");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/s\/[^/]+$/);
+
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "Echo Mini", exact: true }).click();
+  await write(page, "Hello\n^usage 150000");
+  await expect(replies(page).last()).toContainText("I have read 1 message,");
+  await idle(page);
+  await expect(indicator(page)).toHaveCount(0);
+});

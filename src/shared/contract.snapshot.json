@@ -7914,6 +7914,16 @@
               "type": "null"
             }
           ]
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "threads/rows.ts#threadContextSchema"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -7933,7 +7943,8 @@
         "newFrom",
         "earlierUnread",
         "waiting",
-        "run"
+        "run",
+        "context"
       ]
     },
     "threads/detail.ts#threadHeadSchema": {
@@ -9376,6 +9387,11 @@
                 },
                 "usage": {
                   "$ref": "threads/events.ts#usageSchema"
+                },
+                "contextWindow": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
@@ -12268,6 +12284,16 @@
             }
           ]
         },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "threads/rows.ts#threadContextSchema"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "reset": {
           "type": "object",
           "properties": {
@@ -12309,7 +12335,8 @@
         "seq",
         "rows",
         "waiting",
-        "run"
+        "run",
+        "context"
       ]
     },
     "threads/rows.ts#rowVersionsSchema": {
@@ -14375,6 +14402,51 @@
         "id",
         "createdAt",
         "waiting"
+      ]
+    },
+    "threads/rows.ts#threadContextSchema": {
+      "$id": "threads/rows.ts#threadContextSchema",
+      "type": "object",
+      "properties": {
+        "used": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "window": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "free": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "warning",
+            "critical"
+          ]
+        },
+        "compact": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "used",
+        "window",
+        "free",
+        "percent",
+        "level",
+        "compact"
       ]
     },
     "threads/rows.ts#toolActionSchema": {

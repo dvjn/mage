@@ -71,6 +71,7 @@ import { createHostAdapters } from "@/server/models/hosts.ts";
 import {
   createFakeCatalogs,
   createFakeGateway,
+  ECHO_WINDOW,
   FAKE_MODEL_REF,
 } from "@/server/models/hosts/fake-gateway.ts";
 import { createClaudeOAuth } from "@/server/models/hosts/anthropic-claude.ts";
@@ -1013,9 +1014,15 @@ function fakeRunModels(
         used: fakeModel,
         effort: own.effort,
       },
-    open: () =>
-      Promise.resolve({
+    // With the window of the model the ref names, as its host lists it; the stand-in's own is Echo.
+    open: async (orgId, ref) => {
+      const contextWindow =
+        ref === FAKE_MODEL_REF
+          ? ECHO_WINDOW
+          : (await models.open(orgId, ref).catch(() => null))?.contextWindow;
+      return {
         images: true,
+        ...(contextWindow && { contextWindow }),
         stream: async function* (request, signal) {
           yield* fakeGateway.stream(
             { access: "", accountId: null },
@@ -1023,6 +1030,7 @@ function fakeRunModels(
             signal,
           );
         },
-      }),
+      };
+    },
   };
 }

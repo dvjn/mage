@@ -231,7 +231,7 @@ export function Composer({
           />
         </PromptInputBody>
         <PromptInputFooter>
-          <PromptInputTools>{tools}</PromptInputTools>
+          <PromptInputTools className="flex-1">{tools}</PromptInputTools>
           <ButtonGroup>
             {running && (
               <InputGroupButton

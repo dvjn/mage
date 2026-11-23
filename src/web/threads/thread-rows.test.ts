@@ -66,6 +66,7 @@ function detail(rows: ShownRow[], before: number | null, lastEventSeq = 0): Thre
     earlierUnread: 0,
     waiting: [],
     run: null,
+    context: null,
   };
 }
 
@@ -96,7 +97,13 @@ describe("withUpdate", () => {
     const shown = detail(range(0, 3), null);
     const run = { id: "run", createdAt: "2026-11-01T00:00:00.000Z", waiting: null };
 
-    const updated = withUpdate(shown, { seq: 7, rows: [row(3, 7)], waiting: [], run });
+    const updated = withUpdate(shown, {
+      seq: 7,
+      rows: [row(3, 7)],
+      waiting: [],
+      run,
+      context: null,
+    });
 
     expect(orders(updated.rows)).toEqual([0, 1, 2, 3]);
     expect(updated.run).toEqual(run);
@@ -184,6 +191,7 @@ describe("the calls above the rows", () => {
       callers: [script],
       waiting: [],
       run: null,
+      context: null,
     });
     const shown = rowsWithCallers(live.rows, live.callers);
     expect(shown.map((one) => one.id)).toEqual(["script", "a", "b"]);
@@ -197,6 +205,7 @@ describe("the calls above the rows", () => {
       rows: [{ ...script, seq: 103, state: "completed" }],
       waiting: [],
       run: null,
+      context: null,
     });
     expect(ended.callers?.[0]).toMatchObject({ id: "script", state: "completed" });
     expect(ended.rows.map((one) => one.id)).toEqual(["a", "b"]);

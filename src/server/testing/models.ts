@@ -30,6 +30,8 @@ interface Providers {
   plain: Set<string>;
   // Refs of models their list says take images.
   seeing: Set<string>;
+  // The context window each lists, by ref; none where not given.
+  windows: Map<string, number>;
   off: string[];
   // The name each key connection goes by, by its prefix; a key without one goes by its host's.
   labels: Record<string, string | null>;
@@ -72,6 +74,7 @@ export function standInModels(options: {
       listed: ["codex/gpt-big"],
       plain: new Set(),
       seeing: new Set(),
+      windows: new Map(),
       off: [],
       labels: {},
       defaultModel: null,
@@ -101,6 +104,7 @@ export function standInModels(options: {
           name: idOf(ref),
           reasoning: !state.plain.has(ref),
           ...(state.seeing.has(ref) && { images: true }),
+          ...(state.windows.has(ref) && { contextWindow: state.windows.get(ref)! }),
         })),
   };
   const gateway: ModelGateway = {
@@ -242,6 +246,11 @@ export function standInModels(options: {
       async seeing(refs: readonly string[]) {
         for (const ref of refs) state.seeing.add(ref);
         state.listed = [...state.listed, ...refs.filter((ref) => !state.listed.includes(ref))];
+        await settle();
+      },
+      // Listed with these context windows, by ref.
+      async windows(windows: Record<string, number>) {
+        for (const [ref, size] of Object.entries(windows)) state.windows.set(ref, size);
         await settle();
       },
       // Exactly these are turned off.

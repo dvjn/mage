@@ -255,6 +255,7 @@
   "waitingMessages": [],
   "waitingNotices": [],
   "run": null,
+  "context": null,
   "usage": {
     "inputTokens": 5360,
     "outputTokens": 490

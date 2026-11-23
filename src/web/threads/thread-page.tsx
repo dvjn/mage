@@ -94,6 +94,7 @@ import {
 } from "@/web/threads/transcript/row-history";
 import { ActivityTray, type TrayGroup, OpenTrayContext } from "@/web/threads/activity-tray";
 import { Composer, WaitingTray, RunStatus } from "@/web/threads/thread-composer";
+import { ContextIndicator } from "@/web/threads/context-indicator";
 import { rowsWithCallers, withEarlier, withLatestPage } from "@/web/threads/thread-rows";
 import { EarlierUnread } from "@/web/threads/transcript/earlier-unread";
 import { AgentStarting } from "@/web/threads/transcript/agent-starting";
@@ -878,26 +879,29 @@ export function ThreadPage() {
                     commands={can?.post ? commands.data : undefined}
                     onConnected={() => commands.refetch()}
                     tools={
-                      // A guest uses the model the thread's space chose.
-                      !guest && (
-                        <ThreadPickers
-                          models={models.data?.models ?? []}
-                          loading={models.isPending}
-                          model={thread?.model ?? null}
-                          effort={thread?.effort ?? null}
-                          defaults={detail.data?.defaults}
-                          used={
-                            detail.data?.model?.used && {
-                              ...detail.data.model.used,
-                              effort: detail.data.model.effort,
+                      <>
+                        {/* A guest uses the model the thread's space chose. */}
+                        {!guest && (
+                          <ThreadPickers
+                            models={models.data?.models ?? []}
+                            loading={models.isPending}
+                            model={thread?.model ?? null}
+                            effort={thread?.effort ?? null}
+                            defaults={detail.data?.defaults}
+                            used={
+                              detail.data?.model?.used && {
+                                ...detail.data.model.used,
+                                effort: detail.data.model.effort,
+                              }
                             }
-                          }
-                          onModel={(ref) => change({ model: ref })}
-                          onEffort={(effort) => change({ effort })}
-                          open={picking}
-                          onOpenChange={setPicking}
-                        />
-                      )
+                            onModel={(ref) => change({ model: ref })}
+                            onEffort={(effort) => change({ effort })}
+                            open={picking}
+                            onOpenChange={setPicking}
+                          />
+                        )}
+                        {detail.data?.context && <ContextIndicator context={detail.data.context} />}
+                      </>
                     }
                   />
                 )}

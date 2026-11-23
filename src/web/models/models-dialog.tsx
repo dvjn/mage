@@ -27,13 +27,7 @@ import { SettingsSwitch } from "@/web/shell/settings-switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/web/components/ui/tooltip";
 import { useConnectionModels } from "@/web/models/mutations";
 import { connectionModelsQuery } from "@/web/models/queries";
-
-// "128K", "1M": how many tokens a model reads.
-function contextSize(tokens: number) {
-  return tokens >= 1_000_000
-    ? `${Math.round(tokens / 100_000) / 10}M`
-    : `${Math.round(tokens / 1000)}K`;
-}
+import { tokensLabel } from "@/shared/tokens.ts";
 
 export function ModelsDialog({
   connection,
@@ -160,7 +154,7 @@ export function ModelsDialog({
                           {model.orgDefault && <Badge variant="secondary">Default</Badge>}
                           {model.reasoning && <Badge variant="outline">Thinks</Badge>}
                           {model.contextWindow && (
-                            <Badge variant="outline">{contextSize(model.contextWindow)}</Badge>
+                            <Badge variant="outline">{tokensLabel(model.contextWindow)}</Badge>
                           )}
                         </span>
                         <span className="truncate font-mono text-xs text-muted-foreground">

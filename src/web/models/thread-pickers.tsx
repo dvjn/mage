@@ -13,9 +13,9 @@ import { modelName } from "@/web/models/default-fields";
 import { EFFORT_LABELS, EffortPicker } from "@/web/models/effort-picker";
 import { fallbackReason, ModelPicker, useMissingModel } from "@/web/models/model-picker";
 
-// The two triggers' text, alike whatever they show.
+// The two triggers' text, alike whatever they show; they narrow before what follows them in the row.
 const TRIGGER =
-  "font-medium text-muted-foreground data-placeholder:text-muted-foreground hover:text-foreground hover:data-placeholder:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:data-placeholder:text-foreground";
+  "min-w-16 shrink font-medium text-muted-foreground data-placeholder:text-muted-foreground hover:text-foreground hover:data-placeholder:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:data-placeholder:text-foreground";
 
 export function ThreadPickers({
   models,
@@ -107,7 +107,7 @@ export function ThreadPickers({
       ) : (
         <WithTooltip label="This model doesn't think">
           {/* A disabled control takes no pointer, so its wrapper holds the tooltip. */}
-          <span className="inline-flex" tabIndex={0}>
+          <span className="inline-flex min-w-16 shrink" tabIndex={0}>
             {effortPicker}
           </span>
         </WithTooltip>

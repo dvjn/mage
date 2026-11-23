@@ -10,6 +10,7 @@ import {
   callersSchema,
   shownRowSchema,
   shownRunSchema,
+  threadContextSchema,
   waitingRowSchema,
 } from "@/shared/threads/rows.ts";
 import { effortSchema, threadSchema } from "@/shared/threads/thread.ts";
@@ -121,6 +122,8 @@ export const threadDetailSchema = threadHeadSchema.extend({
   // notices alike, each as the row it will show as.
   waiting: z.array(waitingRowSchema),
   run: shownRunSchema.nullable(),
+  // How full the model's context is; null while that is not known.
+  context: threadContextSchema.nullable(),
 });
 
 export type ThreadDetail = z.infer<typeof threadDetailSchema>;

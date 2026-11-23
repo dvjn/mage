@@ -368,6 +368,20 @@ export const shownRunSchema = z.object({
 
 export type ShownRun = z.infer<typeof shownRunSchema>;
 
+// How full the model's context is, as the reader sees it: the tokens the last request took of the
+// window of the model that took it, what is left and the share used, and how near the end that is;
+// and whether the reader may compact the thread now.
+export const threadContextSchema = z.object({
+  used: z.number().int().nonnegative(),
+  window: z.number().int().positive(),
+  free: z.number().int().nonnegative(),
+  percent: z.number().int().nonnegative(),
+  level: z.enum(["ok", "warning", "critical"]),
+  compact: z.boolean(),
+});
+
+export type ThreadContext = z.infer<typeof threadContextSchema>;
+
 // What the live stream sends as the thread's log grows, up to the event `seq`: the rows that
 // changed, whole, and what waits for the agent and the run as they now are.
 // Once another branch is current, the update starts it afresh: its rows are the branch's newest,
@@ -382,6 +396,7 @@ export const rowsUpdateSchema = z.object({
   callers: callersSchema,
   waiting: z.array(waitingRowSchema),
   run: shownRunSchema.nullable(),
+  context: threadContextSchema.nullable(),
   reset: z
     .object({
       branch: z.object({ id: z.string(), current: z.boolean() }),

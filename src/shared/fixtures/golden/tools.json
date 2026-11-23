@@ -806,6 +806,7 @@
   "waitingMessages": [],
   "waitingNotices": [],
   "run": null,
+  "context": null,
   "usage": {
     "inputTokens": 120,
     "outputTokens": 30

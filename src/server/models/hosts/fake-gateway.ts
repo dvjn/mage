@@ -18,6 +18,9 @@ import { PIECE_MS, type ScriptStep, scriptStep } from "./fake-script.ts";
 
 export const FAKE_MODEL_REF = "fake/echo";
 
+// How many tokens Echo reads.
+export const ECHO_WINDOW = 200_000;
+
 // A refusal as a provider's response with that status, sorted as one would be.
 function refusal(status: NonNullable<ScriptStep["status"]>) {
   const error = new APICallError({
@@ -72,9 +75,10 @@ export function createFakeGateway(): ModelGateway {
   };
 }
 
-// The stand-in's list for a host: Echo, which takes images, and Echo Mini, which does not, and, for
-// a host serving many makers, a model of another maker's by the ids that host gives, so their marks
-// show. A key must start with `sk-` and other secrets must not start with `wrong`.
+// The stand-in's list for a host: Echo, which takes images and whose context window is known, and
+// Echo Mini, which does neither, and, for a host serving many makers, a model of another maker's by
+// the ids that host gives, so their marks show. A key must start with `sk-` and other secrets must
+// not start with `wrong`.
 function fakeCatalog(host: HostId): Catalog {
   const many = !hostOf(host).maker;
   const others =
@@ -97,7 +101,7 @@ function fakeCatalog(host: HostId): Catalog {
         return Promise.reject(new Error("403 invalid credentials"));
       }
       return Promise.resolve([
-        { id: "echo", name: "Echo", reasoning: true, images: true },
+        { id: "echo", name: "Echo", reasoning: true, images: true, contextWindow: ECHO_WINDOW },
         { id: "echo-mini", name: "Echo Mini", reasoning: false, images: false },
         ...(many ? others : []),
       ]);

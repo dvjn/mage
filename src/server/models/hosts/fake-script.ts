@@ -12,6 +12,7 @@
 // - `^status <code> [retry-after=<seconds>] [<text>]` refuses the request as a provider does with
 //   that status, before any words.
 // - `^stall <ms>` waits that long before it starts.
+// - `^usage <tokens>` reports that many input tokens for each step taken for the message.
 // - `^drop` cuts the reply off after its words, as a lost connection does.
 // - `^prompt` says its system prompt and what it was given ahead of the conversation, a paragraph
 //   at a time, in place of its words.
@@ -33,6 +34,7 @@ const STATUS_LINE = new RegExp(
   String.raw`${LEAD}status[ \t]+(\d{3})(?:[ \t]+retry-after=(\d+))?(?:[ \t]+(.+))?$`,
   "m",
 );
+const USAGE_LINE = new RegExp(String.raw`${LEAD}usage[ \t]+(\d+)[ \t]*$`, "m");
 const STALL_LINE = new RegExp(String.raw`${LEAD}stall[ \t]+(\d+)[ \t]*$`, "m");
 const DROP_LINE = new RegExp(String.raw`${LEAD}drop[ \t]*$`, "m");
 const PROMPT_LINE = new RegExp(String.raw`${LEAD}prompt[ \t]*$`, "m");
@@ -111,6 +113,9 @@ export function scriptStep(request: ScriptRequest): ScriptStep {
   const search = nameOf(request.search);
   const last = messages.at(-1);
   const words = last?.role === "user" ? last.text : "";
+  const asked = messages.findLast(
+    (message): message is Extract<ModelMessage, { role: "user" }> => message.role === "user",
+  );
   const step: ScriptStep = {
     stall: Number(STALL_LINE.exec(words)?.[1] ?? 0),
     status: null,
@@ -119,7 +124,7 @@ export function scriptStep(request: ScriptRequest): ScriptStep {
     calls: [],
     fail: FAIL_LINE.exec(words)?.[1] ?? null,
     drop: DROP_LINE.test(words),
-    usage: { inputTokens: 10, outputTokens: 0 },
+    usage: { inputTokens: Number(USAGE_LINE.exec(asked?.text ?? "")?.[1] ?? 10), outputTokens: 0 },
   };
   const status = STATUS_LINE.exec(words);
   if (status) {
@@ -140,9 +145,6 @@ export function scriptStep(request: ScriptRequest): ScriptStep {
   }
   // Once shown what its calls gave back, it calls those of the newest message's lines it has not
   // called yet and is now offered.
-  const asked = messages.findLast(
-    (message): message is Extract<ModelMessage, { role: "user" }> => message.role === "user",
-  );
   const since = messages.slice(asked ? messages.lastIndexOf(asked) : 0);
   const called = since.flatMap((message) =>
     message.role === "assistant"

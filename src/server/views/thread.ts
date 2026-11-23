@@ -55,6 +55,8 @@ import type {
 import type { BranchHistory, Branches } from "@/server/threads/branches.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/threads/types.ts";
 import { rowActions } from "@/server/threads/history.ts";
+import { anythingToCompact } from "@/server/execution/compaction.ts";
+import { shownContext } from "@/server/execution/context-advisor.ts";
 import type { Transcripts } from "@/server/threads/transcripts.ts";
 
 import type { Needs } from "./needs.ts";
@@ -207,6 +209,11 @@ async function shownRun(
     ...(run.compacting && { compacting: true as const }),
     ...(trace && { trace }),
   };
+}
+
+// How full the model's context is, for a reader who may post in the thread or not.
+function contextFor(transcript: Transcript, canPost: boolean) {
+  return shownContext(transcript.context, canPost, anythingToCompact(transcript.rows));
 }
 
 // How many rows beyond the newest page a first read reaches back for what the reader has not seen:
@@ -814,6 +821,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
         earlierUnread: unreadBefore(transcript, from, start, principal.userId),
         waiting: current ? await shownWaiting(transcript, reader) : [],
         run: await shownRun(transcript, thread.id, runTrace, callWaitsFor),
+        context: contextFor(transcript, current && head.can.post),
       };
     },
 
@@ -931,6 +939,9 @@ export function createThreadViews(options: ThreadViewsOptions) {
         );
         const run = await shownRun(transcript, thread.id, runTrace, callWaitsFor);
         const waiting = await shownWaiting(transcript, reader);
+        // Read only for an update that is sent.
+        const contextNow = async () =>
+          contextFor(transcript, read.can("post") && !(await retired(thread)));
         // Another branch made current starts afresh from its newest rows.
         if (thread.currentBranchId !== branch) {
           branch = thread.currentBranchId;
@@ -954,6 +965,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
               ...(await callersOf(fold, transcript, indexes, reader)),
               waiting,
               run,
+              context: await contextNow(),
               reset: { branch: { id: branch, current: true }, before: start > 0 ? start : null },
             },
           });
@@ -985,7 +997,10 @@ export function createThreadViews(options: ThreadViewsOptions) {
         last = Math.max(last, fold.last);
         // A call new here comes with the calls above it, which the reader may not have read yet.
         const callers = await callersOf(fold, transcript, sent, reader);
-        to({ kind: "rows", update: { seq: last, rows, ...callers, waiting, run } });
+        to({
+          kind: "rows",
+          update: { seq: last, rows, ...callers, waiting, run, context: await contextNow() },
+        });
       }
       // What was sent already is skipped; a piece wholly sent still tells the progress.
       function sendOutput(chunk: LiveChunk, to: (item: ThreadFollowItem) => void = deliver) {

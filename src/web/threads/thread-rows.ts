@@ -67,7 +67,8 @@ export function rowsWithCallers(rows: ShownRow[], callers: readonly ToolRow[] | 
   return [...apart, ...rows].sort((a, b) => a.order - b.order);
 }
 
-// The detail with what the live stream sent: the changed rows, the waiting messages and the run,
+// The detail with what the live stream sent: the changed rows, the waiting messages, the run and
+// the context,
 // and the newest event it reaches; or, once another branch is current, its rows in place of all.
 export function withUpdate(detail: ThreadDetail, update: RowsUpdate): ThreadDetail {
   const lastEventSeq = Math.max(detail.thread.lastEventSeq, update.seq);
@@ -85,6 +86,7 @@ export function withUpdate(detail: ThreadDetail, update: RowsUpdate): ThreadDeta
     }),
     waiting: update.waiting,
     run: update.run,
+    context: update.context,
   };
 }
 

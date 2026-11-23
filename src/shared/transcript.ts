@@ -314,9 +314,19 @@ export interface ViewRef {
   at: string;
 }
 
+// How full the model's context is: the tokens its last request took, input and output, or after a
+// compaction an estimate of what the next one takes, of the window of the model that took it.
+export interface ContextUse {
+  used: number;
+  window: number;
+}
+
 export interface Transcript {
   rows: TranscriptRow[];
   run: ActiveRun | null;
+  // Null until a request to a model whose window is known completed, and again where what the
+  // agent reads changed with no request since.
+  context: ContextUse | null;
   // The tokens every model call in the thread used.
   usage: Usage;
   // Null until the agent first read the thread.
@@ -429,6 +439,7 @@ interface FoldState {
   run: ActiveRun | null;
   last: number;
   view: ViewRef | null;
+  context: ContextUse | null;
   usage: Usage;
   // Everyone who wrote or acted in the thread, by id, as events last named them.
   people: Map<string, Person>;
@@ -451,6 +462,7 @@ export function createFold(from?: FoldState): TranscriptFold {
     run: null,
     last: 0,
     view: null,
+    context: null,
     usage: { inputTokens: 0, outputTokens: 0 },
     people: new Map(),
     compacting: new Set(),
@@ -458,7 +470,7 @@ export function createFold(from?: FoldState): TranscriptFold {
   const { rows, indexOf, changed, touchedAt, turns, waitingMessages, waitingNotices, silentRows } =
     state;
   const { replies, calls, usage, people, compacting } = state;
-  let { run, last, view } = state;
+  let { run, last, view, context } = state;
   const personOf = (userId: string): Person =>
     people.get(userId) ?? { kind: "user", userId, name: null, former: true };
 
@@ -635,6 +647,9 @@ export function createFold(from?: FoldState): TranscriptFold {
         if (event.data.usage) {
           reply.usage = event.data.usage;
           addUsage(usage, event.data.usage);
+          const { inputTokens, outputTokens } = event.data.usage;
+          const window = event.data.contextWindow;
+          context = window ? { used: inputTokens + outputTokens, window } : null;
         }
         touch(reply.id);
         break;
@@ -780,6 +795,15 @@ export function createFold(from?: FoldState): TranscriptFold {
         if (used) {
           addUsage(usage, used);
         }
+        // The use measured last, less what the summary is thought to save; the prompt and tools
+        // still count.
+        if (context) {
+          const after = tokensAfter ?? 0;
+          context = {
+            ...context,
+            used: Math.max(after, context.used - Math.max(0, tokensBefore - after)),
+          };
+        }
         break;
       }
       case "agent.viewed":
@@ -799,7 +823,10 @@ export function createFold(from?: FoldState): TranscriptFold {
         if (run?.id === event.data.runId) run = null;
         break;
       case "branch.started":
-        if (event.data.kind === "restore") endAt(event.data.rowId);
+        if (event.data.kind === "restore") {
+          endAt(event.data.rowId);
+          context = null;
+        }
         settle(touch, event.data.keep);
         if (event.data.kind === "restore") {
           push({
@@ -814,6 +841,8 @@ export function createFold(from?: FoldState): TranscriptFold {
       case "thread.forked": {
         settle(touch);
         const { threadId, rowId, title, summary } = event.data;
+        // Started from a summary, it reads less than the thread it came from.
+        if (summary) context = null;
         push({
           kind: "fork",
           id: event.id,
@@ -891,7 +920,7 @@ export function createFold(from?: FoldState): TranscriptFold {
             (call) => call.runId === runId && !call.background && call.state === "waiting",
           )?.id ?? null;
       }
-      return { rows, run, usage, view };
+      return { rows, run, context, usage, view };
     },
 
     waiting() {
@@ -916,7 +945,7 @@ export function createFold(from?: FoldState): TranscriptFold {
 
     fork() {
       // One copy of everything, so rows the maps hold stay the rows the list holds.
-      return createFold(structuredClone({ ...state, run, last, view }));
+      return createFold(structuredClone({ ...state, run, last, view, context }));
     },
   };
 }

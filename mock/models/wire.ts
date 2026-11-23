@@ -27,7 +27,7 @@ export interface Frame {
 // Writes one reply as a protocol's events; it keeps what it has opened, so each call closes what the
 // one before left open.
 export interface Encoder {
-  start(): Frame[];
+  start(usage: ScriptStep["usage"]): Frame[];
   reasoning(piece: string): Frame[];
   text(piece: string): Frame[];
   // A failure inside the stream; a protocol with no event for one has its stream fail instead.
@@ -144,7 +144,7 @@ export async function reply(
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (frames: Frame[]) => frames.forEach((frame) => controller.enqueue(sse(frame)));
-      send(write.start());
+      send(write.start(step.usage));
       for (const piece of step.reasoning) {
         await wait(options.pieceMs, signal);
         send(write.reasoning(piece));

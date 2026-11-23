@@ -313,13 +313,15 @@ export const eventDataSchemas = {
     effort: effortSchema.optional(),
   }),
   // The reply begun as messageId ended with this content, and the tokens the model step that
-  // wrote it used when it finished.
+  // wrote it used when it finished, with the context window of the model that took the step, where
+  // known.
   "message.completed": z.object({
     messageId: z.string(),
     runId: z.string(),
     parts: z.array(replyPartSchema),
     status: replyStatusSchema,
     usage: usageSchema.optional(),
+    contextWindow: z.number().int().positive().optional(),
   }),
   // Someone's message woke the agent.
   "run.created": z.object({
