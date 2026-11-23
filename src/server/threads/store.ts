@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { ulid } from "ulid";
 
 import type { Db } from "@/server/db/db.ts";
@@ -332,6 +345,33 @@ export function createThreadStore(db: Db): ThreadStore {
         changes: new Map((row.changes ?? []).map(({ id, stamp }) => [id, stamp])),
         at: new Date(row.at),
       };
+    },
+
+    async lastMessageTexts(threadIds) {
+      if (threadIds.length === 0) return new Map();
+      const rows = await db
+        .select({ id: thread.id, text: thread.lastMessageText })
+        .from(thread)
+        .where(and(inArray(thread.id, threadIds), isNotNull(thread.lastMessageText)));
+      return new Map(rows.map((row) => [row.id, row.text!]));
+    },
+
+    async writtenSince(events, since) {
+      if (events.length === 0) return new Set();
+      const rows = await db
+        .select({ threadId: threadEvent.threadId, seq: threadEvent.seq })
+        .from(threadEvent)
+        .where(
+          and(
+            or(
+              ...events.map(({ threadId, seq }) =>
+                and(eq(threadEvent.threadId, threadId), eq(threadEvent.seq, seq)),
+              ),
+            ),
+            gte(threadEvent.createdAt, since),
+          ),
+        );
+      return new Set(rows.map(({ threadId, seq }) => `${threadId}:${seq}`));
     },
 
     async findAll(ids) {

@@ -8,6 +8,7 @@ import { activityListSchema } from "./jobs.ts";
 import { taskListSchema } from "./tasks.ts";
 import { threadHeadSchema } from "./threads/detail.ts";
 import { deltaBatchSchema, liveChunkSchema } from "./threads/events.ts";
+import { popupSchema } from "./threads/list-feed.ts";
 import { threadListItemSchema } from "./threads/list.ts";
 import { rowsUpdateSchema } from "./threads/rows.ts";
 
@@ -32,7 +33,11 @@ export const STREAMS = {
   feed: {
     path: "/v1/threads/feed",
     events: {
-      thread: z.object({ thread: threadListItemSchema, shared: z.boolean() }),
+      thread: z.object({
+        thread: threadListItemSchema,
+        shared: z.boolean(),
+        popup: popupSchema.optional(),
+      }),
       "thread-read": z.object({ threadId: z.string(), seq: z.number() }),
       "thread-gone": z.object({ threadId: z.string() }),
     },

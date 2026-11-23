@@ -4,11 +4,13 @@
 // counts; a shared one is changed in the shared list, which
 // is read again when it lacks the thread; the pages of tables of threads it is in are read again. How far they saw a thread, here or on another device,
 // clears what was new, and a thread gone for them leaves every list. After the stream was lost the
-// lists are read again, as they are once the app is back online; offline it does not follow.
+// lists are read again, as they are once the app is back online; offline it does not follow. A
+// change the feed marks as newly reaching the person pops up in the browser.
 // Reading a thread records how far it was seen, at once in the lists here.
 // The open thread is marked seen as it opens and as new events arrive while it is in view.
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef } from "react";
 
 import type { SharedThread } from "@/shared/guests.ts";
@@ -19,10 +21,12 @@ import {
   threadListItemSchema,
   type ThreadSidebar,
 } from "@/shared/threads/list.ts";
+import { popupSchema } from "@/shared/threads/list-feed.ts";
 import { apiClient } from "@/web/api/api-client";
 import { sharedThreadsQuery } from "@/web/guests/queries";
 import { checkServer, useOnline } from "@/web/lib/online";
 import { tabOrg } from "@/web/lib/org-tab";
+import { listenForPopups, showPopup } from "@/web/threads/popups";
 import { spaceThreadsQuery, threadQuery } from "@/web/threads/queries";
 
 type Listed = { id: string; updatedAt: string; standing: ThreadStanding; status: ThreadStatus };
@@ -137,8 +141,10 @@ function patchThread(queryClient: QueryClient, thread: ThreadListItem, shared: b
 // Follows the feed while the signed-in app is open.
 export function useThreadLists() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const online = useOnline();
   const wasOffline = useRef(false);
+  useEffect(() => listenForPopups(), []);
   useEffect(() => {
     // Offline there is nothing to follow; back online, the lists are read again.
     if (!online) {
@@ -164,9 +170,20 @@ export function useThreadLists() {
       rereadLists(queryClient);
     });
     source.addEventListener("thread", (message) => {
-      const body = JSON.parse(message.data as string) as { thread: unknown; shared: boolean };
+      const body = JSON.parse(message.data as string) as {
+        thread: unknown;
+        shared: boolean;
+        popup?: unknown;
+      };
       const thread = threadListItemSchema.safeParse(body.thread);
-      if (thread.success) patchThread(queryClient, thread.data, body.shared);
+      if (!thread.success) return;
+      patchThread(queryClient, thread.data, body.shared);
+      const popup = popupSchema.safeParse(body.popup);
+      if (popup.success) {
+        void showPopup(thread.data, popup.data, (threadId) =>
+          navigate({ to: "/t/$threadId", params: { threadId } }),
+        );
+      }
     });
     source.addEventListener("thread-read", (message) => {
       const { threadId, seq } = JSON.parse(message.data as string) as {
@@ -184,7 +201,7 @@ export function useThreadLists() {
       void queryClient.invalidateQueries(threadPages);
     });
     return () => source.close();
-  }, [queryClient, online]);
+  }, [queryClient, navigate, online]);
 }
 
 // How long new events wait to be marked seen, so a reply as it streams is told once.

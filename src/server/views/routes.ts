@@ -200,7 +200,11 @@ export function viewRoutes(options: {
               item.kind === "thread"
                 ? stream.writeSSE({
                     event: "thread",
-                    data: JSON.stringify({ thread: item.thread, shared: item.shared }),
+                    data: JSON.stringify({
+                      thread: item.thread,
+                      shared: item.shared,
+                      ...(item.popup && { popup: item.popup }),
+                    }),
                   })
                 : item.kind === "read"
                   ? stream.writeSSE({

@@ -183,6 +183,10 @@ export interface ThreadStore {
   sidebar(reader: string, spaceId: string, limit: number): Promise<SidebarThreads>;
   // The facts of each of the threads named that has any events.
   facts(threadIds: string[]): Promise<Map<string, ThreadFacts>>;
+  // The text of the newest message on the current branch of each of the threads named that has one.
+  lastMessageTexts(threadIds: string[]): Promise<Map<string, string>>;
+  // Those of the events named, by thread and seq, written at or after the time, as `id:seq`.
+  writtenSince(events: { threadId: string; seq: number }[], since: Date): Promise<Set<string>>;
   // Who has written in each of the threads named that anyone has.
   writers(threadIds: string[]): Promise<Map<string, ThreadWriters>>;
   // Threads in the spaces whose titles contain the text, ignoring case, most recently active first,

@@ -1,11 +1,13 @@
 // The signed-in app: the sidebar beside the current page, open or collapsed as it was last left,
-// and the thread search and the keyboard shortcuts dialog over both. It follows the person's feed to keep thread lists current, and
-// badges the tab's icon while a thread needs them.
+// and the thread search and the keyboard shortcuts dialog over both. It follows the person's feed
+// to keep thread lists current, and badges the tab's icon while a thread needs them. Until the
+// browser was asked, a row above the page offers pop-ups.
 
 import { Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { AppSidebar } from "@/web/app/app-sidebar";
+import { PopupBanner } from "@/web/shell/popup-banner";
 import { ShortcutsHelpProvider } from "@/web/shell/shortcuts-help";
 import { ThreadSearchProvider } from "@/web/threads/thread-search";
 import { SidebarInset, SidebarProvider } from "@/web/components/ui/sidebar";
@@ -37,6 +39,7 @@ export function AppShell() {
         <SidebarProvider defaultOpen={sidebarWasOpen()} className="h-svh">
           <AppSidebar />
           <SidebarInset className="min-h-0 overflow-y-auto">
+            <PopupBanner />
             <Outlet />
           </SidebarInset>
           <TabMarker />

@@ -10679,6 +10679,9 @@
             },
             "shared": {
               "type": "boolean"
+            },
+            "popup": {
+              "$ref": "threads/list-feed.ts#popupSchema"
             }
           },
           "required": [
@@ -10725,6 +10728,22 @@
             "threadId"
           ]
         }
+      ]
+    },
+    "threads/list-feed.ts#popupSchema": {
+      "$id": "threads/list-feed.ts#popupSchema",
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "string"
+        },
+        "line": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "line"
       ]
     },
     "threads/list.ts#listedSubagentSchema": {
@@ -15639,6 +15658,9 @@
         },
         "shared": {
           "type": "boolean"
+        },
+        "popup": {
+          "$ref": "threads/list-feed.ts#popupSchema"
         }
       },
       "required": [

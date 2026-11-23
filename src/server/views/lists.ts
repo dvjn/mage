@@ -20,7 +20,7 @@ import type { Access, ThreadAccess } from "@/server/access/access.ts";
 import type { SharedThread } from "@/shared/guests.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
 import { statusOf, type ThreadShow, type ThreadStatus } from "@/shared/thread-status.ts";
-import type { ListChange } from "@/shared/threads/list-feed.ts";
+import type { ListChange, Popup } from "@/shared/threads/list-feed.ts";
 import {
   type ListedSubagent,
   type ThreadStanding,
@@ -47,6 +47,16 @@ import { threadSummary } from "@/server/threads/threads.ts";
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Levels } from "./levels.ts";
+import {
+  isNewer,
+  latest,
+  marksOf,
+  popupLine,
+  type PopupMarks,
+  popupTag,
+  type Reached,
+  reached,
+} from "./popups.ts";
 import type { Reads } from "./reads.ts";
 
 export interface ListsOptions {
@@ -554,6 +564,49 @@ export function createLists(options: ListsOptions) {
           heldAtMost: WRITE_HELD_MS,
         })
       ).at;
+      // The events each thread told named, whether or not they reached them, so a pop-up marks only
+      // an event newer than any told of before: not one that reaches them only now, as when they
+      // follow the thread. A thread not told before marks an event written since the feed opened.
+      const told = new Map<string, PopupMarks>();
+      const openedAt = now();
+      // The changes among those told that newly reach them, with what their pop-ups say.
+      async function popupsOf(changes: readonly ListChange[]) {
+        const items = new Map(
+          changes.flatMap((change) =>
+            change.kind === "thread" ? [[change.thread.id, change.thread] as const] : [],
+          ),
+        );
+        const marked = new Map<string, Reached>();
+        const unknown: { item: ThreadListItem; event: Reached }[] = [];
+        for (const item of items.values()) {
+          const event = reached(item);
+          const before = told.get(item.id);
+          if (event && before && isNewer(event, before)) marked.set(item.id, event);
+          else if (event && !before) unknown.push({ item, event });
+          told.set(item.id, before ? latest(before, marksOf(item)) : marksOf(item));
+        }
+        const written = await threads.writtenSince(
+          unknown.flatMap(({ item, event }) =>
+            event.kind === "waiting" ? [] : [{ threadId: item.id, seq: event.mark }],
+          ),
+          openedAt,
+        );
+        for (const { item, event } of unknown) {
+          const fresh =
+            event.kind === "waiting"
+              ? Date.parse(event.mark) >= openedAt.getTime()
+              : written.has(`${item.id}:${event.mark}`);
+          if (fresh) marked.set(item.id, event);
+        }
+        const unread = [...marked].flatMap(([id, event]) => (event.kind === "unread" ? [id] : []));
+        const texts = await threads.lastMessageTexts(unread);
+        return new Map(
+          [...marked].map(([id, event]): [string, Popup] => [
+            id,
+            { tag: popupTag(id, event), line: popupLine(items.get(id)!, texts.get(id) ?? null) },
+          ]),
+        );
+      }
       // What is delivered is worked out one thing at a time, in the order it came.
       let turn: Promise<void> = Promise.resolve();
       const later = (work: () => Promise<void>) => {
@@ -565,19 +618,28 @@ export function createLists(options: ListsOptions) {
         const ids = [...pending];
         pending.clear();
         let items: Awaited<ReturnType<typeof feedItems>>;
+        let popups: Awaited<ReturnType<typeof popupsOf>>;
         try {
           items = await feedItems(principal, ids);
+          popups = await popupsOf([...items.values()].flatMap((item) => item ?? []));
         } catch (err) {
           // Told at the next flush, as the beat that found them does not find them again.
           for (const id of ids) pending.add(id);
           throw err;
         }
+        // One thread's pop-up goes with the first change that tells it.
+        const marked = new Set<string>();
         for (const id of ids) {
           const item = items.get(id);
           if (item) {
             known.add(id);
-            deliver(item);
+            const popup = item.kind === "thread" && popups.get(item.thread.id);
+            if (popup && !marked.has(item.thread.id)) {
+              marked.add(item.thread.id);
+              deliver({ ...item, popup });
+            } else deliver(item);
           } else if (known.delete(id)) {
+            told.delete(id);
             deliver({ kind: "gone", threadId: id });
           }
         }
@@ -602,6 +664,7 @@ export function createLists(options: ListsOptions) {
           pending.delete(threadId);
           later(async () => {
             // Its guests knew it from the start, or once it reached them; members see its space.
+            told.delete(threadId);
             const had =
               known.delete(threadId) || !!(await spaces.findVisible(principal, gone.spaceId));
             if (had) deliver({ kind: "gone", threadId });
