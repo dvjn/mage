@@ -34,3 +34,23 @@ export async function mapAsync<T, R>(
   for (const [index, item] of items.entries()) mapped.push(await map(item, index));
   return mapped;
 }
+
+// Work under one key runs one piece at a time, in the order asked; work under other keys does not
+// wait for it. Kept in this process only.
+export type Serial = <T>(key: string, work: () => Promise<T>) => Promise<T>;
+
+export function serialByKey(): Serial {
+  const tails = new Map<string, Promise<unknown>>();
+  return <T>(key: string, work: () => Promise<T>) => {
+    const result = (tails.get(key) ?? Promise.resolve()).then(work);
+    const tail = result.then(
+      () => {},
+      () => {},
+    );
+    tails.set(key, tail);
+    void tail.then(() => {
+      if (tails.get(key) === tail) tails.delete(key);
+    });
+    return result;
+  };
+}

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, test } from "vite-plus/test";
 
-import { asUser, outputBuffer, shellQuote, usernameFor } from "./command.ts";
+import { asUser, asUserScript, outputBuffer, shellQuote, usernameFor } from "./command.ts";
 
 function throughShell(word: string): string {
   return execFileSync("sh", ["-c", `printf '%s' ${word}`]).toString();
@@ -41,6 +41,32 @@ describe("running as a user", () => {
       "sudo -n -H -u ws-a -- timeout --signal=TERM --kill-after=5 120 " +
         `bash -c 'cd "$HOME" && exec bash -lc "$0"' 'echo '\\''hi'\\'''`,
     );
+  });
+});
+
+describe("running a script as a user", () => {
+  // The words the script is given, as bash would get them once sudo and timeout are past.
+  function argsReaching(args: string[]): string[] {
+    const command = asUserScript("ws-a", `printf '%s\\0' "$@"`, args, 30);
+    const prefix = "sudo -n -H -u ws-a -- timeout --signal=TERM --kill-after=5 30 ";
+    expect(command.startsWith(prefix)).toBe(true);
+    const out = execFileSync("sh", ["-c", command.slice(prefix.length)]).toString();
+    return out.split("\0").slice(0, -1);
+  }
+
+  test("passes each argument as one word, whatever it holds", () => {
+    const args = ["it's", "a b", "$HOME `id`", "line\nbreak", "-n", "--", ""];
+    expect(argsReaching(args)).toEqual(args);
+  });
+
+  test("reads no profile or rc file, and starts in the home", () => {
+    expect(asUserScript("ws-a", "true", [], 1)).toContain(
+      `bash --noprofile --norc -c 'cd "$HOME" && true' bash`,
+    );
+  });
+
+  test("refuses a name that is not one", () => {
+    expect(() => asUserScript("root; id", "true", [], 1)).toThrow();
   });
 });
 

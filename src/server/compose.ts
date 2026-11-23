@@ -362,6 +362,7 @@ export function compose(deps: ComposeDeps) {
       check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
       ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
       exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),
+      script: sync.outside("host file", hostAdapter.script.bind(hostAdapter)),
     },
     generateKeypair: ports.hostKeypairs ?? generateKeypair,
   });

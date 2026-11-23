@@ -5,12 +5,14 @@ import {
   type EnvironmentAdapter,
   type ExecResult,
   HostError,
+  type ScriptResult,
 } from "@/server/environments/adapter.ts";
 
 export const HOST_KEY = "ssh-ed25519 AAAAhost";
 
 // A stand-in for the machines: `plain` has no sudo, port 1 answers nothing, users are not made
-// while `failUsers` is set, and every command echoes what ran it.
+// while `failUsers` is set, every command echoes what ran it once `commandsWait` lets it, and the
+// server's scripts are answered by `onScript`, or end well having printed nothing.
 export function fakeHosts() {
   const state = {
     hostKey: HOST_KEY,
@@ -18,6 +20,17 @@ export function fakeHosts() {
     made: 0,
     failUsers: false,
     ran: [] as { as: string; command: string }[],
+    // What commands wait on before they answer.
+    commandsWait: null as Promise<void> | null,
+    scripts: [] as { as: string; args: readonly string[]; stdin?: string }[],
+    onScript: null as
+      | ((
+          as: string,
+          script: string,
+          args: readonly string[],
+          stdin: Buffer | undefined,
+        ) => Partial<ScriptResult>)
+      | null,
   };
   const adapter: EnvironmentAdapter = {
     check(target) {
@@ -41,10 +54,23 @@ export function fakeHosts() {
       state.users.add(username);
       return Promise.resolve({ home: `/home/${username}` });
     },
-    exec(_target, as, command, opts): Promise<ExecResult> {
+    async exec(_target, as, command, opts): Promise<ExecResult> {
       state.ran.push({ as, command });
+      await state.commandsWait;
       opts.onOutput?.(`${as}\n`);
-      return Promise.resolve({ exitCode: 3, output: `${as}\n`, cut: false, timedOut: false });
+      return { exitCode: 3, output: `${as}\n`, cut: false, timedOut: false };
+    },
+    script(_target, as, script, opts) {
+      const args = opts.args ?? [];
+      state.scripts.push({ as, args, ...(opts.stdin && { stdin: opts.stdin.toString() }) });
+      return Promise.resolve({
+        exitCode: 0,
+        stdout: Buffer.alloc(0),
+        stderr: "",
+        over: false,
+        timedOut: false,
+        ...state.onScript?.(as, script, args, opts.stdin),
+      });
     },
   };
   return { adapter, state };

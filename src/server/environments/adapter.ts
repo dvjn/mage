@@ -1,5 +1,6 @@
 // How the server works on a machine an org or a space added: checking it can log in, making a
-// thread's Unix user, and running a command as that user. One adapter per kind of machine.
+// thread's Unix user, and running a command or one of the server's own scripts as that user. One
+// adapter per kind of machine.
 
 export interface HostTarget {
   address: string;
@@ -34,6 +35,30 @@ export interface EnvironmentAdapter {
     command: string,
     opts: { timeoutMs: number; signal?: AbortSignal; onOutput?(text: string): void },
   ): Promise<ExecResult>;
+  // The server's own fixed script as the user, in its home: no login shell, nothing ended around
+  // it, its arguments passed as words, stdout kept apart from stderr up to a limit.
+  script(
+    target: HostTarget,
+    as: string,
+    script: string,
+    opts: {
+      args?: readonly string[];
+      stdin?: Buffer;
+      maxStdout: number;
+      timeoutMs: number;
+      signal?: AbortSignal;
+    },
+  ): Promise<ScriptResult>;
+}
+
+export interface ScriptResult {
+  exitCode: number | null;
+  stdout: Buffer;
+  // Its start, enough for a message.
+  stderr: string;
+  // Stdout went past the limit; what came after it was dropped.
+  over: boolean;
+  timedOut: boolean;
 }
 
 // A machine the adapter could not work on, with a short reason to show.

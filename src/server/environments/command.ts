@@ -41,6 +41,24 @@ export function asUser(username: string, command: string, timeoutSecs: number): 
   );
 }
 
+// Runs one of the server's own fixed scripts as the user, in its home, under a timeout; no profile
+// or rc file is read, so nothing but the script prints. What it works on comes as its arguments,
+// "$1" on, never in its text.
+export function asUserScript(
+  username: string,
+  script: string,
+  args: readonly string[],
+  timeoutSecs: number,
+): string {
+  const name = checked(username);
+  const secs = Math.max(1, Math.ceil(timeoutSecs));
+  return [
+    `sudo -n -H -u ${name} -- timeout --signal=TERM --kill-after=5 ${secs}`,
+    `bash --noprofile --norc -c ${shellQuote(`cd "$HOME" && ${script}`)} bash`,
+    ...args.map(shellQuote),
+  ].join(" ");
+}
+
 // Ends whatever the user still runs; workspace users run nothing else, and no other user is ever
 // sent this, as the login user's own session would end with it.
 export function killUser(username: string): string {

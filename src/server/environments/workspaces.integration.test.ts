@@ -5,7 +5,18 @@ import { fakeHosts, host, keypairs } from "@/server/testing/hosts.ts";
 import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY } from "@/server/testing/ssh.ts";
 import type { EnvironmentHost } from "@/shared/environments.ts";
 
-import { LIST_HOSTS, OPEN_WORKSPACE, SHELL } from "./workspaces.ts";
+import type { ToolContext } from "@/server/tools/registry.ts";
+
+import { SEARCH_SCRIPT, WHOLE_SCRIPT, WRITE_SCRIPT } from "./files.ts";
+import {
+  EDIT_FILE,
+  LIST_HOSTS,
+  OPEN_WORKSPACE,
+  READ_FILE,
+  SEARCH_FILES,
+  SHELL,
+  WRITE_FILE,
+} from "./workspaces.ts";
 
 // A world whose space has hosts, each added and checked by Ada.
 async function hostsWorld() {
@@ -151,6 +162,128 @@ describe("the agent's workspace", () => {
   });
 });
 
+// Files in the stand-in hosts, as the file scripts would find and print them.
+function fakeFiles(fake: ReturnType<typeof fakeHosts>) {
+  const files = new Map<string, string>();
+  fake.state.onScript = (as, script, args, stdin) => {
+    const path = args[0]!.startsWith("/") ? args[0]! : `/home/${as}/${args[0]}`;
+    if (script === WRITE_SCRIPT) {
+      const made = !files.has(path);
+      files.set(path, stdin!.toString());
+      return { stdout: Buffer.from(`${made ? 1 : 0}\0${path}`) };
+    }
+    if (script === SEARCH_SCRIPT) {
+      const hits = [...files].filter(([, text]) => text.includes(args[1]!));
+      return hits.length > 0
+        ? { stdout: Buffer.from(hits.map(([at]) => `${at}:1:${files.get(at)!.trim()}\n`).join("")) }
+        : { exitCode: 1 };
+    }
+    const text = files.get(path);
+    if (text === undefined) return { exitCode: 3 };
+    if (script === WHOLE_SCRIPT) return { stdout: Buffer.from(`${path}\0${text}`) };
+    const lines = text.split("\n").filter(Boolean);
+    return { stdout: Buffer.from(`${path}\0${lines.length}\0${lines.join("\n")}\n`) };
+  };
+  return files;
+}
+
+describe("files in the agent's workspace", () => {
+  it("are read, written, edited and searched without asking, while commands still ask", async () => {
+    const w = await hostsWorld();
+    await w.addHost(host("build"));
+    const files = fakeFiles(w.fake);
+    await w.post(w.ada, "Write a note");
+    const [opened, wrote, edited, read, found, ran] = await agentCalls(
+      w,
+      [OPEN_WORKSPACE, { host: "build" }],
+      [WRITE_FILE, { path: "note.txt", content: "hello world\n" }],
+      [EDIT_FILE, { path: "note.txt", old_string: "world", new_string: "there" }],
+      [READ_FILE, { path: "note.txt" }],
+      [SEARCH_FILES, { pattern: "there" }],
+      [SHELL, { command: "cat note.txt" }],
+    );
+    const { user } = opened!.value as { user: string };
+    const path = `/home/${user}/note.txt`;
+    expect(wrote).toEqual({ ok: true, value: { path, bytes: 12, created: true } });
+    expect(edited).toEqual({ ok: true, value: { path, replacements: 1 } });
+    expect(files.get(path)).toBe("hello there\n");
+    expect(read).toEqual({
+      ok: true,
+      value: { path, content: "1\thello there", first_line: 1, total_lines: 1, truncated: false },
+    });
+    expect(found).toEqual({
+      ok: true,
+      value: { matches: [`${path}:1:hello there`], count: 1, truncated: false },
+    });
+    expect(ran).toMatchObject({ ok: true });
+    // Only the command waited, and by then every file call had run.
+    expect((await calls(w)).map((row) => [row.toolId, !!row.decision])).toEqual([
+      [OPEN_WORKSPACE, false],
+      [WRITE_FILE, false],
+      [EDIT_FILE, false],
+      [READ_FILE, false],
+      [SEARCH_FILES, false],
+      [SHELL, true],
+    ]);
+    expect(w.fake.state.scripts.every((script) => script.as === user)).toBe(true);
+  });
+
+  it("are refused with no workspace open, and an edit that finds nothing changes nothing", async () => {
+    const w = await hostsWorld();
+    await w.addHost(host("build"));
+    const files = fakeFiles(w.fake);
+    await w.post(w.ada, "Read it");
+    const [none, , missing, , unmatched] = await agentCalls(
+      w,
+      [READ_FILE, { path: "note.txt" }],
+      [OPEN_WORKSPACE, { host: "build" }],
+      [READ_FILE, { path: "note.txt" }],
+      [WRITE_FILE, { path: "note.txt", content: "a a\n" }],
+      [EDIT_FILE, { path: "note.txt", old_string: "a", new_string: "b" }],
+    );
+    expect(none).toMatchObject({ ok: false, error: expect.stringMatching(/open one first/) });
+    expect(missing).toEqual({ ok: false, error: "No file at note.txt." });
+    expect(unmatched).toEqual({
+      ok: false,
+      error: expect.stringMatching(/found 2 times in .*note\.txt; add surrounding lines/),
+    });
+    expect([...files.values()]).toEqual(["a a\n"]);
+  });
+
+  it("wait for a command running in the same workspace to end", async () => {
+    const w = await hostsWorld();
+    await w.addHost(host("build"));
+    fakeFiles(w.fake);
+    await w.post(w.ada, "Open it");
+    await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    const tools = w.environments.toolset().tools;
+    const tool = (name: string) => tools.find((spec) => spec.name === name)!;
+    const ctx = { threadId: w.threadId, named: (id: string) => id } as unknown as ToolContext;
+    let release!: () => void;
+    w.fake.state.commandsWait = new Promise((resolve) => (release = resolve));
+    const command = tool(SHELL).run({ command: "sleep 1" }, ctx);
+    await eventually(
+      () => w.fake.state.ran.length,
+      (ran) => ran === 1,
+    );
+    const reading = tool(READ_FILE).run({ path: "note.txt" }, ctx);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(w.fake.state.scripts).toEqual([]);
+    release();
+    await command;
+    expect(await reading).toEqual({ ok: false, error: "No file at note.txt." });
+    expect(w.fake.state.scripts).toHaveLength(1);
+  });
+});
+
+// The thread's tool rows, in order.
+async function calls(w: World) {
+  return (await w.detail()).rows.filter((row) => row.kind === "tool") as unknown as {
+    toolId: string;
+    decision?: unknown;
+  }[];
+}
+
 describe("the agent's workspace on a host that is not ready", () => {
   it("is not opened on a host not yet checked", async () => {
     const w = await hostsWorld();
@@ -217,15 +350,34 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
     expect(checked).toMatchObject({ status: "ready", error: null });
 
     await w.post(w.ada, "Who are you there?");
-    const [opened, ran] = await agentCalls(
+    const [opened, ran, wrote, edited, read, found] = await agentCalls(
       w,
       [OPEN_WORKSPACE, { host: "sshd" }],
       [SHELL, { command: "whoami && pwd" }],
+      [WRITE_FILE, { path: "src/app.ts", content: "export const greeting = 'hi';\n" }],
+      [EDIT_FILE, { path: "src/app.ts", old_string: "'hi'", new_string: "'hello'" }],
+      [READ_FILE, { path: "~/src/app.ts" }],
+      [SEARCH_FILES, { pattern: "greet", glob: "*.ts" }],
     );
     const { user, home } = opened!.value as { user: string; home: string };
     expect(ran).toEqual({
       ok: true,
       value: { exit_code: 0, output: `${user}\n${home}\n`, cut: false, timed_out: false },
+    });
+    const path = `${home}/src/app.ts`;
+    expect(wrote).toEqual({ ok: true, value: { path, bytes: 30, created: true } });
+    expect(edited).toEqual({ ok: true, value: { path, replacements: 1 } });
+    expect(read).toMatchObject({
+      ok: true,
+      value: { content: "1\texport const greeting = 'hello';" },
+    });
+    expect(found).toEqual({
+      ok: true,
+      value: {
+        matches: [`${path}:1:export const greeting = 'hello';`],
+        count: 1,
+        truncated: false,
+      },
     });
   });
 });

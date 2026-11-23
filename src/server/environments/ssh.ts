@@ -15,6 +15,7 @@ import {
   OUTPUT_LIMIT,
   TIMED_OUT,
   asUser,
+  asUserScript,
   ensureUserScript,
   killUser,
   outputBuffer,
@@ -84,6 +85,10 @@ interface Run {
   timeoutMs: number;
   signal?: AbortSignal;
   onOutput?(text: string): void;
+  // Written to the command, which then reads its end.
+  stdin?: Buffer;
+  // Bytes of stdout kept; what comes after is read and dropped.
+  maxStdout?: number;
 }
 
 // Runs a command on its own channel and waits for it to end, at most so long; what it prints and
@@ -106,10 +111,30 @@ function quietly(client: Client, command: string, waitMs = KILL_WAIT_MS): Promis
   });
 }
 
-// Runs one command on an open connection, stdout and stderr merged as they arrive; its stdout
-// alone is kept beside, for the server's own commands that print what they found.
-function run(client: Client, command: string, opts: Run): Promise<ExecResult & { stdout: string }> {
-  const stopped = { exitCode: null, output: "", cut: false, timedOut: false, stdout: "" };
+interface Ran extends ExecResult {
+  stdout: Buffer;
+  // Stdout went past its limit.
+  over: boolean;
+  stderr: string;
+}
+
+// How much of stderr is kept apart from the merged output.
+const STDERR_LIMIT = 4 * 1024;
+
+// Runs one command on an open connection, stdout and stderr merged as they arrive. Its stdout is
+// kept apart too, as bytes up to a limit, for the server's own commands that print what they
+// found, and the start of its stderr, for why they failed.
+function run(client: Client, command: string, opts: Run): Promise<Ran> {
+  const maxStdout = opts.maxStdout ?? OUTPUT_LIMIT;
+  const stopped = {
+    exitCode: null,
+    output: "",
+    cut: false,
+    timedOut: false,
+    stdout: Buffer.alloc(0),
+    over: false,
+    stderr: "",
+  };
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) return resolve(stopped);
     client.exec(command, (error, stream) => {
@@ -118,18 +143,34 @@ function run(client: Client, command: string, opts: Run): Promise<ExecResult & {
         return;
       }
       const buffer = outputBuffer();
-      let stdout = "";
+      const stdout: Buffer[] = [];
+      let kept = 0;
+      let over = false;
+      let stderr = "";
       let timedOut = false;
       let settled = false;
-      const take = (decoder: StringDecoder, out: boolean) => (chunk: Buffer) => {
-        const text = decoder.write(chunk);
+      const merge = (text: string) => {
         if (!text) return;
-        if (out && stdout.length < OUTPUT_LIMIT) stdout += text;
         buffer.push(text);
         opts.onOutput?.(text);
       };
-      stream.on("data", take(new StringDecoder("utf8"), true));
-      stream.stderr.on("data", take(new StringDecoder("utf8"), false));
+      const outText = new StringDecoder("utf8");
+      const errText = new StringDecoder("utf8");
+      stream.on("data", (chunk: Buffer) => {
+        const room = maxStdout - kept;
+        if (chunk.length > room) over = true;
+        if (room > 0) {
+          const part = chunk.subarray(0, room);
+          stdout.push(part);
+          kept += part.length;
+        }
+        merge(outText.write(chunk));
+      });
+      stream.stderr.on("data", (chunk: Buffer) => {
+        const text = errText.write(chunk);
+        if (stderr.length < STDERR_LIMIT) stderr += text.slice(0, STDERR_LIMIT - stderr.length);
+        merge(text);
+      });
       const finish = (exitCode: number | null) => {
         if (settled) return;
         settled = true;
@@ -139,7 +180,9 @@ function run(client: Client, command: string, opts: Run): Promise<ExecResult & {
           exitCode,
           ...buffer.result(),
           timedOut: timedOut || exitCode === TIMED_OUT,
-          stdout,
+          stdout: Buffer.concat(stdout),
+          over,
+          stderr,
         });
       };
       // Closes the channel; what it left running is the caller's to end.
@@ -152,6 +195,7 @@ function run(client: Client, command: string, opts: Run): Promise<ExecResult & {
         stop();
       }, opts.timeoutMs + GRACE_MS);
       stream.on("close", (code: number | null | undefined) => finish(code ?? null));
+      if (opts.stdin) stream.end(opts.stdin);
       // Stopped while the channel opened.
       if (opts.signal?.aborted) return stop();
       opts.signal?.addEventListener("abort", stop, { once: true });
@@ -191,10 +235,11 @@ export function createSshAdapter(): EnvironmentAdapter {
       return withConnection(target, async ({ client }) => {
         const made = await run(client, ensureUserScript(username), { timeoutMs: 30_000 });
         // Sudo may warn on stderr; the home is what the script prints.
-        if (made.exitCode !== 0 || !made.stdout.startsWith("/")) {
+        const home = made.stdout.toString();
+        if (made.exitCode !== 0 || !home.startsWith("/")) {
           throw new HostError(`The user could not be made: ${made.output.trim()}`);
         }
-        return { home: made.stdout };
+        return { home };
       });
     },
 
@@ -204,15 +249,26 @@ export function createSshAdapter(): EnvironmentAdapter {
       return withConnection(target, async ({ client }) => {
         await quietly(client, killUser(as));
         try {
-          const { stdout: _, ...result } = await run(
+          const { exitCode, output, cut, timedOut } = await run(
             client,
             asUser(as, command, opts.timeoutMs / 1000),
             opts,
           );
-          return result;
+          return { exitCode, output, cut, timedOut };
         } finally {
           await quietly(client, killUser(as));
         }
+      });
+    },
+
+    async script(target, as, script, opts) {
+      return withConnection(target, async ({ client }) => {
+        const { exitCode, stdout, stderr, over, timedOut } = await run(
+          client,
+          asUserScript(as, script, opts.args ?? [], opts.timeoutMs / 1000),
+          { ...opts, stdin: opts.stdin ?? Buffer.alloc(0) },
+        );
+        return { exitCode, stdout, stderr, over, timedOut };
       });
     },
   };

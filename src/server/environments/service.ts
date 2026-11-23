@@ -11,6 +11,7 @@ import { ulid } from "ulid";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
+import { serialByKey } from "@/server/kernel/async.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
 import {
   type EnvironmentHost,
@@ -56,6 +57,8 @@ function summary(row: HostRow): EnvironmentHost {
 export function createEnvironments(options: EnvironmentsOptions) {
   const { store, spaces, adapter } = options;
   const now = options.now ?? (() => new Date());
+  // What is done on a workspace, one call at a time.
+  const serial = serialByKey();
 
   // The host when the principal may manage it: an org's by its owners, a space's by those who
   // manage the space. One of another org is not found.
@@ -134,7 +137,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
     },
 
     toolset(): Toolset {
-      return workspaceToolset({ store, adapter, now });
+      return workspaceToolset({ store, adapter, serial, now });
     },
   };
 }

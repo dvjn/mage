@@ -148,6 +148,9 @@ export async function world(
     json,
     // The access rule, for tests that count how often it reads a reader.
     access: base.access,
+    // Hosts and workspaces, for tests that work on them beside the agent.
+    environments: base.environments,
+    clock: base.clock,
 
     // Signs someone else up, outside the thread's space.
     async signUp(name: string, email: string): Promise<Person> {
