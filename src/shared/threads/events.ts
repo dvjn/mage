@@ -163,6 +163,8 @@ export const noticeKindSchema = z.enum([
   "memory",
   // The agent reads its space's tools and instructions again.
   "reload",
+  // How full the model's context is, or a hint for a long run that fills it.
+  "context",
 ]);
 
 export type NoticeKind = z.infer<typeof noticeKindSchema>;
@@ -256,6 +258,16 @@ export const noticePartsSchema = z.object({
     .optional(),
   // For the space's memory, its entries by topic.
   memory: memoryNoticeSchema.optional(),
+  // For the model's context: the share used it told of, or the hint it gave, and the tokens the
+  // last request used of the window.
+  context: z
+    .object({
+      level: z.union([z.literal(50), z.literal(75), z.literal(90)]).optional(),
+      hint: z.enum(["checkpoint", "subagent"]).optional(),
+      used: z.number().int().nonnegative(),
+      window: z.number().int().positive(),
+    })
+    .optional(),
 });
 
 export type NoticeParts = z.infer<typeof noticePartsSchema>;

@@ -60,7 +60,14 @@ import type { CallContext, Calls, RequestContext, RunHold } from "@/server/calls
 import { type Notice } from "@/server/queue/notices.ts";
 
 import { type AgentView, type AgentViews, namesOf } from "./agent-view.ts";
-import { compact, modelPart, type ThreadRequest, wholeWhereRead } from "./compaction.ts";
+import {
+  compact,
+  latestCompaction,
+  modelPart,
+  type ThreadRequest,
+  wholeWhereRead,
+} from "./compaction.ts";
+import { thresholdKey, thresholdNotice } from "./context-advisor.ts";
 import {
   contextOf,
   type Guidance,
@@ -646,6 +653,8 @@ export function createRunWorker(options: RunWorkerOptions) {
         if (open === closing) open = null;
       });
       await deltas.remove(id);
+      // What the agent was told of its context before this step.
+      const before = usage && window ? await transcript(run) : null;
       await append({
         type: "message.completed",
         actor: AGENT,
@@ -658,6 +667,23 @@ export function createRunWorker(options: RunWorkerOptions) {
           ...(usage && window && { contextWindow: window }),
         },
       });
+      if (before) {
+        const used = usage!.inputTokens + usage!.outputTokens;
+        await tellContext(before, { used, window: window! });
+      }
+    }
+
+    // Tells the agent, quietly and in the write under way, of a level of its context it passed
+    // with the step that used `now`.
+    async function tellContext(before: Transcript, now: { used: number; window: number }) {
+      const notice = thresholdNotice(run.threadId, before.context, now);
+      if (!notice) return;
+      const compactedAt = latestCompaction(before.rows)?.seq ?? 0;
+      await queue.enqueue(
+        run.threadId,
+        { kind: "notice", notice },
+        { branchId: run.branchId, key: thresholdKey(run.branchId, compactedAt, notice) },
+      );
     }
 
     async function start() {

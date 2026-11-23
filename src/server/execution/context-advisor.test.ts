@@ -2,10 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { tokensLabel } from "@/shared/tokens.ts";
 
-import { shownContext } from "./context-advisor.ts";
+import { shownContext, thresholdNotice } from "./context-advisor.ts";
 
 describe("shownContext", () => {
-  const at = (used: number) => shownContext({ used, window: 200_000 }, true, true);
+  const at = (used: number) => shownContext({ used, window: 200_000, noticed: 0 }, true, true);
 
   it("tells the tokens free and the share used", () => {
     expect(at(150_000)).toEqual({
@@ -32,12 +32,45 @@ describe("shownContext", () => {
   });
 
   it("lets the reader compact only when they may post and there is something to compact", () => {
-    expect(shownContext({ used: 1, window: 2 }, false, true)?.compact).toBe(false);
-    expect(shownContext({ used: 1, window: 2 }, true, false)?.compact).toBe(false);
+    expect(shownContext({ used: 1, window: 2, noticed: 0 }, false, true)?.compact).toBe(false);
+    expect(shownContext({ used: 1, window: 2, noticed: 0 }, true, false)?.compact).toBe(false);
   });
 
   it("is nothing while the context is not known", () => {
     expect(shownContext(null, true, true)).toBeNull();
+  });
+});
+
+describe("thresholdNotice", () => {
+  const window = 200_000;
+  const told = (noticed: 0 | 50 | 75 | 90) => ({ noticed });
+
+  it("tells, quietly, of a level passed, in tokens", () => {
+    expect(thresholdNotice("t", told(0), { used: 150_000, window })).toEqual({
+      kind: "context",
+      source: { threadId: "t", name: "System", main: true },
+      text: "Context 75% used: 150k of 200k, 50k free.",
+      influence: [],
+      wake: false,
+      context: { level: 75, used: 150_000, window },
+    });
+    expect(thresholdNotice("t", null, { used: 100_000, window })?.context?.level).toBe(50);
+  });
+
+  it("asks for a compaction at 90%", () => {
+    expect(thresholdNotice("t", told(75), { used: 185_000, window })?.text).toBe(
+      "Context 92% used: 185k of 200k, 15k free. Compact at the next natural break.",
+    );
+  });
+
+  it("tells only the highest of the levels passed at once", () => {
+    expect(thresholdNotice("t", told(0), { used: 160_000, window })?.context?.level).toBe(75);
+  });
+
+  it("tells nothing below 50%, nor of a level told already", () => {
+    expect(thresholdNotice("t", told(0), { used: 99_999, window })).toBeNull();
+    expect(thresholdNotice("t", told(75), { used: 160_000, window })).toBeNull();
+    expect(thresholdNotice("t", told(90), { used: 199_000, window })).toBeNull();
   });
 });
 

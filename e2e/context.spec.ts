@@ -52,7 +52,8 @@ test("the composer shows the context left, and an estimate after a compaction", 
   await expect(indicator(page)).toHaveAccessibleName("Context: 50k free, 150k of 200k used");
   await idle(page);
   await write(page, "Second\n^usage 150000");
-  await expect(replies(page).last()).toContainText("I have read 2 messages,");
+  // Hello, the notice the first reply left, and this.
+  await expect(replies(page).last()).toContainText("I have read 3 messages,");
   await idle(page);
 
   await write(page, "/compact");
@@ -89,4 +90,18 @@ test("a model whose window is not known shows no context", async ({ page }) => {
   await expect(replies(page).last()).toContainText("I have read 1 message,");
   await idle(page);
   await expect(indicator(page)).toHaveCount(0);
+});
+
+test("the agent is told as its context fills, and reads it with the next message", async ({
+  page,
+}) => {
+  await signUp(page);
+  await write(page, "Hello\n^usage 150000");
+  await expect(replies(page).last()).toContainText("I have read 1 message,");
+  const notice = page.getByRole("log", { name: "Events" }).getByText("Context 75% used");
+  await expect(notice).toHaveText("Context 75% used: 150k of 200k, 50k free.");
+  await idle(page);
+  // Hello, the notice and this.
+  await write(page, "Next");
+  await expect(replies(page).last()).toContainText("I have read 3 messages,");
 });

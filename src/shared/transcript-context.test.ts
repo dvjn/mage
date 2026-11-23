@@ -46,7 +46,7 @@ const compacted = (tokensBefore: number, tokensAfter: number) =>
 describe("the context a fold keeps", () => {
   it("is the last request's tokens of its model's window", () => {
     const made = fold(...reply(50_000, 200_000), ...reply(99_000, 200_000));
-    expect(made.transcript().context).toEqual({ used: 100_000, window: 200_000 });
+    expect(made.transcript().context).toEqual({ used: 100_000, window: 200_000, noticed: 0 });
   });
 
   it("is unknown before any reply, and for a model whose window is not known", () => {
@@ -56,10 +56,28 @@ describe("the context a fold keeps", () => {
 
   it("is estimated after a compaction as the use less what the summary saved", () => {
     const made = fold(...reply(149_000, 200_000), compacted(120_000, 10_000));
-    expect(made.transcript().context).toEqual({ used: 40_000, window: 200_000 });
+    expect(made.transcript().context).toEqual({ used: 40_000, window: 200_000, noticed: 0 });
     // Never below what the agent still reads.
     const small = fold(...reply(9_000, 200_000), compacted(120_000, 10_000));
     expect(small.transcript().context?.used).toBe(10_000);
+  });
+
+  it("keeps the highest level the agent was told of, until a compaction", () => {
+    const notice = (level: number) =>
+      event("notice", {
+        kind: "context",
+        source: { threadId: "t", name: "System", main: true },
+        text: "Context",
+        influence: [],
+        wake: false,
+        context: { level, used: 1, window: 2 },
+      });
+    const made = fold(...reply(149_000, 200_000), notice(75), notice(50));
+    expect(made.transcript().context?.noticed).toBe(75);
+    for (const each of reply(150_000, 200_000)) made.add(each);
+    expect(made.transcript().context?.noticed).toBe(75);
+    made.add(compacted(120_000, 10_000));
+    expect(made.transcript().context?.noticed).toBe(0);
   });
 
   it("is each branch's own", () => {

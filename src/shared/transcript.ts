@@ -314,11 +314,18 @@ export interface ViewRef {
   at: string;
 }
 
+// The shares of the context used the agent is told of as each is passed.
+export const CONTEXT_LEVELS = [50, 75, 90] as const;
+
+export type ContextLevel = (typeof CONTEXT_LEVELS)[number];
+
 // How full the model's context is: the tokens its last request took, input and output, or after a
-// compaction an estimate of what the next one takes, of the window of the model that took it.
+// compaction an estimate of what the next one takes, of the window of the model that took it; and
+// the highest share the agent was told of since the last compaction, 0 for none.
 export interface ContextUse {
   used: number;
   window: number;
+  noticed: 0 | ContextLevel;
 }
 
 export interface Transcript {
@@ -548,6 +555,10 @@ export function createFold(from?: FoldState): TranscriptFold {
         const { kind, source, influence, to, task, actor } = event.data;
         const { text, subagents, when, error, last, delivery, schedule, tray, change, memory } =
           event.data;
+        const told = event.data.context;
+        if (kind === "context" && told?.level && context) {
+          context = { ...context, noticed: Math.max(context.noticed, told.level) as ContextLevel };
+        }
         const { callId, callIds, rowId, ...from } = source;
         const silent = event.data.wake === false;
         const message: NoticeMessage = {
@@ -570,6 +581,7 @@ export function createFold(from?: FoldState): TranscriptFold {
           ...(tray && { tray }),
           ...(change && { change }),
           ...(memory && { memory }),
+          ...(told && { context: told }),
           ...(callId && { call: { threadId: source.threadId, callId } }),
           ...(callIds && { callIds }),
           ...(rowId && { rowId }),
@@ -649,7 +661,9 @@ export function createFold(from?: FoldState): TranscriptFold {
           addUsage(usage, event.data.usage);
           const { inputTokens, outputTokens } = event.data.usage;
           const window = event.data.contextWindow;
-          context = window ? { used: inputTokens + outputTokens, window } : null;
+          context = window
+            ? { used: inputTokens + outputTokens, window, noticed: context?.noticed ?? 0 }
+            : null;
         }
         touch(reply.id);
         break;
@@ -802,6 +816,7 @@ export function createFold(from?: FoldState): TranscriptFold {
           context = {
             ...context,
             used: Math.max(after, context.used - Math.max(0, tokensBefore - after)),
+            noticed: 0,
           };
         }
         break;

@@ -72,3 +72,66 @@ describe("the context a thread shows", () => {
     stop();
   });
 });
+
+describe("the agent", () => {
+  // The context notices in the thread, by level, and whether each is silent.
+  async function told(events: () => Promise<{ type: string; data: unknown }[]>) {
+    return (await events())
+      .filter((event) => event.type === "notice")
+      .map((event) => event.data as { kind: string; wake?: boolean; context?: { level?: number } })
+      .filter((data) => data.kind === "context")
+      .map((data) => [data.context?.level, data.wake]);
+  }
+
+  it("is told quietly as its context passes a level, and reads it at its next request", async () => {
+    const { replied, events, runs, model, post, ada, worker } = await windowed();
+    await replied("Hello", 149_000);
+
+    expect(await told(events)).toEqual([[75, false]]);
+    // The notice keeps no run going.
+    expect((await runs()).map((run) => run.status)).toEqual(["completed"]);
+
+    await post(ada, "Next");
+    const next = await model.next();
+    expect(next.texts.at(-1)).toContain("Context 75% used: 150k of 200k, 50k free.");
+    next.startStep();
+    next.endStep({ inputTokens: 151_000, outputTokens: 1000 });
+    next.end();
+    await worker.idle();
+    // A level told already is not told again.
+    expect(await told(events)).toEqual([[75, false]]);
+  });
+
+  it("is told between steps of one run, and again after a compaction", async () => {
+    const { ada, api, thread, model, worker, post, events, replied } = await windowed();
+    await post(ada, "Hello");
+    const call = await model.next();
+    call.startStep();
+    call.toolCall("call-1", "thread.info", {});
+    call.endStep({ inputTokens: 99_000, outputTokens: 1000 });
+    call.end();
+    // The next step reads what the step before passed.
+    const after = await model.next();
+    expect(after.texts.at(-1)).toContain("Context 50% used: 100k of 200k, 100k free.");
+    after.startStep();
+    after.delta("Two.");
+    after.endStep({ inputTokens: 179_000, outputTokens: 1000 });
+    after.end();
+    await worker.idle();
+    expect(await told(events)).toEqual([
+      [50, false],
+      [90, false],
+    ]);
+
+    await replied("Again", 10_000);
+    const res = await api("POST", `/threads/${thread.id}/messages`, ada.cookie, {
+      text: "/compact",
+      command: { name: "compact", args: "" },
+    });
+    expect(res.status).toBe(202);
+    (await model.next()).reply("Ada said hello.");
+    await worker.idle();
+    await replied("After", 149_000);
+    expect((await told(events)).at(-1)).toEqual([75, false]);
+  });
+});
