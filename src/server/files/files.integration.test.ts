@@ -86,6 +86,34 @@ describe("reading a file", () => {
     expect((await read(workspace, hedy.cookie, thread.id, file.id)).status).toBe(410);
   });
 
+  it("downloads under its own name, or one by its kind, to whoever may read its thread", async () => {
+    const workspace = await threadWithFile();
+    const { ada, hedy, joan, thread, file } = workspace;
+    const download = (cookie: string, fileId = file.id) =>
+      workspace.app.request(`/api/v1/threads/${thread.id}/files/${fileId}?download`, {
+        headers: { Cookie: cookie },
+      });
+    const named = await download(hedy.cookie);
+    expect(named.status).toBe(200);
+    expect(named.headers.get("Content-Disposition")).toBe(
+      `attachment; filename="pixel.png"; filename*=UTF-8''pixel.png`,
+    );
+    expect((await download(joan.cookie)).status).toBe(404);
+
+    const odd = await uploaded(workspace, ada.cookie, `"Ünïcode" chart/v2's.png`);
+    const unnamed = await uploaded(workspace, ada.cookie, "");
+    await workspace.files.attach(thread.id, ada.userId, [odd.id, unnamed.id]);
+    expect((await download(ada.cookie, odd.id)).headers.get("Content-Disposition")).toBe(
+      `attachment; filename="_n_code chartv2's.png"; filename*=UTF-8''%C3%9Cn%C3%AFcode%20chartv2%27s.png`,
+    );
+    expect((await download(ada.cookie, unnamed.id)).headers.get("Content-Disposition")).toBe(
+      `attachment; filename="image.png"; filename*=UTF-8''image.png`,
+    );
+    expect(
+      (await read(workspace, ada.cookie, thread.id, odd.id)).headers.get("Content-Disposition"),
+    ).toBe("inline");
+  });
+
   it("serves a file only through a thread that holds it", async () => {
     const workspace = await threadWithFile();
     const { ada, space, file } = workspace;

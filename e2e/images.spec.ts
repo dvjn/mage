@@ -55,6 +55,17 @@ test("a pasted image is sent with the message, shown in the thread and read by t
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   await expect(events.getByText(`1 image: image/png, ${PNG_BYTES} bytes;`)).toBeVisible();
+
+  // It opens full size, to download.
+  await events.getByRole("button", { name: "View chart.png" }).click();
+  const viewer = page.getByRole("dialog", { name: "chart.png" });
+  const full = viewer.getByRole("img", { name: "chart.png" });
+  await expect.poll(() => full.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  const downloading = page.waitForEvent("download");
+  await viewer.getByRole("link", { name: "Download" }).click();
+  expect((await downloading).suggestedFilename()).toBe("chart.png");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
 });
 
 // Adds a provider whose models are Echo, which takes images, and Echo Mini, which takes none, and

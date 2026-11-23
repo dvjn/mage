@@ -30,12 +30,38 @@ export function fileRoutes(files: Pick<Files, "upload" | "read"> | undefined) {
         c.req.param("fileId"),
       );
       // The kind was read from the bytes and is only ever an image, so the browser never takes the
-      // file for a page.
+      // file for a page. Asked to download, it is saved under its own name.
       return c.body(file.bytes, 200, {
         "Content-Type": file.mediaType,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, max-age=31536000, immutable",
-        "Content-Disposition": "inline",
+        "Content-Disposition":
+          c.req.query("download") === undefined ? "inline" : attachment(file.name, file.mediaType),
       });
     });
+}
+
+const EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+
+// Saves the file under its name, or `image.<ext>` by its kind when it has none: plain ASCII for
+// every browser, and the name as given for those that read `filename*`.
+export function attachment(name: string | null, mediaType: string) {
+  // oxlint-disable-next-line no-control-regex
+  const cleaned = (name ?? "").replace(/["\\/\u0000-\u001f\u007f]/g, "").trim();
+  const named = cleaned || `image.${EXTENSIONS[mediaType] ?? "png"}`;
+  const ascii = named.replace(/[^\x20-\x7e]/g, "_");
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded(named)}`;
+}
+
+// The name as `filename*` takes it, which also leaves out the few characters `encodeURIComponent`
+// keeps.
+function encoded(name: string) {
+  return encodeURIComponent(name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 }

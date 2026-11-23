@@ -44,7 +44,9 @@ export async function uploadFile(blob: Blob, name?: string): Promise<FileSummary
 
 // Where a file a thread holds is read from, naming the tab's org, as an image's source does not
 // send headers.
-export function fileUrl(threadId: string, fileId: string) {
+export function fileUrl(threadId: string, fileId: string, { download = false } = {}) {
   const org = tabOrg();
-  return `/api/v1/threads/${threadId}/files/${fileId}${org ? `?org=${org}` : ""}`;
+  const query = new URLSearchParams({ ...(org && { org }), ...(download && { download: "" }) });
+  const search = query.size > 0 ? `?${query.toString()}` : "";
+  return `/api/v1/threads/${threadId}/files/${fileId}${search}`;
 }
