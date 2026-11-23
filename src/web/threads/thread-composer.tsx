@@ -66,6 +66,7 @@ export function Composer({
   onSend,
   onStop,
   tools,
+  meter,
   commands = [],
   onConnected,
   canAttach = false,
@@ -85,6 +86,8 @@ export function Composer({
   onSend: (text: string, mode: Delivery, command?: CommandInput, files?: string[]) => Promise<void>;
   onStop: () => void;
   tools?: ReactNode;
+  // How full the context is, shown on the right before attaching and sending.
+  meter?: ReactNode;
   // The commands the reader may send.
   commands?: readonly ThreadCommand[];
   // Called once the reader connected to a server one of the commands needs.
@@ -249,11 +252,12 @@ export function Composer({
           />
         </PromptInputBody>
         <PromptInputFooter>
-          <PromptInputTools className="flex-1">
-            <PromptInputAttach />
-            {tools}
-          </PromptInputTools>
-          <ButtonGroup>
+          <PromptInputTools className="flex-1">{tools}</PromptInputTools>
+          {meter}
+          <PromptInputAttach />
+          {/* The icon buttons before it show only their icons, so Send's box stands off by their
+              padding too and every visible gap in the row is the same. */}
+          <ButtonGroup className="ml-2">
             {running && (
               <InputGroupButton
                 size="icon-sm"

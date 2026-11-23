@@ -102,7 +102,15 @@ async function drop(target: Locator, name: string) {
 test("images are attached from the picker and dropped on the composer", async ({ page }) => {
   await signUp(page);
   await provider(page, "echo");
-  await expect(page.getByRole("button", { name: "Attach images" })).toBeVisible();
+  const attach = page.getByRole("button", { name: "Attach images" });
+  await expect(attach).toBeVisible();
+  // It sits on the right, after the pickers and before Send.
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  const model = await box(page.getByRole("combobox", { name: "Model", exact: true }));
+  const clip = await box(attach);
+  const send = await box(page.getByRole("button", { name: "Send", exact: true }));
+  expect(clip.x).toBeGreaterThan(model.x + model.width);
+  expect(clip.x + clip.width).toBeLessThanOrEqual(send.x);
   await page.getByLabel("Upload files").setInputFiles({
     name: "picked.png",
     mimeType: "image/png",

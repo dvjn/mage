@@ -36,7 +36,7 @@ export function ContextIndicator({
           aria-label={`Context: ${tokensLabel(context.free)} free, ${used}`}
           tabIndex={0}
           className={cn(
-            "ml-auto inline-flex h-7 shrink-0 items-center rounded-md px-2 text-sm font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            "inline-flex h-7 shrink-0 items-center rounded-md px-2 text-sm font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             LEVEL[context.level],
           )}
         >

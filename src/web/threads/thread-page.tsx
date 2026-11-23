@@ -926,16 +926,14 @@ export function ThreadPage() {
                     {...(can?.attachOff && { attachOff: can.attachOff })}
                     commands={can?.post ? commands.data : undefined}
                     onConnected={() => commands.refetch()}
-                    tools={
-                      <>
-                        {pickers}
-                        {detail.data?.context && (
-                          <ContextIndicator
-                            context={detail.data.context}
-                            onCompact={() => void compactNow()}
-                          />
-                        )}
-                      </>
+                    tools={pickers}
+                    meter={
+                      detail.data?.context && (
+                        <ContextIndicator
+                          context={detail.data.context}
+                          onCompact={() => void compactNow()}
+                        />
+                      )
                     }
                   />
                 )}
