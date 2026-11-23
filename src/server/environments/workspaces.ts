@@ -50,6 +50,8 @@ const SEARCH_TIMEOUT_MS = 60_000;
 const DEFAULT_MATCHES = 100;
 const MAX_MATCHES = 1000;
 
+const CLOSED_WHILE_RUNNING = "The workspace was closed while this ran.";
+
 interface At {
   workspace: WorkspaceRow;
   target: HostTarget;
@@ -100,11 +102,20 @@ export function workspaceToolset(options: {
     return { workspace, target: (await store.targetOf(workspace.hostId))! };
   }
 
-  // The work on the thread's open workspace, once the workspace's calls before it are done.
+  // The work on the thread's open workspace, once the workspace's calls before it are done. Work
+  // that failed or was cut off because the workspace was closed meanwhile says so.
   function inWorkspace(ctx: ToolContext, work: (at: At) => Promise<unknown>) {
     return refusing(async () => {
       const at = await working(ctx);
-      return serial(at.workspace.id, async () => work(at));
+      return serial(at.workspace.id, async () => {
+        try {
+          return await work(at);
+        } catch (err) {
+          if (!(err instanceof ToolRefusal || err instanceof HostError)) throw err;
+          if (!(await store.isOpen(at.workspace.id))) throw new ToolRefusal(CLOSED_WHILE_RUNNING);
+          throw err;
+        }
+      });
     });
   }
 
@@ -252,6 +263,10 @@ export function workspaceToolset(options: {
           ...(ctx.signal && { signal: ctx.signal }),
           ...(ctx.live && { onOutput: (text: string) => ctx.live!.output(text) }),
         });
+        // Ended without an exit code: stopped, or killed as its workspace was closed.
+        if (result.exitCode === null && !(await store.isOpen(workspace.id))) {
+          throw new ToolRefusal(CLOSED_WHILE_RUNNING);
+        }
         return {
           exit_code: result.exitCode,
           output: result.output,

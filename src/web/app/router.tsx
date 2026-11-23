@@ -24,6 +24,7 @@ import { JoinPage } from "@/web/orgs/join-page";
 import { LoginForm } from "@/web/auth/login-form";
 import { OrgSkills } from "@/web/skills/pages";
 import { HostsPage } from "@/web/environments/hosts-page";
+import { WorkspacesPage } from "@/web/environments/workspaces-page";
 import { OrgGeneral } from "@/web/orgs/org-general";
 import { OrgMcpServer, OrgTools } from "@/web/agent/org-tools";
 import { AccountPage } from "@/web/mcp/connections-page";
@@ -41,6 +42,7 @@ import {
   SpaceMcpServer,
   SpaceSettingsShell,
   SpaceHostsPage,
+  SpaceWorkspacesPage,
   SpaceMemoryPage,
   SpaceSkillsPage,
   SpaceTools,
@@ -222,6 +224,12 @@ const spaceHostsRoute = createRoute({
   component: SpaceHostsPage,
 });
 
+const spaceWorkspacesRoute = createRoute({
+  getParentRoute: () => spaceSettingsRoute,
+  path: "/workspaces",
+  component: SpaceWorkspacesPage,
+});
+
 const spaceMemoryRoute = createRoute({
   getParentRoute: () => spaceSettingsRoute,
   path: "/memory",
@@ -338,6 +346,12 @@ const orgHostsRoute = createRoute({
   component: () => <HostsPage scope={{ kind: "org" }} />,
 });
 
+const orgWorkspacesRoute = createRoute({
+  getParentRoute: () => orgRoute,
+  path: "/workspaces",
+  component: () => <WorkspacesPage scope={{ kind: "org" }} />,
+});
+
 const orgToolsRoute = createRoute({
   getParentRoute: () => orgRoute,
   path: "/tools",
@@ -412,6 +426,7 @@ export function createAppRouter(queryClient: QueryClient) {
           spaceToolsRoute,
           spaceSkillsRoute,
           spaceHostsRoute,
+          spaceWorkspacesRoute,
           spaceMemoryRoute,
           spaceMcpServerRoute,
         ]),
@@ -428,6 +443,7 @@ export function createAppRouter(queryClient: QueryClient) {
           orgToolsRoute,
           orgSkillsRoute,
           orgHostsRoute,
+          orgWorkspacesRoute,
           orgMcpServerRoute,
           orgPeopleRoute,
           orgSpacesRoute,

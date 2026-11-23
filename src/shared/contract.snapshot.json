@@ -66,6 +66,7 @@
     "GET /api/v1/org/settings",
     "GET /api/v1/org/skills",
     "GET /api/v1/org/spaces",
+    "GET /api/v1/org/thread-workspaces",
     "GET /api/v1/org/tool-policies",
     "GET /api/v1/org/tools",
     "GET /api/v1/orgs",
@@ -85,6 +86,7 @@
     "GET /api/v1/spaces/:id/members",
     "GET /api/v1/spaces/:id/memory",
     "GET /api/v1/spaces/:id/skills",
+    "GET /api/v1/spaces/:id/thread-workspaces",
     "GET /api/v1/spaces/:id/threads",
     "GET /api/v1/spaces/:id/threads/page",
     "GET /api/v1/spaces/:id/threads/sidebar",
@@ -162,6 +164,7 @@
     "POST /api/v1/spaces/:id/tool-policies",
     "POST /api/v1/spaces/mine",
     "POST /api/v1/spaces/trash/:id/restore",
+    "POST /api/v1/thread-workspaces/:id/close",
     "POST /api/v1/threads/:id/activity/seen",
     "POST /api/v1/threads/:id/asides",
     "POST /api/v1/threads/:id/asides/:asideId/messages",
@@ -1772,6 +1775,100 @@
         "name",
         "address",
         "login"
+      ]
+    },
+    "environments.ts#threadWorkspaceListSchema": {
+      "$id": "environments.ts#threadWorkspaceListSchema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "environments.ts#threadWorkspaceSchema"
+          }
+        },
+        "canClose": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "canClose"
+      ]
+    },
+    "environments.ts#threadWorkspaceSchema": {
+      "$id": "environments.ts#threadWorkspaceSchema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "host": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ]
+        },
+        "thread": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "closing"
+          ]
+        },
+        "openedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "host",
+        "thread",
+        "status",
+        "openedAt"
       ]
     },
     "files.ts#filePartSchema": {

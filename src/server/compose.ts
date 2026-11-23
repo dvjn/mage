@@ -353,21 +353,6 @@ export function compose(deps: ComposeDeps) {
     logger,
     hooks,
   });
-  const hostAdapter = ports.environments ?? createSshAdapter();
-  const environments = createEnvironments({
-    store: createEnvironmentStore(db, cipher),
-    spaces,
-    // Each call to a host goes across the network.
-    adapter: {
-      check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
-      ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
-      destroyUser: sync.outside("host user", hostAdapter.destroyUser.bind(hostAdapter)),
-      exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),
-      script: sync.outside("host file", hostAdapter.script.bind(hostAdapter)),
-    },
-    generateKeypair: ports.hostKeypairs ?? generateKeypair,
-    ...(options.now && { now: options.now }),
-  });
   const instructions = createInstructions({ store: createInstructionStore(db), spaces });
   const skillStore = createSkillStore(db, cipher);
   const skills = createSkills({
@@ -392,6 +377,23 @@ export function compose(deps: ComposeDeps) {
     spaceStore,
     access,
     signals,
+  });
+  const hostAdapter = ports.environments ?? createSshAdapter();
+  const environments = createEnvironments({
+    store: createEnvironmentStore(db, cipher),
+    spaces,
+    queue,
+    transact: sync.transact,
+    // Each call to a host goes across the network.
+    adapter: {
+      check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
+      ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
+      destroyUser: sync.outside("host user", hostAdapter.destroyUser.bind(hostAdapter)),
+      exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),
+      script: sync.outside("host file", hostAdapter.script.bind(hostAdapter)),
+    },
+    generateKeypair: ports.hostKeypairs ?? generateKeypair,
+    ...(options.now && { now: options.now }),
   });
   const watches = createWatchStore(db);
   const agentNameOf = async (spaceId: string) => {

@@ -17,6 +17,7 @@ import {
   FileTextIcon,
   HardDriveIcon,
   Settings2Icon,
+  TerminalIcon,
   UsersIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import { SpaceInstructions } from "@/web/instructions/instructions";
 import { SpaceSkills } from "@/web/skills/pages";
 import { SpaceMemory } from "@/web/memory/space-memory";
 import { HostsPage } from "@/web/environments/hosts-page";
+import { WorkspacesPage } from "@/web/environments/workspaces-page";
 import { SettingsCard, SettingsTitle } from "@/web/shell/settings-page";
 import { PressLink } from "@/web/components/press-link";
 import { SettingsShell, settingsNavLink } from "@/web/shell/settings-shell";
@@ -228,6 +230,16 @@ export function SpaceSettingsShell() {
             </PressLink>
           </li>
           <li className="shrink-0">
+            <PressLink
+              to="/s/$spaceId/settings/workspaces"
+              params={params}
+              className={settingsNavLink}
+            >
+              <TerminalIcon className="size-4" />
+              Workspaces
+            </PressLink>
+          </li>
+          <li className="shrink-0">
             <PressLink to="/s/$spaceId/settings/memory" params={params} className={settingsNavLink}>
               <BrainIcon className="size-4" />
               Memory
@@ -285,6 +297,13 @@ export function SpaceHostsPage() {
   const { space } = useSettingsSpace();
   if (!space) return null;
   return <HostsPage scope={{ kind: "space", spaceId: space.id }} />;
+}
+
+// Threads' open workspaces on the space's own hosts.
+export function SpaceWorkspacesPage() {
+  const { space } = useSettingsSpace();
+  if (!space) return null;
+  return <WorkspacesPage scope={{ kind: "space", spaceId: space.id }} />;
 }
 
 // What the agent keeps for the space's later threads.

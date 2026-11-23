@@ -10,6 +10,7 @@ import {
   Settings2Icon,
   FileTextIcon,
   HardDriveIcon,
+  TerminalIcon,
   UsersIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -23,6 +24,7 @@ export const ORG_PAGES = [
   { to: "/org/tools", label: "Tools and MCPs", icon: WrenchIcon, team: false, owners: false },
   { to: "/org/skills", label: "Skills", icon: FileTextIcon, team: false, owners: false },
   { to: "/org/hosts", label: "Hosts", icon: HardDriveIcon, team: false, owners: false },
+  { to: "/org/workspaces", label: "Workspaces", icon: TerminalIcon, team: false, owners: true },
   { to: "/org/people", label: "People", icon: UsersIcon, team: true, owners: false },
   { to: "/org/spaces", label: "Spaces", icon: LayoutGridIcon, team: true, owners: true },
 ] as const;

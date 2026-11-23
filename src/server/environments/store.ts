@@ -1,10 +1,12 @@
 // Hosts and workspaces in their tables. A host's private key is sealed here, bound to the host,
 // and opened only to reach it.
 
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
+import { user, userHandle } from "@/server/orgs/schema.ts";
+import { thread } from "@/server/threads/schema.ts";
 
 import type { HostTarget } from "./adapter.ts";
 import { environmentHost, threadWorkspace, workspaceMachine } from "./schema.ts";
@@ -247,14 +249,80 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         );
     },
 
-    // Marks the workspace to be closed; one closing already stays so.
-    async closing(id: string) {
-      await db
+    // The open and closing workspaces of threads on the org's own hosts, or a space's own, newest
+    // opened first, with their hosts and threads.
+    async workspacesOn(orgId: string, spaceId: string | null, limit: number) {
+      return db
+        .select({
+          id: threadWorkspace.id,
+          status: threadWorkspace.status,
+          openedAt: threadWorkspace.openedAt,
+          hostId: environmentHost.id,
+          hostName: environmentHost.name,
+          threadId: thread.id,
+          threadTitle: thread.title,
+          threadSpaceId: thread.spaceId,
+        })
+        .from(threadWorkspace)
+        .innerJoin(environmentHost, eq(environmentHost.id, threadWorkspace.hostId))
+        .innerJoin(thread, eq(thread.id, threadWorkspace.threadId))
+        .where(
+          and(
+            eq(environmentHost.organizationId, orgId),
+            spaceId ? eq(environmentHost.spaceId, spaceId) : isNull(environmentHost.spaceId),
+            inArray(threadWorkspace.status, ["open", "closing"]),
+          ),
+        )
+        .orderBy(desc(threadWorkspace.createdAt))
+        .limit(limit);
+    },
+
+    // One workspace with its host's org and name.
+    async workspace(id: string) {
+      const [row] = await db
+        .select({
+          ...workspaceColumns,
+          orgId: environmentHost.organizationId,
+          hostName: environmentHost.name,
+        })
+        .from(threadWorkspace)
+        .innerJoin(environmentHost, eq(environmentHost.id, threadWorkspace.hostId))
+        .where(eq(threadWorkspace.id, id))
+        .limit(1);
+      return row ?? null;
+    },
+
+    // Whether the workspace is still open, for a call that failed as it was closed.
+    async isOpen(id: string) {
+      const [row] = await db
+        .select({ status: threadWorkspace.status })
+        .from(threadWorkspace)
+        .where(eq(threadWorkspace.id, id))
+        .limit(1);
+      return row?.status === "open";
+    },
+
+    // A person's name and handle, as a notice names them.
+    async person(userId: string) {
+      const [row] = await db
+        .select({ name: user.name, handle: userHandle.handle })
+        .from(user)
+        .leftJoin(userHandle, eq(userHandle.userId, user.id))
+        .where(eq(user.id, userId))
+        .limit(1);
+      return row ?? null;
+    },
+
+    // Marks the workspace to be closed, answering whether this did; one closing already stays so.
+    async closing(id: string): Promise<boolean> {
+      const moved = await db
         .update(threadWorkspace)
         .set(workspaceMachine.to("close"))
         .where(
           and(eq(threadWorkspace.id, id), workspaceMachine.from("close", threadWorkspace.status)),
-        );
+        )
+        .returning({ id: threadWorkspace.id });
+      return moved.length > 0;
     },
 
     // Marks every workspace whose thread is gone to be closed.

@@ -1,10 +1,16 @@
 import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
-import { describe, expect, it } from "vite-plus/test";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { eventually, world, type World } from "@/server/testing/contract.ts";
 import { fakeHosts, host, keypairs } from "@/server/testing/hosts.ts";
-import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY, testHost } from "@/server/testing/ssh.ts";
+import {
+  TEST_SSH_PRIVATE_KEY,
+  TEST_SSH_PUBLIC_KEY,
+  testHost,
+  testSshAdapter,
+} from "@/server/testing/ssh.ts";
+import { organization } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { queries } from "@/server/testing/tracing.ts";
 import type { EnvironmentHost } from "@/shared/environments.ts";
@@ -14,7 +20,6 @@ import type { ToolContext } from "@/server/tools/registry.ts";
 import { usernameFor } from "./command.ts";
 import { SEARCH_SCRIPT, WHOLE_SCRIPT, WRITE_SCRIPT } from "./files.ts";
 import { threadWorkspace } from "./schema.ts";
-import { createSshAdapter } from "./ssh.ts";
 import {
   CLEAN_UP,
   EDIT_FILE,
@@ -411,6 +416,202 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the workspace sweep", () => {
   });
 });
 
+type Listed = {
+  items: { id: string; host: { name: string }; thread: { id: string } | null; status: string }[];
+};
+
+// A world with a workspace open in the thread on the org's host `build`, and a host `lab` of the
+// space's own.
+async function openWorld() {
+  const w = await hostsWorld();
+  const build = await w.addHost(host("build"));
+  const lab = await w.addHost(host("lab"), `/spaces/${w.spaceId}/environment-hosts`);
+  await w.post(w.ada, "Open it");
+  const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+  const { user } = opened!.value as { user: string };
+  const [row] = await w.db.select({ id: threadWorkspace.id }).from(threadWorkspace);
+  // Another thread of the space, and a workspace of it on a host.
+  async function otherWorkspace(hostId: string, spaceId = w.spaceId, who = w.ada) {
+    const made = await w.json<{ id: string }>(
+      await w.api("POST", `/spaces/${spaceId}/threads`, who.cookie, { text: "Hi" }, w.ada.orgId),
+    );
+    await w.answers(made.id, "Hello.");
+    await w.settled();
+    const id = ulid();
+    w.fake.state.users.add(`ws-${id}`);
+    await w.db.insert(threadWorkspace).values({
+      id,
+      threadId: made.id,
+      hostId,
+      username: `ws-${id}`,
+      status: "open",
+      openedAt: new Date(),
+    });
+    return { id, threadId: made.id };
+  }
+  return { ...w, build, lab, user, workspaceId: row!.id, otherWorkspace };
+}
+
+describe("open workspaces in settings", () => {
+  it("are listed for the org's owners on its hosts and for space managers on the space's", async () => {
+    const w = await openWorld();
+    const there = await w.otherWorkspace(w.lab.id);
+    const org = await w.json<Listed>(await w.api("GET", "/org/thread-workspaces", w.ada.cookie));
+    expect(org).toEqual({
+      items: [
+        {
+          id: w.workspaceId,
+          host: { id: w.build.id, name: "build" },
+          thread: { id: w.threadId, title: expect.anything() },
+          status: "open",
+          openedAt: expect.any(String),
+        },
+      ],
+      canClose: true,
+    });
+    const own = await w.json<Listed>(
+      await w.api("GET", `/spaces/${w.spaceId}/thread-workspaces`, w.ada.cookie),
+    );
+    expect(own.items.map((item) => [item.id, item.host.name, item.thread?.id])).toEqual([
+      [there.id, "lab", there.threadId],
+    ]);
+    expect((await w.api("GET", "/org/thread-workspaces", w.grace.cookie)).status).toBe(403);
+    expect(
+      (await w.api("GET", `/spaces/${w.spaceId}/thread-workspaces`, w.grace.cookie)).status,
+    ).toBe(403);
+    expect(
+      (await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.grace.cookie)).status,
+    ).toBe(403);
+  });
+
+  it("show an owner who cannot read a thread's space no thread", async () => {
+    const w = await openWorld();
+    const theirs = await w.json<{ id: string }>(
+      await w.api("POST", "/spaces", w.grace.cookie, { name: "Grace's" }, w.ada.orgId),
+    );
+    const there = await w.otherWorkspace(w.build.id, theirs.id, w.grace);
+    const org = await w.json<Listed>(await w.api("GET", "/org/thread-workspaces", w.ada.cookie));
+    expect(org.items.find((item) => item.id === there.id)).toMatchObject({ thread: null });
+    expect(org.items.find((item) => item.id === w.workspaceId)?.thread).not.toBeNull();
+  });
+
+  it("close: the user and the workspace go, the thread is told, and the agent may open anew", async () => {
+    const w = await openWorld();
+    const closed = await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.ada.cookie);
+    expect(await w.json(closed)).toEqual({ status: "closed" });
+    expect(w.fake.state.users.has(w.user)).toBe(false);
+    expect(await workspaceRows(w)).toEqual([]);
+    const org = await w.json<Listed>(await w.api("GET", "/org/thread-workspaces", w.ada.cookie));
+    expect(org.items).toEqual([]);
+
+    await w.post(w.ada, "Run it");
+    const { call } = await w.asks(w.threadId, [READ_FILE, { path: "notes" }]);
+    expect(JSON.stringify(call.request.messages)).toMatch(
+      /Ada Lovelace [^"]*closed this thread's workspace on build; its user and files are deleted/,
+    );
+    expect(lastResult(await w.answers(w.threadId, "Opening again."))).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/no workspace open/),
+    });
+    await w.settled();
+    await w.post(w.ada, "Open it again");
+    const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    expect((opened!.value as { user: string }).user).not.toBe(w.user);
+  });
+
+  it("show an owner managing a space without a role in it no thread on its page", async () => {
+    const w = await openWorld();
+    // A team org's owner manages its shared spaces, roles or not.
+    await w.db.update(organization).set({ kind: "team" }).where(eq(organization.id, w.ada.orgId));
+    const theirs = await w.json<{ id: string }>(
+      await w.api("POST", "/spaces", w.grace.cookie, { name: "Grace's" }, w.ada.orgId),
+    );
+    const lab = await w.json<EnvironmentHost>(
+      await w.api("POST", `/spaces/${theirs.id}/environment-hosts`, w.ada.cookie, host("glab")),
+    );
+    const there = await w.otherWorkspace(lab.id, theirs.id, w.grace);
+    const page = await w.json<Listed>(
+      await w.api("GET", `/spaces/${theirs.id}/thread-workspaces`, w.ada.cookie),
+    );
+    expect(page.items).toMatchObject([{ id: there.id, thread: null }]);
+    const graces = await w.json<Listed>(
+      await w.api(
+        "GET",
+        `/spaces/${theirs.id}/thread-workspaces`,
+        w.grace.cookie,
+        undefined,
+        w.ada.orgId,
+      ),
+    );
+    expect(graces.items).toMatchObject([{ id: there.id, thread: { id: there.threadId } }]);
+  });
+
+  it("closed twice at once, and while the sweep runs, closes once and tells the thread once", async () => {
+    const w = await openWorld();
+    const close = async () =>
+      w.json<{ status: string }>(
+        await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.ada.cookie),
+      );
+    // Each holds at deleting the user until all three got that far.
+    let release!: () => void;
+    w.fake.state.deletesWait = new Promise((resolve) => (release = resolve));
+    const first = close();
+    await eventually(
+      () => w.fake.state.deleting,
+      (deleting) => deleting === 1,
+    );
+    const second = close();
+    const sweep = w.environments.sweep();
+    await eventually(
+      () => w.fake.state.deleting,
+      (deleting) => deleting === 3,
+    );
+    release();
+    expect(await Promise.all([first, second, sweep])).toEqual([
+      { status: "closed" },
+      { status: "closed" },
+      1,
+    ]);
+    expect(w.fake.state.users.has(w.user)).toBe(false);
+    expect(await workspaceRows(w)).toEqual([]);
+    const notices = (await w.detail()).rows.filter(
+      (row) => row.kind === "notice" && row.text.includes("closed this thread's workspace"),
+    );
+    expect(notices).toHaveLength(1);
+  });
+
+  it("close of another org's workspace is not found, and one whose host is down closes later", async () => {
+    const w = await openWorld();
+    const stranger = await w.signUp("Eve", "eve@example.com");
+    expect(
+      (await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, stranger.cookie)).status,
+    ).toBe(404);
+
+    w.fake.state.down = true;
+    const closed = await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.ada.cookie);
+    expect(await w.json(closed)).toEqual({ status: "closing" });
+    const listed = await w.json<Listed>(await w.api("GET", "/org/thread-workspaces", w.ada.cookie));
+    expect(listed.items.map((item) => item.status)).toEqual(["closing"]);
+    w.fake.state.down = false;
+    w.clock.now = new Date(w.clock.now.getTime() + 11 * 60 * 1000);
+    expect(await w.environments.sweep()).toBe(1);
+    expect(w.fake.state.users.has(w.user)).toBe(false);
+  });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("the open workspaces list", () => {
+  it("makes as many queries for ten workspaces as for one", async () => {
+    const w = await openWorld();
+    const counted = async () => {
+      const { count } = await queries(() => w.api("GET", "/org/thread-workspaces", w.ada.cookie));
+      return count;
+    };
+    const one = await counted();
+    for (let made = 0; made < 9; made += 1) await w.otherWorkspace(w.build.id);
+    expect(await counted()).toBe(one);
+  });
+});
+
 // The thread's tool rows, in order.
 async function calls(w: World) {
   return (await w.detail()).rows.filter((row) => row.kind === "tool") as unknown as {
@@ -460,29 +661,81 @@ describe("the agent's workspace on a host that is not ready", () => {
   });
 });
 
-describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
-  it("is checked ready, and the agent opens a workspace there and runs a command as its user", async () => {
-    const url = new URL(process.env.TEST_SSH_URL!);
-    const w = await world(
-      {},
-      {
-        hosts: {
-          keypairs: () => ({ privateKey: TEST_SSH_PRIVATE_KEY, publicKey: TEST_SSH_PUBLIC_KEY }),
-        },
+// A world whose org has the local sshd as its host `sshd`, checked ready.
+async function sshdWorld() {
+  const url = new URL(process.env.TEST_SSH_URL!);
+  const w = await world(
+    {},
+    {
+      hosts: {
+        keypairs: () => ({ privateKey: TEST_SSH_PRIVATE_KEY, publicKey: TEST_SSH_PUBLIC_KEY }),
       },
+    },
+  );
+  const added = await w.json<EnvironmentHost>(
+    await w.api("POST", "/org/environment-hosts", w.ada.cookie, {
+      name: "sshd",
+      address: url.hostname,
+      port: Number(url.port || 22),
+      login: url.username,
+    }),
+  );
+  const checked = await w.json<EnvironmentHost>(
+    await w.api("POST", `/environment-hosts/${added.id}/check`, w.ada.cookie),
+  );
+  expect(checked).toMatchObject({ status: "ready", error: null });
+  return w;
+}
+
+// What a command shows on the local sshd, run as a workspace user of its own, deleted once the
+// file's tests are done.
+const ssh = testSshAdapter();
+afterAll(async () => ssh.removeMade());
+let looker: string | undefined;
+async function lookOnSshd(command: string) {
+  if (!looker) {
+    looker = usernameFor(ulid());
+    await ssh.ensureUser(testHost(), looker);
+  }
+  return ssh.exec(testHost(), looker, command, { timeoutMs: 10_000 });
+}
+
+const onSshd = async (user: string) => (await lookOnSshd(`id ${user}`)).exitCode === 0;
+const onSshdRunning = async (user: string) =>
+  (await lookOnSshd(`pgrep -u ${user} sleep`)).exitCode === 0;
+
+describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
+  it("closed by a manager ends the command running in it", async () => {
+    const w = await sshdWorld();
+    await w.post(w.ada, "Sleep there");
+    const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "sshd" }]);
+    const { user } = opened!.value as { user: string };
+    await w.post(w.ada, "Now sleep");
+    const { ids } = await w.asks(w.threadId, [SHELL, { command: "echo started; sleep 300" }]);
+    await eventually(
+      async () =>
+        (await w.detail()).rows.find((row) => row.kind === "tool" && row.id === ids[0]) as
+          | { state: string }
+          | undefined,
+      (row) => row?.state === "waiting",
     );
-    const added = await w.json<EnvironmentHost>(
-      await w.api("POST", "/org/environment-hosts", w.ada.cookie, {
-        name: "sshd",
-        address: url.hostname,
-        port: Number(url.port || 22),
-        login: url.username,
-      }),
+    expect(await w.decide(w.ada, ids[0]!, true)).toBe(200);
+    await eventually(
+      async () => onSshdRunning(user),
+      (running) => running,
     );
-    const checked = await w.json<EnvironmentHost>(
-      await w.api("POST", `/environment-hosts/${added.id}/check`, w.ada.cookie),
-    );
-    expect(checked).toMatchObject({ status: "ready", error: null });
+    const [row] = await w.db.select({ id: threadWorkspace.id }).from(threadWorkspace);
+    const closed = await w.api("POST", `/thread-workspaces/${row!.id}/close`, w.ada.cookie);
+    expect(await w.json(closed)).toEqual({ status: "closed" });
+    expect(lastResult(await w.answers(w.threadId, "Closed."))).toEqual({
+      ok: false,
+      error: "The workspace was closed while this ran.",
+    });
+    expect(await onSshd(user)).toBe(false);
+  }, 60_000);
+
+  it("is checked ready, and the agent opens a workspace there and runs a command as its user", async () => {
+    const w = await sshdWorld();
 
     await w.post(w.ada, "Who are you there?");
     const [opened, ran, wrote, edited, read, found, cleaned] = await agentCalls(
@@ -516,10 +769,6 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
       },
     });
     expect(cleaned).toEqual({ ok: true, value: { host: "sshd", user } });
-    const ssh = createSshAdapter();
-    const looker = usernameFor(ulid());
-    await ssh.ensureUser(testHost(), looker);
-    const gone = await ssh.exec(testHost(), looker, `id ${user}`, { timeoutMs: 10_000 });
-    expect(gone.exitCode).not.toBe(0);
-  });
+    expect(await onSshd(user)).toBe(false);
+  }, 60_000);
 });

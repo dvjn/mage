@@ -22,6 +22,9 @@ export function fakeHosts() {
     failUsers: false,
     down: false,
     destroyed: 0,
+    // Deletes asked for, and what they wait on before they answer.
+    deleting: 0,
+    deletesWait: null as Promise<void> | null,
     ran: [] as { as: string; command: string }[],
     // What commands wait on before they answer.
     commandsWait: null as Promise<void> | null,
@@ -57,10 +60,11 @@ export function fakeHosts() {
       state.users.add(username);
       return Promise.resolve({ home: `/home/${username}` });
     },
-    destroyUser(_target, username) {
-      if (state.down) return Promise.reject(new HostError("The host did not answer"));
+    async destroyUser(_target, username) {
+      state.deleting += 1;
+      await state.deletesWait;
+      if (state.down) throw new HostError("The host did not answer");
       if (state.users.delete(username)) state.destroyed += 1;
-      return Promise.resolve();
     },
     async exec(_target, as, command, opts): Promise<ExecResult> {
       state.ran.push({ as, command });

@@ -1,4 +1,5 @@
-// Changes to hosts: adding one, checking its connection, and removing it.
+// Changes to hosts: adding one, checking its connection, and removing it; and closing a thread's
+// workspace on one.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -39,6 +40,17 @@ export function useCheckHost() {
       return environmentHostSchema.parse(await res.json());
     },
     onSuccess: changed,
+  });
+}
+
+export function useCloseWorkspace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.v1["thread-workspaces"][":id"].close.$post({ param: { id } });
+      if (!res.ok) throw new Error(await errorOf(res));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["thread-workspaces"] }),
   });
 }
 

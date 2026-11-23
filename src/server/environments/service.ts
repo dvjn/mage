@@ -9,6 +9,9 @@
 import { ulid } from "ulid";
 
 import { ServiceError } from "@/server/kernel/errors.ts";
+import { silentChange } from "@/server/queue/notices.ts";
+import type { Queue } from "@/server/queue/queue.ts";
+import type { Transact } from "@/server/sync/sync.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
 import { serialByKey } from "@/server/kernel/async.ts";
@@ -18,6 +21,7 @@ import {
   type EnvironmentHostList,
   newEnvironmentHostSchema,
   type NewEnvironmentHost,
+  type ThreadWorkspaceList,
 } from "@/shared/environments.ts";
 
 import type { EnvironmentAdapter } from "./adapter.ts";
@@ -27,10 +31,15 @@ import { workspaceToolset } from "./workspaces.ts";
 
 const NOT_FOUND = "Host not found";
 const ORG_ONLY = "Only the organization's owners can do this";
+const NO_WORKSPACE = "Workspace not found";
+// The most workspaces a page lists.
+const WORKSPACE_LIMIT = 200;
 
 export interface EnvironmentsOptions {
   store: EnvironmentStore;
-  spaces: Pick<Spaces, "require">;
+  spaces: Pick<Spaces, "require" | "list">;
+  queue: Pick<Queue, "enqueue">;
+  transact: Transact;
   adapter: EnvironmentAdapter;
   generateKeypair: () => { privateKey: string; publicKey: string };
   now?: () => Date;
@@ -56,7 +65,7 @@ function summary(row: HostRow): EnvironmentHost {
 }
 
 export function createEnvironments(options: EnvironmentsOptions) {
-  const { store, spaces, adapter } = options;
+  const { store, spaces, adapter, queue, transact } = options;
   const now = options.now ?? (() => new Date());
   // What is done on a workspace, one call at a time.
   const serial = serialByKey();
@@ -87,6 +96,26 @@ export function createEnvironments(options: EnvironmentsOptions) {
     });
     if (!row) throw new ServiceError(409, `A host named ${fields.name} is already here`);
     return summary(row);
+  }
+
+  // The workspaces on the org's own hosts or a space's, each thread shown when the reader may
+  // read its space.
+  async function workspacesOn(
+    orgId: string,
+    spaceId: string | null,
+    readable: (spaceId: string) => boolean,
+  ): Promise<ThreadWorkspaceList> {
+    const rows = await store.workspacesOn(orgId, spaceId, WORKSPACE_LIMIT);
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        host: { id: row.hostId, name: row.hostName },
+        thread: readable(row.threadSpaceId) ? { id: row.threadId, title: row.threadTitle } : null,
+        status: row.status === "closing" ? "closing" : "open",
+        openedAt: row.openedAt?.toISOString() ?? null,
+      })),
+      canClose: true,
+    };
   }
 
   return {
@@ -130,6 +159,61 @@ export function createEnvironments(options: EnvironmentsOptions) {
         now(),
       );
       return summary((await store.find(host.id))!);
+    },
+
+    // The workspaces on the org's own hosts, for its owners.
+    async orgWorkspaces(principal: Principal): Promise<ThreadWorkspaceList> {
+      if (principal.role !== "owner") throw new ServiceError(403, ORG_ONLY);
+      const readable = new Set(
+        (await spaces.list(principal)).filter((space) => space.role).map((space) => space.id),
+      );
+      return workspacesOn(principal.orgId, null, (id) => readable.has(id));
+    },
+
+    // The workspaces on a space's own hosts, for those who manage it.
+    async spaceWorkspaces(principal: Principal, spaceId: string): Promise<ThreadWorkspaceList> {
+      const space = await spaces.require(principal, spaceId, "manage");
+      // One who manages it as the org's owner, without a role in it, does not read its threads.
+      const readable = space.role !== null;
+      return workspacesOn(space.orgId, space.id, () => readable);
+    },
+
+    // Closes a workspace for one who manages its host: its thread is told once, in the write that
+    // marks it closing, without waking its agent; the user is deleted now or, when the host does
+    // not answer, by the sweep.
+    async closeWorkspace(principal: Principal, id: string) {
+      const workspace = await store.workspace(id);
+      if (!workspace || workspace.orgId !== principal.orgId) {
+        throw new ServiceError(404, NO_WORKSPACE);
+      }
+      await manageable(principal, workspace.hostId);
+      const { threadId } = workspace;
+      await transact(async () => {
+        if (!(await store.closing(workspace.id)) || !threadId) return;
+        const found = await store.person(principal.userId);
+        const who = found?.name ?? "Someone";
+        await queue.enqueue(
+          threadId,
+          {
+            kind: "notice",
+            notice: silentChange(
+              threadId,
+              who,
+              `${who} closed this thread's workspace on ${workspace.hostName}; its user and files are deleted`,
+              undefined,
+              {
+                kind: "person",
+                userId: principal.userId,
+                name: who,
+                ...(found?.handle && { handle: found.handle }),
+              },
+            ),
+          },
+          { origin: { kind: "person", id: principal.userId } },
+        );
+      });
+      const closed = await closer.close(workspace);
+      return { status: closed === "closed" ? ("closed" as const) : ("closing" as const) };
     },
 
     // Its workspaces go with it; their users stay on the machine.

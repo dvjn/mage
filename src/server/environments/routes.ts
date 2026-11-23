@@ -29,6 +29,17 @@ export function environmentRoutes(options: { environments: Environments }) {
     .post("/v1/environment-hosts/:id/check", async (c) => {
       return c.json(await environments.check(signedIn(c.var.principal), c.req.param("id")), 200);
     })
+    .get("/v1/org/thread-workspaces", async (c) => {
+      return c.json(await environments.orgWorkspaces(signedIn(c.var.principal)), 200);
+    })
+    .get("/v1/spaces/:id/thread-workspaces", async (c) => {
+      const principal = signedIn(c.var.principal);
+      return c.json(await environments.spaceWorkspaces(principal, c.req.param("id")), 200);
+    })
+    .post("/v1/thread-workspaces/:id/close", async (c) => {
+      const principal = signedIn(c.var.principal);
+      return c.json(await environments.closeWorkspace(principal, c.req.param("id")), 200);
+    })
     .delete("/v1/environment-hosts/:id", async (c) => {
       await environments.remove(signedIn(c.var.principal), c.req.param("id"));
       return c.json({ ok: true }, 200);

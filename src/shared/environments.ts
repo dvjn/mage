@@ -54,3 +54,22 @@ export const newEnvironmentHostSchema = z.object({
 });
 
 export type NewEnvironmentHost = z.infer<typeof newEnvironmentHostSchema>;
+
+// A thread's workspace on one of the page's hosts, with its thread when the reader may read it.
+export const threadWorkspaceSchema = z.object({
+  id: z.string(),
+  host: z.object({ id: z.string(), name: z.string() }),
+  thread: z.object({ id: z.string(), title: z.string().nullable() }).nullable(),
+  // Closing: its user is deleted once the host answers.
+  status: z.enum(["open", "closing"]),
+  openedAt: z.iso.datetime().nullable(),
+});
+
+export type ThreadWorkspace = z.infer<typeof threadWorkspaceSchema>;
+
+export const threadWorkspaceListSchema = z.object({
+  items: z.array(threadWorkspaceSchema),
+  canClose: z.boolean(),
+});
+
+export type ThreadWorkspaceList = z.infer<typeof threadWorkspaceListSchema>;
