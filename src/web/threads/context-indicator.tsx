@@ -1,6 +1,6 @@
 // How much of the model's context is left, in the composer's row: the tokens free, and on hover how
 // many of the window the last request used. Its colour follows how near the end it is; the words
-// stay, so the colour is never all it says.
+// stay, so the colour is never all it says. Nothing shows while the window is not known.
 
 import { cn } from "cn";
 
@@ -15,6 +15,8 @@ const LEVEL = {
 } as const;
 
 export function ContextIndicator({ context }: { context: ThreadContext }) {
+  if (context.free === undefined || context.used === undefined || context.window === undefined)
+    return null;
   const used = `${tokensLabel(context.used)} of ${tokensLabel(context.window)} used`;
   return (
     <WithTooltip label={used}>

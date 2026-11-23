@@ -46,17 +46,55 @@ const compacted = (tokensBefore: number, tokensAfter: number) =>
 describe("the context a fold keeps", () => {
   it("is the last request's tokens of its model's window", () => {
     const made = fold(...reply(50_000, 200_000), ...reply(99_000, 200_000));
-    expect(made.transcript().context).toEqual({ used: 100_000, window: 200_000, noticed: 0 });
+    expect(made.transcript().context).toEqual({
+      used: 100_000,
+      window: 200_000,
+      noticed: 0,
+      full: false,
+    });
   });
 
-  it("is unknown before any reply, and for a model whose window is not known", () => {
+  it("is unknown before any reply, and has no window for a model whose window is not known", () => {
     expect(fold().transcript().context).toBeNull();
-    expect(fold(...reply(50_000, 200_000), ...reply(9_000)).transcript().context).toBeNull();
+    expect(fold(...reply(50_000, 200_000), ...reply(9_000)).transcript().context).toEqual({
+      used: 10_000,
+      window: null,
+      noticed: 0,
+      full: false,
+    });
+  });
+
+  it("is full once a run fails for a request too long, until a compaction or a reply", () => {
+    const tooLong = event("run.failed", { ...run, error: "", kind: "context" });
+    const made = fold(...reply(149_000, 200_000), tooLong);
+    expect(made.transcript().context).toEqual({
+      used: 200_000,
+      window: 200_000,
+      noticed: 0,
+      full: true,
+    });
+    made.add(compacted(120_000, 10_000));
+    expect(made.transcript().context).toMatchObject({ used: 90_000, full: false });
+    made.add(tooLong);
+    for (const each of reply(9_000, 200_000)) made.add(each);
+    expect(made.transcript().context?.full).toBe(false);
+  });
+
+  it("is full with no window when the first request was too long", () => {
+    const made = fold(event("run.failed", { ...run, error: "", kind: "context" }));
+    expect(made.transcript().context).toEqual({ used: 0, window: null, noticed: 0, full: true });
+    made.add(compacted(1_000, 100));
+    expect(made.transcript().context).toBeNull();
   });
 
   it("is estimated after a compaction as the use less what the summary saved", () => {
     const made = fold(...reply(149_000, 200_000), compacted(120_000, 10_000));
-    expect(made.transcript().context).toEqual({ used: 40_000, window: 200_000, noticed: 0 });
+    expect(made.transcript().context).toEqual({
+      used: 40_000,
+      window: 200_000,
+      noticed: 0,
+      full: false,
+    });
     // Never below what the agent still reads.
     const small = fold(...reply(9_000, 200_000), compacted(120_000, 10_000));
     expect(small.transcript().context?.used).toBe(10_000);
@@ -78,6 +116,24 @@ describe("the context a fold keeps", () => {
     expect(made.transcript().context?.noticed).toBe(75);
     made.add(compacted(120_000, 10_000));
     expect(made.transcript().context?.noticed).toBe(0);
+  });
+
+  it("keeps what the agent was told across a reply whose window is not known", () => {
+    const made = fold(...reply(149_000, 200_000));
+    made.add(
+      event("notice", {
+        kind: "context",
+        source: { threadId: "t", name: "System", main: true },
+        text: "Context",
+        influence: [],
+        wake: false,
+        context: { level: 75, used: 1, window: 2 },
+      }),
+    );
+    for (const each of reply(9_000)) made.add(each);
+    expect(made.transcript().context).toMatchObject({ window: null, noticed: 75 });
+    for (const each of reply(150_000, 200_000)) made.add(each);
+    expect(made.transcript().context).toMatchObject({ window: 200_000, noticed: 75 });
   });
 
   it("is each branch's own", () => {

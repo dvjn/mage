@@ -18,12 +18,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import { cn } from "cn";
-import { HistoryIcon, SplitIcon, Undo2Icon } from "lucide-react";
+import { GaugeIcon, HistoryIcon, SplitIcon, Undo2Icon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AskAnswers } from "@/shared/ask.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
-import { BTW, type CommandInput } from "@/shared/threads/commands.ts";
+import { BTW, COMPACT, type CommandInput } from "@/shared/threads/commands.ts";
 import type { Aside, BranchAction } from "@/shared/threads/history.ts";
 import type { Delivery, ToolScope } from "@/shared/threads/events.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
@@ -337,6 +337,13 @@ export function ThreadPage() {
       (current) => current && withEarlier(current, page),
     );
   }, [queryClient, threadId, before, viewing, newFrom]);
+
+  // A thread too long for its model takes no messages until it is compacted.
+  const full = !!detail.data?.context?.full;
+
+  function compactNow() {
+    return send(`/${COMPACT}`, "steer", { name: COMPACT, args: "" });
+  }
 
   // Throws when the message is not posted, so the composer keeps the text.
   async function send(text: string, mode: Delivery, command?: CommandInput, files?: string[]) {
@@ -666,6 +673,27 @@ export function ThreadPage() {
     );
   }
 
+  // A guest uses the model the thread's space chose.
+  const pickers = !guest && (
+    <ThreadPickers
+      models={models.data?.models ?? []}
+      loading={models.isPending}
+      model={thread?.model ?? null}
+      effort={thread?.effort ?? null}
+      defaults={detail.data?.defaults}
+      used={
+        detail.data?.model?.used && {
+          ...detail.data.model.used,
+          effort: detail.data.model.effort,
+        }
+      }
+      onModel={(ref) => change({ model: ref })}
+      onEffort={(effort) => change({ effort })}
+      open={picking}
+      onOpenChange={setPicking}
+    />
+  );
+
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <PageHeader
@@ -863,14 +891,33 @@ export function ThreadPage() {
                   <Composer
                     running={!!run}
                     waiting={run?.waiting ?? null}
-                    readOnly={!!detail.data && !can?.post}
+                    readOnly={!!detail.data && (!can?.post || full)}
                     notice={
                       archived
                         ? "This space is archived"
                         : subagent?.state === "archived"
                           ? "This subagent is archived"
-                          : undefined
+                          : full
+                            ? "Context full"
+                            : undefined
                     }
+                    {...(full &&
+                      can?.post && {
+                        icon: (
+                          <GaugeIcon className="size-4 shrink-0 text-destructive" aria-hidden />
+                        ),
+                        // A model with a larger window can be picked, then the run retried.
+                        action: (
+                          <>
+                            {pickers}
+                            {detail.data?.context?.compact && !run && (
+                              <Button size="sm" variant="outline" onClick={() => void compactNow()}>
+                                Compact
+                              </Button>
+                            )}
+                          </>
+                        ),
+                      })}
                     sending={posting.isPending}
                     stopping={!!run && run.id === stopped}
                     onSend={send}
@@ -880,26 +927,7 @@ export function ThreadPage() {
                     onConnected={() => commands.refetch()}
                     tools={
                       <>
-                        {/* A guest uses the model the thread's space chose. */}
-                        {!guest && (
-                          <ThreadPickers
-                            models={models.data?.models ?? []}
-                            loading={models.isPending}
-                            model={thread?.model ?? null}
-                            effort={thread?.effort ?? null}
-                            defaults={detail.data?.defaults}
-                            used={
-                              detail.data?.model?.used && {
-                                ...detail.data.model.used,
-                                effort: detail.data.model.effort,
-                              }
-                            }
-                            onModel={(ref) => change({ model: ref })}
-                            onEffort={(effort) => change({ effort })}
-                            open={picking}
-                            onOpenChange={setPicking}
-                          />
-                        )}
+                        {pickers}
                         {detail.data?.context && <ContextIndicator context={detail.data.context} />}
                       </>
                     }

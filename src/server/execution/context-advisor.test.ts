@@ -5,7 +5,8 @@ import { tokensLabel } from "@/shared/tokens.ts";
 import { shownContext, thresholdNotice } from "./context-advisor.ts";
 
 describe("shownContext", () => {
-  const at = (used: number) => shownContext({ used, window: 200_000, noticed: 0 }, true, true);
+  const at = (used: number) =>
+    shownContext({ used, window: 200_000, noticed: 0, full: false }, true, true);
 
   it("tells the tokens free and the share used", () => {
     expect(at(150_000)).toEqual({
@@ -14,6 +15,7 @@ describe("shownContext", () => {
       free: 50_000,
       percent: 75,
       level: "warning",
+      full: false,
       compact: true,
     });
   });
@@ -32,12 +34,28 @@ describe("shownContext", () => {
   });
 
   it("lets the reader compact only when they may post and there is something to compact", () => {
-    expect(shownContext({ used: 1, window: 2, noticed: 0 }, false, true)?.compact).toBe(false);
-    expect(shownContext({ used: 1, window: 2, noticed: 0 }, true, false)?.compact).toBe(false);
+    expect(
+      shownContext({ used: 1, window: 2, noticed: 0, full: false }, false, true)?.compact,
+    ).toBe(false);
+    expect(
+      shownContext({ used: 1, window: 2, noticed: 0, full: false }, true, false)?.compact,
+    ).toBe(false);
   });
 
-  it("is nothing while the context is not known", () => {
+  it("is critical once full, with the numbers only where the window is known", () => {
+    expect(
+      shownContext({ used: 200_000, window: 200_000, noticed: 75, full: true }, true, true),
+    ).toMatchObject({ free: 0, level: "critical", full: true, compact: true });
+    expect(shownContext({ used: 0, window: null, noticed: 0, full: true }, false, true)).toEqual({
+      level: "critical",
+      full: true,
+      compact: false,
+    });
+  });
+
+  it("is nothing while the context or its window is not known", () => {
     expect(shownContext(null, true, true)).toBeNull();
+    expect(shownContext({ used: 1, window: null, noticed: 0, full: false }, true, true)).toBeNull();
   });
 });
 

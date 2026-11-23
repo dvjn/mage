@@ -15,11 +15,15 @@ export function connectionOf(ref: string): ConnectionKind | undefined {
     : undefined;
 }
 
-const KIND_MESSAGES: Record<"auth" | "limit" | "model" | "network", (label: string) => string> = {
+const KIND_MESSAGES: Record<
+  "auth" | "limit" | "model" | "network" | "context",
+  (label: string) => string
+> = {
   auth: (label) => `The ${label} sign-in no longer works. Reconnect it in Model providers.`,
   limit: (label) => `${label} limit reached.`,
   model: (label) => `${label} cannot use this model. Pick another model.`,
   network: (label) => `Couldn't reach ${label}.`,
+  context: () => "The conversation is too long for this model. Compact the thread to continue.",
 };
 
 // The sentence for a failure: what the provider said when it said something, else one for its kind.

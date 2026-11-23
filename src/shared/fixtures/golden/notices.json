@@ -674,7 +674,12 @@
     }
   ],
   "run": null,
-  "context": null,
+  "context": {
+    "used": 150,
+    "window": null,
+    "noticed": 0,
+    "full": false
+  },
   "usage": {
     "inputTokens": 240,
     "outputTokens": 60

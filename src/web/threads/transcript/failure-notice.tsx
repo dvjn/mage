@@ -72,6 +72,9 @@ export function FailureNotice({ row, actions }: { row: FailureRow; actions: RowA
     case "network":
       summary = `Couldn't reach ${label}.`;
       break;
+    case "context":
+      summary = "The thread is too long for the model.";
+      break;
   }
   // What the provider or system said is shown for the kinds with no steps of their own to read it by.
   const shownError = row.failure === undefined || row.failure === "model_error" ? row.error : "";

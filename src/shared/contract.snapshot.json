@@ -8349,6 +8349,7 @@
         "limit",
         "model",
         "network",
+        "context",
         "no_model",
         "gone",
         "model_error",
@@ -14563,16 +14564,16 @@
             "critical"
           ]
         },
+        "full": {
+          "type": "boolean"
+        },
         "compact": {
           "type": "boolean"
         }
       },
       "required": [
-        "used",
-        "window",
-        "free",
-        "percent",
         "level",
+        "full",
         "compact"
       ]
     },

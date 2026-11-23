@@ -217,19 +217,61 @@ export const SUMMARY_INSTRUCTIONS = [
 ].join("\n");
 
 // What the summary is written from: the summary before, if any, the rows it covers, and the focus
-// asked for.
+// asked for; and, where the oldest of those rows were left out to fit the model, a line saying so.
 export function summaryRequest(
   previous: string | null,
   rows: readonly TranscriptRow[],
   focus = "",
   toolName?: (toolId: string) => string,
+  cut = false,
 ) {
   return [
     ...(previous ? [`The summary so far:\n${previous}`] : []),
+    ...(cut ? [LEFT_OUT] : []),
     `${previous ? "The conversation since" : "The conversation"}:\n${conversationText(rows, toolName)}`,
     ...(focus ? [`Keep in particular: ${focus}`] : []),
   ].join("\n\n");
 }
+
+// Said where the oldest rows were left out of what the summary is written from.
+export const LEFT_OUT = "The earliest messages were left out to fit the model; this starts later.";
+
+// The request for a summary of the rows written on its own, from the summary before and as many of
+// the newest rows as fit the model's context window; all of them, where the window is not known.
+// `from` is the first row it may cover; the request and the first row it does cover.
+export function plainSummary(input: {
+  threadId: string;
+  previous: string | null;
+  rows: readonly TranscriptRow[];
+  from?: number;
+  focus: string;
+  toolName?: (toolId: string) => string;
+  contextWindow?: number;
+}): { request: Omit<ModelRequest, "model">; from: number } {
+  const { previous, rows, focus, toolName, contextWindow } = input;
+  const ask = (from: number): Omit<ModelRequest, "model"> => ({
+    instructions: SUMMARY_INSTRUCTIONS,
+    messages: [
+      {
+        role: "user",
+        text: summaryRequest(previous, rows.slice(from), focus, toolName, from > 0),
+      },
+    ],
+    maxSteps: 1,
+    sessionId: `${input.threadId}:compact`,
+  });
+  let from = input.from ?? 0;
+  // The oldest rows go an eighth at a time, keeping at least the newest.
+  while (from < rows.length - 1 && !fits(ask(from), contextWindow)) {
+    from += Math.max(1, Math.ceil((rows.length - from) / 8));
+  }
+  from = Math.min(from, Math.max(0, rows.length - 1));
+  return { request: ask(from), from };
+}
+
+// How many times the summary written on its own is asked for again, with less, when the model
+// refuses it as too long: the window is known only roughly, and not at all for some models.
+const SHORTER_TRIES = 3;
 
 // What the thread's next model call would send: its system prompt, messages, effort and tools,
 // with the name the model calls each tool by, from its id, for text written from the thread.
@@ -305,7 +347,11 @@ export function fits(request: Omit<ModelRequest, "model">, contextWindow?: numbe
 // A failure the provider refused the request for, as one too long is, rather than the sign-in, a
 // limit or the network.
 function refused(err: unknown) {
-  return !(err instanceof ModelError) || err.kind === "model";
+  return !(err instanceof ModelError) || err.kind === "model" || err.kind === "context";
+}
+
+function tooLong(err: unknown) {
+  return err instanceof ModelError && err.kind === "context";
 }
 
 // The summary the model writes for the request, adding the tokens it used to `usage`; null when it
@@ -361,27 +407,31 @@ async function summaryUpTo(input: {
       if (signal.aborted || !refused(err)) throw err;
     }
   }
-  summary ??= await summaryFrom(
-    model,
-    {
-      instructions: SUMMARY_INSTRUCTIONS,
-      messages: [
-        {
-          role: "user",
-          text: summaryRequest(
-            previous,
-            rows.slice(keptFrom(rows), at),
-            focus,
-            input.request?.toolName,
-          ),
-        },
-      ],
-      maxSteps: 1,
-      sessionId: `${threadId}:compact`,
-    },
-    usage,
-    signal,
-  );
+  if (summary === null) {
+    const covered = rows.slice(keptFrom(rows), at);
+    let from = 0;
+    for (let tries = 0; ; tries += 1) {
+      const plain = plainSummary({
+        threadId,
+        previous,
+        rows: covered,
+        from,
+        focus,
+        ...(input.request?.toolName && { toolName: input.request.toolName }),
+        ...(model.contextWindow && { contextWindow: model.contextWindow }),
+      });
+      try {
+        summary = await summaryFrom(model, plain.request, usage, signal);
+        break;
+      } catch (err) {
+        // Still too long: again with the older half of what it covered left out, keeping the
+        // newest row and the summary before.
+        const last = plain.from >= covered.length - 1;
+        if (signal.aborted || !tooLong(err) || tries >= SHORTER_TRIES || last) throw err;
+        from = plain.from + Math.ceil((covered.length - plain.from) / 2);
+      }
+    }
+  }
   if (!summary) throw new Error("The model wrote no summary.");
   return { summary, usage };
 }

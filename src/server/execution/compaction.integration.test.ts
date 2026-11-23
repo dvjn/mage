@@ -17,6 +17,8 @@ import {
   cutOf,
   fits,
   FITS_SHARE,
+  LEFT_OUT,
+  plainSummary,
   RESULT_CHARS,
   summaryAsk,
   summaryRequest,
@@ -350,6 +352,31 @@ describe("compacting a thread", () => {
     ]);
   });
 
+  it("asks for its own summary again with less while the model refuses it as too long", async () => {
+    const { ada, api, thread, post, model, worker, start, transcript } = await agentThread();
+    await start();
+    for (const text of ["One", "Two", "Three", "Four"]) {
+      await post(ada, text);
+      (await model.next()).reply(`Said ${text}.`);
+      await worker.idle();
+    }
+    const tooLong = () => new ModelError("context", "400 prompt is too long");
+
+    expect((await compactCommand(api, thread.id, ada)).status).toBe(202);
+    (await model.next()).fail(tooLong());
+    const first = await model.next();
+    expect(first.texts[0]).toContain("]: One");
+    first.fail(tooLong());
+    const second = await model.next();
+    expect(second.texts[0]).toContain(LEFT_OUT);
+    // The older half of what it covers, Ada's first message, is left out; the newest row stays.
+    expect(second.texts[0]).not.toContain("]: One");
+    expect(second.texts[0]).toContain("[Agent]: Said One.");
+    second.reply("Ada counted.");
+    await worker.idle();
+    expect((await transcript()).at(-1)).toBe("compaction");
+  });
+
   it("falls back to a prompt of its own when the model calls a tool or the request is refused", async () => {
     const { ada, api, thread, post, model, worker, start, handleOf } = await agentThread();
     await start();
@@ -398,6 +425,27 @@ describe("compacting a thread", () => {
     expect(fits(big)).toBe(true);
     expect(fits(big, 1_000)).toBe(false);
     expect(fits(big, Math.ceil(1_100 / FITS_SHARE))).toBe(true);
+  });
+
+  it("writes its own summary from the newest rows that fit the model, saying earlier ones were left out", () => {
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((seq) => human(seq, `${seq} ${"x".repeat(4_000)}`));
+    const all = plainSummary({ threadId: "t", previous: "Before.", rows, focus: "" }).request;
+    expect(all.messages[0]).toMatchObject({ text: expect.stringContaining("1 xxx") });
+    expect(all.messages[0]).not.toMatchObject({ text: expect.stringContaining(LEFT_OUT) });
+
+    const cut = plainSummary({
+      threadId: "t",
+      previous: "Before.",
+      rows,
+      focus: "",
+      contextWindow: 4_000,
+    }).request;
+    expect(fits(cut, 4_000)).toBe(true);
+    const text = (cut.messages[0] as { text: string }).text;
+    expect(text).toContain("The summary so far:\nBefore.");
+    expect(text).toContain(LEFT_OUT);
+    expect(text).not.toContain("1 xxx");
+    expect(text).toContain("8 xxx");
   });
 
   it("by the agent's tool says when there is nothing to summarise", async () => {

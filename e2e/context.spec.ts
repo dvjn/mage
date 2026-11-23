@@ -105,3 +105,28 @@ test("the agent is told as its context fills, and reads it with the next message
   await write(page, "Next");
   await expect(replies(page).last()).toContainText("I have read 3 messages,");
 });
+
+test("a thread too long for its model is compacted from the composer, and goes on", async ({
+  page,
+}) => {
+  await signUp(page);
+  await write(page, "Hello");
+  await expect(replies(page).last()).toContainText("I have read 1 message,");
+  await idle(page);
+  // The composer gives way to the line as the run fails, with the text still in it.
+  const box = page.getByLabel("Message", { exact: true });
+  await box.fill("Big\n^status 400 prompt is too long: 250000 tokens > 200000 maximum");
+  await box.press("Enter");
+  await expect(page.getByText("The thread is too long for the model.")).toBeVisible();
+  await expect(page.getByText("Context full")).toBeVisible();
+  // A model with a larger window can still be picked.
+  await expect(page.getByRole("combobox", { name: "Model", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Compact", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Compaction" })).toBeVisible();
+  await expect(page.getByText("Context full")).toHaveCount(0);
+  await idle(page);
+  await write(page, "Again");
+  await expect(replies(page).last()).toContainText("I have read");
+});

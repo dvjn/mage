@@ -320,19 +320,22 @@ export const CONTEXT_LEVELS = [50, 75, 90] as const;
 export type ContextLevel = (typeof CONTEXT_LEVELS)[number];
 
 // How full the model's context is: the tokens its last request took, input and output, or after a
-// compaction an estimate of what the next one takes, of the window of the model that took it; and
-// the highest share the agent was told of since the last compaction, 0 for none.
+// compaction an estimate of what the next one takes, of the window of the model that took it; the
+// highest share the agent was told of since the last compaction, 0 for none; and whether the last
+// run failed for a request too long for the model. The window is null where the model's is not
+// known.
 export interface ContextUse {
   used: number;
-  window: number;
+  window: number | null;
   noticed: 0 | ContextLevel;
+  full: boolean;
 }
 
 export interface Transcript {
   rows: TranscriptRow[];
   run: ActiveRun | null;
-  // Null until a request to a model whose window is known completed, and again where what the
-  // agent reads changed with no request since.
+  // Null until a model request completed or a run failed for one too long, and again where what
+  // the agent reads changed with no request since.
   context: ContextUse | null;
   // The tokens every model call in the thread used.
   usage: Usage;
@@ -661,9 +664,13 @@ export function createFold(from?: FoldState): TranscriptFold {
           addUsage(usage, event.data.usage);
           const { inputTokens, outputTokens } = event.data.usage;
           const window = event.data.contextWindow;
-          context = window
-            ? { used: inputTokens + outputTokens, window, noticed: context?.noticed ?? 0 }
-            : null;
+          // A model whose window is not known keeps what the agent was told.
+          context = {
+            used: inputTokens + outputTokens,
+            window: window ?? null,
+            noticed: context?.noticed ?? 0,
+            full: false,
+          };
         }
         touch(reply.id);
         break;
@@ -703,6 +710,12 @@ export function createFold(from?: FoldState): TranscriptFold {
           ...(resetsAt && { resetsAt }),
         });
         if (run?.id === event.data.runId) run = null;
+        // The request no longer fits: as full as the window, where that is known.
+        if (kind === "context") {
+          context = context
+            ? { ...context, used: context.window ?? context.used, full: true }
+            : { used: 0, window: null, noticed: 0, full: true };
+        }
         break;
       }
       case "tool.requested": {
@@ -811,14 +824,16 @@ export function createFold(from?: FoldState): TranscriptFold {
         }
         // The use measured last, less what the summary is thought to save; the prompt and tools
         // still count.
-        if (context) {
+        if (context?.window) {
           const after = tokensAfter ?? 0;
+          const saved = Math.max(0, tokensBefore - after);
           context = {
             ...context,
-            used: Math.max(after, context.used - Math.max(0, tokensBefore - after)),
+            used: Math.max(after, context.used - saved),
             noticed: 0,
+            full: false,
           };
-        }
+        } else context = null;
         break;
       }
       case "agent.viewed":

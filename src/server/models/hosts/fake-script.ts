@@ -2,8 +2,8 @@
 // in-process stand-in and the mock's provider APIs answer alike. It says how many messages from
 // people and agents it has read, and the images the newest one carries, then a few more words; many
 // more when the newest message asks it to reply slowly, more still very slowly, and it reasons for
-// a few words first when it asks it to think. The newest message steers it with lines that start
-// with `^`:
+// a few words first when it asks it to think. The newest message, past notices with no such lines
+// taken in after it, steers it with lines that start with `^`:
 // - `^tool <id> <json>` calls that tool after its words, when it is offered, or says it cannot.
 //   Where tools it is not offered can be searched for and no line searches itself, it first selects
 //   them with the tool search instead. Shown what the calls gave back, it says so, and calls those of
@@ -41,6 +41,9 @@ const PROMPT_LINE = new RegExp(String.raw`${LEAD}prompt[ \t]*$`, "m");
 // Everything after a `^say` line is the reply.
 const SAY_LINE = new RegExp(String.raw`${LEAD}say[ \t]*\n([\s\S]*)$`, "m");
 const SAY_CHARS = 6;
+// What starts the message of the notices the agent takes in together.
+const NOTICES = "[Notices]";
+const STEERS = new RegExp(String.raw`${LEAD}\w`, "m");
 
 export interface ScriptRequest {
   instructions: string;
@@ -111,10 +114,14 @@ export function scriptStep(request: ScriptRequest): ScriptStep {
   const isLead = request.isLead ?? (() => false);
   const { messages, offered } = request;
   const search = nameOf(request.search);
-  const last = messages.at(-1);
+  // Notices with no steering lines, taken in after a message, leave it the one that steers.
+  const notices = (message: ModelMessage) =>
+    message.role === "user" && message.text.startsWith(NOTICES) && !STEERS.test(message.text);
+  const last = messages.findLast((message) => !notices(message));
   const words = last?.role === "user" ? last.text : "";
   const asked = messages.findLast(
-    (message): message is Extract<ModelMessage, { role: "user" }> => message.role === "user",
+    (message): message is Extract<ModelMessage, { role: "user" }> =>
+      message.role === "user" && !notices(message),
   );
   const step: ScriptStep = {
     stall: Number(STALL_LINE.exec(words)?.[1] ?? 0),

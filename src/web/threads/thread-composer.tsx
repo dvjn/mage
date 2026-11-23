@@ -8,7 +8,8 @@
 // needs the reader's own connection to an MCP server offers to connect first. Where the reader may
 // attach files, images pasted in are shown above the text and sent with it. Viewers only read, as
 // does everyone in an archived space, and a line where the composer would be says so. Offline,
-// nothing sends or stops until the app is back online.
+// nothing sends or stops until the app is back online. A thread too long for its model is read-only
+// too, its line offering a compaction to those who may post.
 
 import { ChevronDownIcon, EyeIcon, SquareIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
@@ -56,6 +57,8 @@ export function Composer({
   waiting,
   readOnly,
   notice = "You can view this thread",
+  icon = <EyeIcon className="size-4 shrink-0" aria-hidden />,
+  action,
   sending,
   stopping,
   onSend,
@@ -69,8 +72,10 @@ export function Composer({
   // What the agent waits for from people, if anything.
   waiting?: "answer" | "decision" | null;
   readOnly?: boolean;
-  // What the line in its place says while it is read-only.
+  // What the line in its place says while it is read-only, with its icon and what it offers.
   notice?: string;
+  icon?: ReactNode;
+  action?: ReactNode;
   sending: boolean;
   stopping: boolean;
   // Throws when the message is not posted, so the composer keeps the text and files.
@@ -154,10 +159,11 @@ export function Composer({
 
   if (readOnly) {
     return (
-      <p className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-        <EyeIcon className="size-4 shrink-0" aria-hidden />
-        {notice}
-      </p>
+      <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+        {icon}
+        <span className="min-w-0 flex-1">{notice}</span>
+        {action}
+      </div>
     );
   }
 

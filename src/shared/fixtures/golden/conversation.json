@@ -200,7 +200,12 @@
   "waitingMessages": [],
   "waitingNotices": [],
   "run": null,
-  "context": null,
+  "context": {
+    "used": 150,
+    "window": null,
+    "noticed": 0,
+    "full": false
+  },
   "usage": {
     "inputTokens": 380,
     "outputTokens": 94,

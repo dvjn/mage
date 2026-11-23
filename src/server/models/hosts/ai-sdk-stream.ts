@@ -295,23 +295,65 @@ function fieldOf(value: unknown, key: string): unknown {
     : undefined;
 }
 
+// The error an error body or stream event holds: under `error`, or, for a response that failed
+// mid-stream, under its response.
+function errorIn(parsed: unknown) {
+  return fieldOf(parsed, "error") ?? fieldOf(fieldOf(parsed, "response"), "error");
+}
+
 // The provider's own explanation from an error body, when it gives one.
 function providerMessage(body: string | undefined, parsed: unknown) {
   if (!body) return undefined;
-  const found = ["error", "detail", "message"]
-    .map((key) => fieldOf(parsed, key))
+  const found = [errorIn(parsed), fieldOf(parsed, "detail"), fieldOf(parsed, "message")]
     .map((value) => (typeof value === "string" ? value : fieldOf(value, "message")))
     .find((value): value is string => typeof value === "string" && value.length > 0);
   return found ?? body.slice(0, 300);
 }
 
-// The error's type or code, as providers name them in error bodies and stream error events.
+// The error's type and code, as providers name them in error bodies and stream error events; a
+// stream event's own type, "error", says nothing.
 function errorCode(parsed: unknown) {
-  const error = fieldOf(parsed, "error") ?? parsed;
-  const code = [fieldOf(error, "type"), fieldOf(error, "code")].find(
-    (value): value is string => typeof value === "string",
-  );
-  return code ?? "";
+  const error = errorIn(parsed) ?? parsed;
+  return [fieldOf(error, "type"), fieldOf(error, "code")]
+    .filter((value): value is string => typeof value === "string" && value !== "error")
+    .join(" ");
+}
+
+// What providers, and the hosts that relay them, say of a request too long for the model's
+// context window: one list for all, since a host serving many makers passes on their words.
+const TOO_BIG_CODE = /context_length_exceeded|exceed_context_size|request_too_large/;
+const TOO_BIG_TEXT = new RegExp(
+  [
+    // Anthropic, on its own API and every host.
+    "prompt is too long",
+    "input length and `?max_tokens`? exceed context limit",
+    // OpenAI's Responses API.
+    "exceeds the context window",
+    // OpenAI's chat API, vLLM, OpenRouter, DeepSeek and Mistral; Bedrock.
+    "maximum context length",
+    // xAI.
+    "maximum prompt length",
+    // llama.cpp.
+    "exceeds the available context size",
+    // Groq and Cerebras.
+    "reduce the length of the messages",
+    // Gemini.
+    "input token count.*exceeds the maximum number of tokens",
+    // Bedrock.
+    "input is too long",
+    "input tokens exceeded",
+  ].join("|"),
+  "i",
+);
+
+// Whether a refusal is of a request too long for the model's context window. Only a refusal of the
+// request itself, or a stream's error, which has no status: a limit's words mention tokens too.
+function tooBig(status: number | undefined, code: string, message: string) {
+  // A body larger than the provider takes, whatever it says.
+  if (status === 413) return true;
+  if (status !== undefined && status !== 400 && status !== 413 && status !== 422) return false;
+  if (kindOfCode(code) === "limit") return false;
+  return TOO_BIG_CODE.test(code) || TOO_BIG_TEXT.test(message);
 }
 
 // A Retry-After header in seconds or as an HTTP date.
@@ -369,7 +411,11 @@ export function modelErrorOf(error: unknown, provider: ProviderErrors, now = new
     const code = errorCode(parsed);
     const detail = [`${status} ${message}`, ...headerLines(headers, provider)].join("\n");
     const refused = status === 403 && POLICY_REFUSAL.test(message);
-    const kind = refused ? null : (kindOfStatus(status, message, code) ?? kindOfCode(code));
+    const kind = refused
+      ? null
+      : tooBig(status, code, message)
+        ? "context"
+        : (kindOfStatus(status, message, code) ?? kindOfCode(code));
     if (!kind) return new Error(`${status} ${message}`, { cause: error });
     const resetsAt =
       kind === "limit"
@@ -385,7 +431,7 @@ export function modelErrorOf(error: unknown, provider: ProviderErrors, now = new
       : typeof error === "string"
         ? error
         : (providerMessage(JSON.stringify(error), error) ?? "unknown");
-  const kind = kindOfCode(code);
+  const kind = tooBig(undefined, code, message) ? "context" : kindOfCode(code);
   if (kind) return new ModelError(kind, code ? `${code}: ${message}` : message);
   if (error instanceof TypeError) return new ModelError("network", message);
   return new Error(message, { cause: error });

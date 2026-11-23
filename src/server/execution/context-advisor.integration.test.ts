@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { APICallError } from "ai";
+
+import { modelErrorOf } from "@/server/models/hosts/ai-sdk-stream.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { threadDetailSchema } from "@/shared/threads/detail.ts";
 
@@ -41,6 +44,7 @@ describe("the context a thread shows", () => {
       free: 50_000,
       percent: 75,
       level: "warning",
+      full: false,
       compact: true,
     });
     // Someone who may not post sees it, without the compact.
@@ -133,5 +137,67 @@ describe("the agent", () => {
     await worker.idle();
     await replied("After", 149_000);
     expect((await told(events)).at(-1)).toEqual([75, false]);
+  });
+});
+
+describe("a thread too long for its model", () => {
+  // The refusal Anthropic sends, sorted as its host sorts it.
+  const tooLong = () =>
+    modelErrorOf(
+      new APICallError({
+        message: "Bad request",
+        url: "https://provider.example/v1/messages",
+        requestBodyValues: {},
+        statusCode: 400,
+        responseHeaders: {},
+        responseBody: JSON.stringify({
+          type: "error",
+          error: {
+            type: "invalid_request_error",
+            message: "prompt is too long: 250000 tokens > 200000 maximum",
+          },
+        }),
+      }),
+      { explains: () => false },
+    );
+
+  it("fails as full, and recovers through compact, the plain summary taking over", async () => {
+    const { ada, alan, api, thread, model, worker, post, events, detail, replied } =
+      await windowed();
+    await replied("One", 100_000);
+    await post(ada, "Two");
+    (await model.next()).fail(tooLong());
+    await worker.idle();
+
+    const failed = (await events()).find((event) => event.type === "run.failed");
+    expect(failed?.data).toMatchObject({ kind: "context" });
+    expect((await detail()).context).toMatchObject({ full: true, free: 0, compact: true });
+    expect((await detail(alan)).context).toMatchObject({ full: true, compact: false });
+
+    const res = await api("POST", `/threads/${thread.id}/messages`, ada.cookie, {
+      text: "/compact",
+      command: { name: "compact", args: "" },
+    });
+    expect(res.status).toBe(202);
+    // The thread's own request is too long as well; the summary is asked for on its own.
+    const own = await model.next();
+    expect(own.request.sessionId).toBe(thread.id);
+    own.fail(tooLong());
+    const plain = await model.next();
+    expect(plain.request.sessionId).toBe(`${thread.id}:compact`);
+    plain.reply("Ada said one and two.");
+    await worker.idle();
+    expect((await detail()).context).toMatchObject({ full: false });
+
+    await replied("Three", 20_000);
+    expect((await detail()).context).toMatchObject({ full: false, free: 179_000 });
+  });
+
+  it("is full with no numbers when the window is not known", async () => {
+    const { ada, model, worker, post, detail } = await windowed(null);
+    await post(ada, "One");
+    (await model.next()).fail(tooLong());
+    await worker.idle();
+    expect((await detail()).context).toEqual({ level: "critical", full: true, compact: true });
   });
 });

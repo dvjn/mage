@@ -11,7 +11,7 @@ import { CONTEXT_LEVELS, type ContextUse } from "@/shared/transcript.ts";
 export const WARNING_PERCENT = 75;
 export const CRITICAL_PERCENT = 90;
 
-function percentOf({ used, window }: Pick<ContextUse, "used" | "window">) {
+function percentOf({ used, window }: { used: number; window: number }) {
   return Math.min(100, Math.floor((used / window) * 100));
 }
 
@@ -23,15 +23,23 @@ export function shownContext(
   compactable: boolean,
 ): ThreadContext | null {
   if (!context) return null;
-  const { used, window } = context;
-  const percent = percentOf(context);
+  const { used, window, full } = context;
+  const compact = canPost && compactable;
+  if (!window) return full ? { level: "critical", full, compact } : null;
+  const percent = percentOf({ used, window });
   return {
     used,
     window,
     free: Math.max(0, window - used),
     percent,
-    level: percent >= CRITICAL_PERCENT ? "critical" : percent >= WARNING_PERCENT ? "warning" : "ok",
-    compact: canPost && compactable,
+    level:
+      full || percent >= CRITICAL_PERCENT
+        ? "critical"
+        : percent >= WARNING_PERCENT
+          ? "warning"
+          : "ok",
+    full,
+    compact,
   };
 }
 
@@ -53,7 +61,7 @@ function contextNotice(threadId: string, text: string, context: Notice["context"
 export function thresholdNotice(
   threadId: string,
   before: Pick<ContextUse, "noticed"> | null,
-  now: Pick<ContextUse, "used" | "window">,
+  now: { used: number; window: number },
 ): Notice | null {
   const percent = percentOf(now);
   const level = CONTEXT_LEVELS.findLast((each) => percent >= each && each > (before?.noticed ?? 0));

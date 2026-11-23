@@ -125,7 +125,8 @@ export interface ModelGateway {
   stream(token: ModelToken, request: ModelRequest, signal: AbortSignal): AsyncIterable<ModelEvent>;
 }
 
-export type ModelErrorKind = "auth" | "limit" | "model" | "network";
+// The request is too long for the model's context window is "context".
+export type ModelErrorKind = "auth" | "limit" | "model" | "network" | "context";
 
 // A provider failure sorted by what people can do about it. `detail` is what the provider said,
 // with the response headers that explain it.

@@ -74,7 +74,8 @@ export const replyStatusSchema = z.enum(["completed", "interrupted", "failed"]);
 export type ReplyStatus = z.infer<typeof replyStatusSchema>;
 
 // Why a run failed, sorted by what people can do about it: sign in to the provider again, wait for
-// a limit to reset, pick another model, or try again once the provider can be reached; or that no
+// a limit to reset, pick another model, try again once the provider can be reached, or compact a
+// thread too long for the model; or that no
 // model was picked, the thread is gone, the model failed in a way that has no kind of its own, the
 // server stopped while the agent replied, or the input was given up on after the server stopped
 // too many times.
@@ -83,6 +84,7 @@ export const failureKindSchema = z.enum([
   "limit",
   "model",
   "network",
+  "context",
   "no_model",
   "gone",
   "model_error",
