@@ -1,6 +1,6 @@
-// Who can open a thread or an artifact beyond the people given it: a radio list of the levels, each
-// saying who it reaches. One the server does not offer is shown closed, and the chosen one can show
-// a control of its own, such as what the org's members may do.
+// A radio list under a heading, each choice with its icon and one line saying what it means, such
+// as who a sharing level reaches. One the server does not offer is shown closed, and the chosen one
+// can show a control of its own, such as what the org's members may do.
 
 import type * as React from "react";
 import type { ReactNode } from "react";
@@ -8,35 +8,38 @@ import type { ReactNode } from "react";
 import { FieldLabel } from "@/web/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/web/components/ui/radio-group";
 
-export interface AccessChoice<T extends string> {
+export interface Choice<T extends string> {
   value: T;
   label: string;
-  reach: string;
+  description: string;
   icon: React.ComponentType<{ className?: string }>;
-  // Set for a level the reader may not choose.
+  // Set for a choice the reader may not make.
   closed?: boolean;
-  // Shown under the level while it is the chosen one.
+  // Shown under the choice while it is the chosen one.
   control?: ReactNode;
 }
 
-export function GeneralAccess<T extends string>({
+export function ChoiceList<T extends string>({
+  heading,
   label,
   value,
   choices,
   disabled,
   onChange,
 }: {
-  label: string;
+  heading: string;
+  // The radio group's name for assistive tech, when it says more than the heading.
+  label?: string;
   value: T;
-  choices: AccessChoice<T>[];
+  choices: Choice<T>[];
   disabled?: boolean;
   onChange: (value: T) => void;
 }) {
   return (
-    <section aria-label="General access" className="flex flex-col gap-2">
-      <FieldLabel>General access</FieldLabel>
+    <section aria-label={heading} className="flex flex-col gap-2">
+      <FieldLabel>{heading}</FieldLabel>
       <RadioGroup
-        aria-label={label}
+        aria-label={label ?? heading}
         value={value}
         disabled={disabled}
         onValueChange={(next) => {
@@ -45,24 +48,27 @@ export function GeneralAccess<T extends string>({
         }}
         className="gap-0 overflow-hidden rounded-lg border"
       >
-        {choices.map(({ value: level, label: name, reach, icon: Icon, closed, control }) => (
-          <div key={level} className="border-b last:border-b-0 has-data-checked:bg-muted/50">
+        {choices.map(({ value: option, label: name, description, icon: Icon, closed, control }) => (
+          <div
+            key={option}
+            className="group/choice border-b last:border-b-0 has-data-checked:bg-muted/50"
+          >
             <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 has-data-disabled:cursor-not-allowed">
-              <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground group-has-data-checked/choice:text-foreground" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className={`text-sm font-medium ${closed ? "text-muted-foreground" : ""}`}>
                   {name}
                 </span>
-                <span className="text-xs text-muted-foreground">{reach}</span>
+                <span className="text-xs text-muted-foreground">{description}</span>
               </span>
               <RadioGroupItem
-                value={level}
+                value={option}
                 aria-label={name}
                 disabled={closed}
                 className="mt-0.5"
               />
             </label>
-            {level === value && control && <div className="px-3 pb-2.5 pl-10">{control}</div>}
+            {option === value && control && <div className="px-3 pb-2.5 pl-10">{control}</div>}
           </div>
         ))}
       </RadioGroup>

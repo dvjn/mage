@@ -30,7 +30,7 @@ import { plural } from "@/web/lib/plural";
 import { AccessLevel } from "@/web/components/access-level";
 import { ARTIFACT_LEVELS } from "@/web/sharing/access-level";
 import { AddPeople } from "@/web/sharing/add-people";
-import { GeneralAccess } from "@/web/sharing/general-access";
+import { ChoiceList } from "@/web/components/choice-list";
 import { PeopleSection, type PersonRow } from "@/web/sharing/people-section";
 import { ShareSurface } from "@/web/sharing/share-surface";
 import type { SubjectOption } from "@/web/spaces/subject-picker";
@@ -200,7 +200,8 @@ function ShareBody({ artifact }: { artifact: ArtifactDetail }) {
   return (
     <div className="flex flex-col gap-5">
       {reason && <p className="text-sm text-muted-foreground">{reason}.</p>}
-      <GeneralAccess
+      <ChoiceList
+        heading="General access"
         label="Who can open it"
         value={artifact.sharing}
         disabled={setSharing.isPending}
@@ -208,7 +209,7 @@ function ShareBody({ artifact }: { artifact: ArtifactDetail }) {
         choices={levels.map((level) => ({
           value: level,
           label: SHARING_LEVELS[level].label,
-          reach: SHARING_LEVELS[level].reach,
+          description: SHARING_LEVELS[level].reach,
           icon: SHARING_LEVELS[level].icon,
           closed: blocked.has(level),
           ...(level === "org" &&

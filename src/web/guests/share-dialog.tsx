@@ -38,7 +38,7 @@ import { AccessLength, ACCESS_LABELS } from "@/web/sharing/access-length";
 import { AccessLevel } from "@/web/components/access-level";
 import { THREAD_LEVELS } from "@/web/sharing/access-level";
 import { AddPeople } from "@/web/sharing/add-people";
-import { GeneralAccess } from "@/web/sharing/general-access";
+import { ChoiceList } from "@/web/components/choice-list";
 import { PeopleSection, type PersonRow } from "@/web/sharing/people-section";
 import { ShareSurface } from "@/web/sharing/share-surface";
 import type { SubjectOption } from "@/web/spaces/subject-picker";
@@ -157,7 +157,8 @@ function ShareBody({ threadId }: { threadId: string }) {
   return (
     <div className="flex flex-col gap-5">
       {people.data && (
-        <GeneralAccess
+        <ChoiceList
+          heading="General access"
           label="Who can open it"
           value={people.data.orgAccess === "none" ? "space" : "org"}
           disabled={orgAccess.isPending}
@@ -166,13 +167,13 @@ function ShareBody({ threadId }: { threadId: string }) {
             {
               value: "space",
               label: "Space members",
-              reach: "Can open it through its space",
+              description: "Can open it through its space",
               icon: LockIcon,
             },
             {
               value: "org",
               label: "Organization",
-              reach: "Everyone in the organization",
+              description: "Everyone in the organization",
               icon: Building2Icon,
               ...(people.data.orgAccess !== "none" && {
                 control: (

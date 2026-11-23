@@ -2,10 +2,11 @@
 // space section, and lets this browser show pop-ups. Each change applies at once.
 
 import { useQuery } from "@tanstack/react-query";
+import { BellIcon, BellOffIcon, BellRingIcon } from "lucide-react";
 
 import type { Level } from "@/shared/space-level.ts";
+import { type Choice, ChoiceList } from "@/web/components/choice-list";
 import { ResponsiveDialog, ResponsiveDialogContent } from "@/web/components/responsive-dialog";
-import { SegmentedControl } from "@/web/components/segmented-control";
 import { Button } from "@/web/components/ui/button";
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "@/web/components/ui/dialog";
 import {
@@ -21,10 +22,15 @@ import { SettingsSwitch } from "@/web/shell/settings-switch";
 import { useSetSpaceLevel } from "@/web/spaces/mutations";
 import { spaceLevelQuery } from "@/web/spaces/queries";
 
-const LEVELS: { value: Level; label: string; line: string }[] = [
-  { value: "all", label: "All", line: "New threads show in Unread" },
-  { value: "followed", label: "Followed", line: "Only threads you follow" },
-  { value: "mute", label: "Mute", line: "Nothing from this space" },
+const LEVELS: Choice<Level>[] = [
+  { value: "all", label: "All", description: "New threads show in Unread", icon: BellRingIcon },
+  {
+    value: "followed",
+    label: "Followed",
+    description: "Only threads you follow",
+    icon: BellIcon,
+  },
+  { value: "mute", label: "Mute", description: "Nothing from this space", icon: BellOffIcon },
 ];
 
 export function LevelDialog({
@@ -55,15 +61,13 @@ export function LevelDialog({
         </DialogHeader>
         <FieldGroup className="py-4">
           <Field>
-            <SegmentedControl
-              label="Level"
-              options={LEVELS}
+            <ChoiceList
+              heading="Level"
               value={current}
+              choices={LEVELS}
+              disabled={!level.data}
               onChange={(next) => set.mutate({ level: next })}
             />
-            <FieldDescription>
-              {LEVELS.find((option) => option.value === current)?.line}
-            </FieldDescription>
             <FieldError>{set.error?.message ?? level.error?.message}</FieldError>
           </Field>
           <SettingsSwitch
