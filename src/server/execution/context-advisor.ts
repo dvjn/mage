@@ -10,7 +10,7 @@ import { CONTEXT_LEVELS, type ContextUse } from "@/shared/transcript.ts";
 // The share used from which the context shows as nearly full, and as about to be.
 export const WARNING_PERCENT = 75;
 export const CRITICAL_PERCENT = 90;
-// The share used from which a compaction is offered beside the context.
+// The share used from which the context shows as half gone, and a compaction is offered.
 export const OFFER_PERCENT = 50;
 
 function percentOf({ used, window }: { used: number; window: number }) {
@@ -40,7 +40,9 @@ export function shownContext(
         ? "critical"
         : percent >= WARNING_PERCENT
           ? "warning"
-          : "ok",
+          : percent >= OFFER_PERCENT
+            ? "elevated"
+            : "ok",
     full,
     compact,
     offer: compact && (full || percent >= OFFER_PERCENT),

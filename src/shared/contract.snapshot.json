@@ -14617,6 +14617,7 @@
           "type": "string",
           "enum": [
             "ok",
+            "elevated",
             "warning",
             "critical"
           ]

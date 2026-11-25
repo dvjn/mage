@@ -382,7 +382,7 @@ export const threadContextSchema = z.object({
   window: z.number().int().positive().optional(),
   free: z.number().int().nonnegative().optional(),
   percent: z.number().int().nonnegative().optional(),
-  level: z.enum(["ok", "warning", "critical"]),
+  level: z.enum(["ok", "elevated", "warning", "critical"]),
   full: z.boolean(),
   compact: z.boolean(),
   offer: z.boolean(),

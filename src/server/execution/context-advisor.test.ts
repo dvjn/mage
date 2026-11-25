@@ -21,10 +21,10 @@ describe("shownContext", () => {
     });
   });
 
-  it("warns from 75% and is critical from 90%", () => {
+  it("steps up from half used, warns from 75% and is critical from 90%", () => {
     expect(at(98_000)?.level).toBe("ok");
-    expect(at(100_000)?.level).toBe("ok");
-    expect(at(149_999)?.level).toBe("ok");
+    expect(at(100_000)?.level).toBe("elevated");
+    expect(at(149_999)?.level).toBe("elevated");
     expect(at(150_000)?.level).toBe("warning");
     expect(at(179_999)?.level).toBe("warning");
     expect(at(180_000)?.level).toBe("critical");

@@ -128,6 +128,16 @@ test("images are attached from the picker and dropped on the composer", async ({
   await expect(events.getByRole("img", { name: "picked.png" })).toBeVisible();
   await expect(events.getByRole("img", { name: "dropped.png" })).toBeVisible();
   await expect(events.getByText(/2 images: image\/png/)).toBeVisible();
+
+  // Once the context is known it comes first, then attaching, then Send.
+  const context = page.getByRole("button", { name: /^Context:/ });
+  await expect(context).toBeVisible();
+  const ring = await box(context);
+  const after = await box(attach);
+  expect(ring.x + ring.width).toBeLessThanOrEqual(after.x);
+  expect(after.x + after.width).toBeLessThanOrEqual(
+    (await box(page.getByRole("button", { name: "Send", exact: true }))).x,
+  );
 });
 
 test("a model that takes no images offers no attaching and says so on a paste", async ({

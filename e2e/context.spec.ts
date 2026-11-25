@@ -39,32 +39,42 @@ async function idle(page: Page) {
 }
 
 function indicator(page: Page) {
-  return page.getByRole("status", { name: /^Context:/ });
+  return page.getByRole("button", { name: /^Context:/ });
 }
 
-test("the composer shows the context left, and an estimate after a compaction", async ({
+test("the composer shows the context used, and an estimate after a compaction", async ({
   page,
 }) => {
   await signUp(page);
   await write(page, "Hello\n^usage 150000");
   await expect(replies(page).last()).toContainText("I have read 1 message,");
-  await expect(indicator(page)).toHaveText("50k free");
-  await expect(indicator(page)).toHaveAccessibleName("Context: 50k free, 150k of 200k used");
+  await expect(indicator(page)).toHaveAccessibleName("Context: 150k of 200k used, 50k free");
+  // It sits on the right, before Send.
+  const ring = (await indicator(page).boundingBox())!;
+  const model = (await page.getByRole("combobox", { name: "Model", exact: true }).boundingBox())!;
+  const send = (await page.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
+  expect(ring.x).toBeGreaterThan(model.x + model.width);
+  expect(ring.x).toBeLessThan(send.x);
   await idle(page);
   await write(page, "Second\n^usage 150000");
   // Hello, the notice the first reply left, and this.
   await expect(replies(page).last()).toContainText("I have read 3 messages,");
   await idle(page);
 
-  // Past half used, the thread compacts from beside the indicator.
-  await page.getByRole("button", { name: "Compact", exact: true }).click();
+  // Past half used, the thread compacts from the indicator's details.
+  await indicator(page).click();
+  const details = page.getByRole("dialog");
+  await expect(details).toHaveAccessibleName("75% of context used");
+  await expect(details).toContainText("50k free of 200k");
+  await details.getByRole("button", { name: "Compact", exact: true }).click();
+  await expect(details).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Compaction" })).toBeVisible();
   await idle(page);
   // The estimate stays until the next reply measures it.
   await expect(indicator(page)).toBeVisible();
   await write(page, "Again");
   await expect(replies(page).last()).toContainText("I have read");
-  await expect(indicator(page)).toHaveText("200k free");
+  await expect(indicator(page)).toHaveAccessibleName(/, 200k free$/);
 });
 
 test("a model whose window is not known shows no context", async ({ page }) => {
