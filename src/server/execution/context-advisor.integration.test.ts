@@ -139,6 +139,35 @@ describe("the agent", () => {
     await replied("After", 149_000);
     expect((await told(events)).at(-1)).toEqual([75, false]);
   });
+
+  it("is told nothing where its model's window is not known", async () => {
+    const { replied, events } = await windowed(null);
+    await replied("Hello", 189_000);
+    expect(await told(events)).toEqual([]);
+  });
+
+  it("is not told of a level passed by the step that compacts", async () => {
+    const { ada, model, worker, post, events } = await windowed();
+    await post(ada, "Hello");
+    const call = await model.next();
+    call.startStep();
+    call.toolCall("call-1", "thread.info", {});
+    call.endStep({ inputTokens: 9_000, outputTokens: 1000 });
+    call.end();
+    const asking = await model.next();
+    asking.startStep();
+    asking.toolCall("call-2", "thread.compact", {});
+    asking.endStep({ inputTokens: 149_000, outputTokens: 1000 });
+    asking.end();
+    (await model.next()).reply("Ada said hello.");
+    const after = await model.next();
+    expect(after.texts.join("\n")).not.toContain("Context 75% used");
+    after.startStep();
+    after.endStep({ inputTokens: 149_000, outputTokens: 1000 });
+    after.end();
+    await worker.idle();
+    expect(await told(events)).toEqual([[75, false]]);
+  });
 });
 
 describe("a thread too long for its model", () => {

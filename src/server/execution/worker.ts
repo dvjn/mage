@@ -64,6 +64,7 @@ import { type Notice } from "@/server/queue/notices.ts";
 import { type AgentView, type AgentViews, namesOf } from "./agent-view.ts";
 import {
   compact,
+  COMPACT_TOOL,
   latestCompaction,
   modelPart,
   type ThreadRequest,
@@ -646,8 +647,14 @@ export function createRunWorker(options: RunWorkerOptions) {
     }
 
     // Appends the open reply's completion, if any, and drops its pieces, inside a write that
-    // follows `settled`. One the model ended is completed, whatever stopped the run since.
-    async function close(append: Append, given: ReplyStatus, stepUsage?: ModelUsage) {
+    // follows `settled`. One the model ended is completed, whatever stopped the run since. A step
+    // that `compacts` is told no level of the context it used, which the compaction ends.
+    async function close(
+      append: Append,
+      given: ReplyStatus,
+      stepUsage?: ModelUsage,
+      compacts = false,
+    ) {
       clearTimeout(timer);
       timer = undefined;
       if (!open) return;
@@ -662,7 +669,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       });
       await deltas.remove(id);
       // What the agent was told of its context before this step.
-      const before = usage && window ? await transcript(run) : null;
+      const before = usage && window && !compacts ? await transcript(run) : null;
       await append({
         type: "message.completed",
         actor: AGENT,
@@ -766,9 +773,9 @@ export function createRunWorker(options: RunWorkerOptions) {
         reply.given = [];
         reply.files.push(...((await options.files?.keep(given)) ?? []));
       },
-      async complete(usage: ModelUsage) {
+      async complete(usage: ModelUsage, compacts: boolean) {
         await settled();
-        await write(lease, run, async (append) => close(append, "completed", usage));
+        await write(lease, run, async (append) => close(append, "completed", usage, compacts));
       },
       // Notes that the model ended the reply's step with no calls, leaving its completion to
       // the next write that needs it.
@@ -1224,8 +1231,12 @@ export function createRunWorker(options: RunWorkerOptions) {
           case "step-end":
             addUsage(usage, event.usage);
             await reply.keep();
-            if (asked.length > 0) await reply.complete(event.usage);
-            else reply.end(event.usage);
+            if (asked.length > 0) {
+              await reply.complete(
+                event.usage,
+                asked.some((call) => call.toolId === COMPACT_TOOL),
+              );
+            } else reply.end(event.usage);
             break;
         }
       }

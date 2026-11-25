@@ -18,7 +18,11 @@ import { START_SUBAGENT } from "@/shared/subagents.ts";
 import { LIST_MODELS, SET_MODEL } from "@/shared/models.ts";
 
 import { askTool } from "@/server/calls/ask.ts";
-import { compact as compactThread, wholeWhereRead } from "@/server/execution/compaction.ts";
+import {
+  COMPACT_TOOL,
+  compact as compactThread,
+  wholeWhereRead,
+} from "@/server/execution/compaction.ts";
 import type { Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import { personLabel } from "@/shared/people.ts";
 import { parseModelRef } from "@/shared/model-ref.ts";
@@ -177,7 +181,7 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
   };
 
   const compact: ToolSpec<{ focus?: string }> = {
-    name: "thread.compact",
+    name: COMPACT_TOOL,
     title: "Compact",
     annotations: { readOnlyHint: false },
     description:

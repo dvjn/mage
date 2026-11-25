@@ -30,6 +30,9 @@ import {
 import { movedOutput, noticeLine } from "./context.ts";
 import { personLabel } from "@/shared/people.ts";
 
+// The tool the agent compacts the thread with.
+export const COMPACT_TOOL = "thread.compact";
+
 // About how many tokens of the most recent conversation are kept word for word.
 export const KEEP_TOKENS = 20_000;
 

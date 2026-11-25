@@ -8,10 +8,10 @@ import type { ThreadContext } from "@/shared/threads/rows.ts";
 import { CONTEXT_LEVELS, type ContextUse } from "@/shared/transcript.ts";
 
 // The share used from which the context shows as nearly full, and as about to be.
-export const WARNING_PERCENT = 75;
-export const CRITICAL_PERCENT = 90;
+const WARNING_PERCENT = 75;
+const CRITICAL_PERCENT = 90;
 // The share used from which the context shows as half gone, and a compaction is offered.
-export const OFFER_PERCENT = 50;
+const OFFER_PERCENT = 50;
 
 function percentOf({ used, window }: { used: number; window: number }) {
   return Math.min(100, Math.floor((used / window) * 100));
