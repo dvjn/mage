@@ -154,7 +154,11 @@ describe("sendable", () => {
       {
         role: "user",
         text: "[Images returned by pics__draw]\n[Images returned by mcp__sketch__draw]",
-        files: [image("a"), image("b"), image("c")].map((file) => ({ ...file, data: bytes })),
+        files: [
+          { ...image("a"), data: bytes, call: "c1" },
+          { ...image("b"), data: bytes, call: "c3" },
+          { ...image("c"), data: bytes, call: "c3" },
+        ],
       },
       messages[3],
     ]);
@@ -176,14 +180,14 @@ describe("sendable", () => {
       { role: "assistant", text: "Here" },
       {
         role: "user",
-        text: "[Images from your reply above]",
+        text: "[Images from your reply]",
         files: [{ ...image("a"), data: bytes }],
       },
       { role: "assistant", text: "", toolCalls: [{ callId: "c1", toolId: "t", input: {} }] },
       messages[2],
       {
         role: "user",
-        text: "[Images from your reply above]",
+        text: "[Images from your reply]",
         files: [{ ...image("b"), data: bytes }],
       },
     ]);
@@ -206,7 +210,7 @@ describe("sendable", () => {
     });
     expect(sent.at(-1)).toEqual({
       role: "user",
-      text: "[Images from your reply above]",
+      text: "[Images from your reply]",
       files: [image("r1"), image("r2")].map((file) => ({ ...file, data: bytes })),
     });
   });
@@ -221,7 +225,7 @@ describe("sendable", () => {
       messages[0],
       {
         role: "user",
-        text: "[Images from your reply above]",
+        text: "[Images from your reply]",
         files: [{ ...image("a"), data: bytes }],
       },
       messages[2],
@@ -236,6 +240,17 @@ describe("sendable", () => {
     expect(asked).toEqual([]);
     const gone = loader(["a"]);
     expect(await sendable([reply], true, gone.load)).toEqual([{ role: "assistant", text: "Here" }]);
+  });
+
+  it("drops a returned image a notice carries without a word when it is not shown", async () => {
+    const notice: ModelMessage = {
+      role: "user",
+      text: "[Notices] Drawn.",
+      files: [{ ...image("a"), returned: true }],
+    };
+    expect(await sendable([notice], false, loader().load)).toEqual([
+      { role: "user", text: "[Notices] Drawn." },
+    ]);
   });
 
   it("passes a conversation without files on as it is", async () => {

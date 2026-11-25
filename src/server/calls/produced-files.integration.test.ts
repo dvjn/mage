@@ -9,6 +9,7 @@ import { createRunTraces } from "@/server/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { PNG } from "@/server/testing/files.ts";
 import { queries } from "@/server/testing/tracing.ts";
+import type { ModelMessage } from "@/server/models/gateway.ts";
 import type { ToolSpec } from "@/server/tools/registry.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
@@ -174,8 +175,28 @@ describe("images given back, as the model next reads them", () => {
     const sent = next.request.messages.flatMap((message) =>
       message.role === "user" && message.files ? [message.text] : [],
     );
-    expect(sent).toEqual(["[Images returned by pics__draw]", "[Images from your reply above]"]);
+    expect(sent).toEqual(["[Images returned by pics__draw]", "[Images from your reply]"]);
     next.reply("Two pictures.");
+    await t.worker.idle();
+  });
+
+  it("of a job go with the notice that it ended", async () => {
+    const t = await picThread();
+    await t.models.seeing(["codex/gpt-big"]);
+    await t.post(t.ada, "Job");
+    await t.asks("jobs.start", { tool: "pics.draw", input: { count: 1 } });
+    // The notice is taken in by the run that started the job or wakes the next, as the job ends.
+    let told: ModelMessage | undefined;
+    while (!told) {
+      const call = await t.model.next();
+      told = call.request.messages.find(
+        (message) => message.role === "user" && message.text.includes("finished"),
+      );
+      call.reply("Noted.");
+    }
+    expect(told).toMatchObject({
+      files: [expect.objectContaining({ mediaType: "image/png", data: PNG })],
+    });
     await t.worker.idle();
   });
 

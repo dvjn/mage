@@ -193,6 +193,21 @@ describe("the agent's request", () => {
     ]);
   });
 
+  it("gives the images a background call gave back with the notice that it ended", () => {
+    const file = { type: "file", fileId: "f1", mediaType: "image/png", size: 3 };
+    const thread = rowsOf();
+    thread.human(ada, "Draw in the background");
+    const job = thread.tool("", "pics.draw") as unknown as Record<string, unknown>;
+    Object.assign(job, { background: true, output: { ok: true, value: "Drawn." }, files: [file] });
+    const ended = thread.notice("Background call finished");
+    Object.assign(ended, { type: "call.ended", call: { threadId: "t1", callId: job.id } });
+    const { messages } = contextOf(thread.rows, guidance);
+    expect(messages.at(-1)).toMatchObject({
+      role: "user",
+      files: [{ id: "f1", mediaType: "image/png", size: 3, returned: true }],
+    });
+  });
+
   it("reads a silent notice where the agent took it in, and not before", () => {
     const thread = rowsOf();
     thread.human(ada, "Plan the launch");

@@ -5,8 +5,9 @@
 // message that is not shown is named in its message's text with why. Those a reply or its calls
 // gave back go to the model in a message of their own right after that turn, as every host takes a
 // person's images and not all take them in a reply or a tool's result; one not shown is left out,
-// as the result already names it. Messages with no files are passed on as they are, so a request
-// without any is the same as before files existed.
+// as the result already names it, and so is one a notice carries from a background call. Messages
+// with no files are passed on as they are, so a request without any is the same as before files
+// existed.
 
 import { MAX_IMAGE_BYTES_PER_REQUEST, MAX_IMAGES_PER_REQUEST } from "@/shared/files.ts";
 import { wireToolName } from "@/shared/tools.ts";
@@ -17,6 +18,12 @@ import type { ModelFile, ModelMessage, ModelRequest } from "./gateway.ts";
 const NOT_TAKEN = "this model does not take images";
 const TOO_MANY = "too many images in this conversation";
 const GONE = "unavailable";
+
+// What heads the images a reply gave back, and those a call of the tool by this name did.
+export const REPLY_IMAGES = "[Images from your reply]";
+export function returnedBy(name: string) {
+  return `[Images returned by ${name}]`;
+}
 
 function placeholder(file: ModelFile, why: string) {
   return `[Attached image: ${file.name ?? "Image"} (not shown: ${why})]`;
@@ -74,10 +81,10 @@ export async function sendable(
   const out: ModelMessage[] = [];
   // What the turn under way gave back that is shown, sent once the turn's messages are.
   let returned: { label: string; files: ModelFile[] }[] = [];
-  const give = (label: string, files: readonly ModelFile[] | undefined) => {
+  const give = (label: string, files: readonly ModelFile[] | undefined, call?: string) => {
     const ready = (files ?? []).flatMap((file) => {
       const data = loaded.get(file);
-      return data ? [{ ...file, data }] : [];
+      return data ? [{ ...file, data, ...(call && { call }) }] : [];
     });
     if (ready.length > 0) returned.push({ label, files: ready });
   };
@@ -97,14 +104,14 @@ export async function sendable(
       // A reply of only images says nothing once they are taken out, so it is left out.
       if (!files) out.push(message);
       else if (rest.text || rest.toolCalls?.length) out.push(rest);
-      give("[Images from your reply above]", files);
+      give(REPLY_IMAGES, files);
       if (!message.toolCalls?.length) flush();
       continue;
     }
     if (message.role === "tool") {
       const results = message.results.map((result) => {
         const { files, ...rest } = result;
-        give(`[Images returned by ${wireToolName(result.toolId)}]`, files);
+        give(returnedBy(wireToolName(result.toolId)), files, result.callId);
         return files ? rest : result;
       });
       out.push(
@@ -124,7 +131,7 @@ export async function sendable(
     for (const file of message.files) {
       const data = loaded.get(file);
       if (data) files.push({ ...file, data });
-      else {
+      else if (!file.returned) {
         const why = !takesImages ? NOT_TAKEN : shown.has(file) ? GONE : TOO_MANY;
         lines.push(placeholder(file, why));
       }

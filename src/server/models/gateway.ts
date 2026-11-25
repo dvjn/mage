@@ -62,6 +62,11 @@ export interface ModelFile {
   name?: string;
   size?: number;
   data?: Uint8Array;
+  // Given back by a call rather than attached by a person: one not shown is left out without a
+  // word, as what gave it back names it.
+  returned?: true;
+  // The call that gave it back, on a file sent after the calls' results.
+  call?: string;
 }
 
 // A person's words with the files they carry, the model's answer with the calls it asked for, what

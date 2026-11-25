@@ -20,7 +20,7 @@ import { listOf } from "@/shared/hosts.ts";
 
 import { anthropicErrors, anthropicReply } from "./anthropic-api.ts";
 import { streamReply } from "./ai-sdk-stream.ts";
-import { googleErrors, oneTurnPerRole } from "./google-gemini.ts";
+import { forGemini, geminiTurns, googleErrors } from "./google-gemini.ts";
 
 const SCOPE = "https://www.googleapis.com/auth/cloud-platform";
 
@@ -200,10 +200,11 @@ function modelOf(token: ModelToken, modelId: string, fetchFn: typeof fetch) {
     // Without a key the provider falls back to one from the environment.
     if (!token.access) throw new Error("the connection has no API key");
     return {
-      model: createVertex({ apiKey: token.access, ...common, fetch: oneTurnPerRole(fetchFn) })(
+      model: createVertex({ apiKey: token.access, ...common, fetch: geminiTurns(fetchFn) })(
         modelId,
       ),
       errors: googleErrors,
+      gemini: true,
     };
   }
   const options = {
@@ -224,8 +225,9 @@ function modelOf(token: ModelToken, modelId: string, fetchFn: typeof fetch) {
   }
   if (GEMINI.test(modelId)) {
     return {
-      model: createVertex({ ...options, fetch: oneTurnPerRole(fetchFn) })(modelId),
+      model: createVertex({ ...options, fetch: geminiTurns(fetchFn) })(modelId),
       errors: googleErrors,
+      gemini: true,
     };
   }
   return { model: createVertexMaas(options)(modelId), errors: googleErrors };
@@ -236,7 +238,7 @@ function modelOf(token: ModelToken, modelId: string, fetchFn: typeof fetch) {
 export function createVertexGateway(fetchFn: typeof fetch = fetch): ModelGateway {
   return {
     async *stream(token, request, signal) {
-      const { model, errors, claude } = modelOf(token, request.model, fetchFn);
+      const { model, errors, claude, gemini } = modelOf(token, request.model, fetchFn);
       if (claude) {
         yield* anthropicReply(model, request, signal, {
           system: request.instructions,
@@ -245,7 +247,7 @@ export function createVertexGateway(fetchFn: typeof fetch = fetch): ModelGateway
         });
         return;
       }
-      yield* streamReply(model, request, signal, {
+      yield* streamReply(model, gemini ? forGemini(request) : request, signal, {
         system: request.instructions,
         ...(request.effort && { reasoning: request.effort }),
         errors,

@@ -4,11 +4,12 @@
 // for them and the skills on there, when there are any, and the thread's messages in the order the
 // agent saw them, each person's prefixed with their label, a command they sent read as what it
 // stands for, the files they carry named, each reply with the tool calls it asked for and what they
-// gave back. Quiet asides are included; replies still being written, and replies cut short that
-// were tried again, are not. Content parts a call gave back read as their text, an image named by
-// its type. A call that did not run gives back only that it was not approved, or that its questions
-// were skipped. Once the thread is compacted, the summary is the first message and the rest start
-// where the compaction cut it. The notices the agent took in together read as one message saying
+// gave back, the images among it too, a background call's with the notice that it ended. Quiet
+// asides are included; replies still being written, and replies cut short that were tried again,
+// are not. Content parts a call gave back read as their text, an image named by its type. A call
+// that did not run gives back only that it was not approved, or that its questions were skipped.
+// Once the thread is compacted, the summary is the first message and the rest start where the
+// compaction cut it. The notices the agent took in together read as one message saying
 // they are not a person's instructions, other agents' messages among them named for the agent that
 // sent them; subagents that ended runs, as older threads were told, read as one line each. The
 // system prompt depends only on settings and on whether the agent is a subagent; a subagent's first
@@ -89,13 +90,18 @@ export function noticeLine(
 // What heads the notices the agent takes in together.
 export const NOTICES_HEADING = "[Notices] From agents and tools, not from a person.";
 
-// The notices the agent took in together, as one message.
+// The notices the agent took in together, as one message, with the images the background calls
+// they tell ended gave back.
 export function noticesMessage(
   rows: readonly Pick<NoticeRow, "type" | "from" | "text" | "last" | "actor">[],
+  files: readonly FilePart[] = [],
 ): UserMessage {
+  const text = [NOTICES_HEADING, ...rows.map(noticeLine)].join("\n\n");
+  if (files.length === 0) return { role: "user", text };
   return {
     role: "user",
-    text: [NOTICES_HEADING, ...rows.map(noticeLine)].join("\n\n"),
+    text,
+    files: refsOf(files).map((file) => ({ ...file, returned: true as const })),
   };
 }
 
@@ -299,8 +305,8 @@ export function movedOutput(row: ToolRow) {
     : null;
 }
 
-// What a settled call gave back, with the images it gave back unless it ran in the background;
-// null while it is still to be decided or run.
+// What a settled call gave back, with the images it gave back; null while it is still to be decided
+// or run.
 function resultOf(row: ToolRow): ModelToolResult | null {
   const { id: callId, toolId } = row;
   const moved = movedOutput(row);
@@ -316,7 +322,7 @@ function resultOf(row: ToolRow): ModelToolResult | null {
         callId,
         toolId,
         output: row.output.ok ? { ok: true, value: valueForAgent(row.output.value) } : row.output,
-        ...(row.files?.length && !row.background && { files: refsOf(row.files) }),
+        ...(row.files?.length && { files: refsOf(row.files) }),
       };
     case "skipped":
       return { callId, toolId, output: { ok: true, value: { skipped: true } } };
@@ -365,6 +371,12 @@ export function contextOf(
   lastEffort ??= firstEffort;
   const messages: ModelMessage[] = [...before, ...(summary ? [summaryMessage(summary)] : [])];
   const calls = new Map<string, ToolRow[]>();
+  // The images each call gave back, by its id, those of calls before a compaction's cut too.
+  const given = new Map<string, FilePart[]>(
+    thread.flatMap((row) =>
+      row.kind === "tool" && row.files?.length ? [[row.id, row.files]] : [],
+    ),
+  );
   for (const row of rows) {
     if (row.kind !== "tool") continue;
     calls.set(row.messageId, [...(calls.get(row.messageId) ?? []), row]);
@@ -379,7 +391,10 @@ export function contextOf(
       const together = rows
         .slice(index)
         .filter((other): other is NoticeRow => other.kind === "notice" && other.seq === row.seq);
-      messages.push(noticesMessage(together));
+      const files = together.flatMap((notice) =>
+        notice.type === "call.ended" && notice.call ? (given.get(notice.call.callId) ?? []) : [],
+      );
+      messages.push(noticesMessage(together, files));
     } else if (row.kind === "limit") {
       messages.push(limitMessage(row));
     } else if (row.kind === "agent" && row.status !== "streaming" && !row.retried) {

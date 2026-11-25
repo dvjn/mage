@@ -506,7 +506,7 @@ describe("an image a model gives back", () => {
     ).toEqual([]);
     expect(next.request.messages.at(-2)).toMatchObject({
       role: "user",
-      text: "[Images from your reply above]",
+      text: "[Images from your reply]",
       files: [expect.objectContaining({ data: PNG })],
     });
     next.reply("Seen.");
