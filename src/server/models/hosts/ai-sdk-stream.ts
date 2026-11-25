@@ -21,6 +21,7 @@ import {
   type LanguageModel,
   RetryError,
   type ModelMessage as SdkMessage,
+  StreamProviderError,
   streamText,
   type Tool,
   type ToolResultPart,
@@ -386,6 +387,15 @@ function kindOfCode(code: string): ModelErrorKind | null {
   return null;
 }
 
+// A stream's error by the status the provider's SDK gives it, as Bedrock's exceptions have: a
+// throttle is a limit and an outage the network. Its other refusals say nothing more by status.
+function kindOfStream(error: unknown): ModelErrorKind | null {
+  if (!StreamProviderError.isInstance(error) || error.statusCode === undefined) return null;
+  if (error.statusCode === 429) return "limit";
+  if (error.statusCode >= 500) return "network";
+  return null;
+}
+
 function headerLines(headers: Record<string, string>, provider: ProviderErrors) {
   return Object.entries(headers)
     .filter(([name]) => name === "retry-after" || provider.explains(name))
@@ -431,7 +441,9 @@ export function modelErrorOf(error: unknown, provider: ProviderErrors, now = new
       : typeof error === "string"
         ? error
         : (providerMessage(JSON.stringify(error), error) ?? "unknown");
-  const kind = tooBig(undefined, code, message) ? "context" : kindOfCode(code);
+  const kind = tooBig(undefined, code, message)
+    ? "context"
+    : (kindOfCode(code) ?? kindOfStream(error));
   if (kind) return new ModelError(kind, code ? `${code}: ${message}` : message);
   if (error instanceof TypeError) return new ModelError("network", message);
   return new Error(message, { cause: error });

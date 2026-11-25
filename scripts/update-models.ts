@@ -80,6 +80,17 @@ export function hostModelId(key: string, provider: string) {
   return id;
 }
 
+// Context windows measured on a host smaller than the map gives, by host and id: past them the host
+// refuses in words that do not say the request is too long, so only the window keeps it in.
+const MEASURED_WINDOWS: Partial<Record<HostId, Record<string, number>>> = {
+  // Bedrock's Converse refuses GPT-6 Luna past about 745k input tokens, not the map's 922k.
+  bedrock: {
+    "openai.gpt-6-luna": 745_000,
+    "us.openai.gpt-6-luna": 745_000,
+    "global.openai.gpt-6-luna": 745_000,
+  },
+};
+
 // The vendored data from LiteLLM's map: each host's chat models still served on `today`.
 export function modelData(upstream: unknown, today: string): Vendored {
   if (!upstream || typeof upstream !== "object") throw new Error("The model map is not an object");
@@ -98,7 +109,8 @@ export function modelData(upstream: unknown, today: string): Vendored {
       const id = hostModelId(key, provider);
       if (!id || (serves && !serves.test(id))) continue;
       const known = models[id] ?? {};
-      const contextWindow = known.contextWindow ?? value.max_input_tokens;
+      const contextWindow =
+        MEASURED_WINDOWS[host]?.[id] ?? known.contextWindow ?? value.max_input_tokens;
       const pricing = known.pricing ?? priceData(value);
       models[id] = {
         ...(typeof contextWindow === "number" && contextWindow > 0 && { contextWindow }),

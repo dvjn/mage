@@ -91,6 +91,17 @@ describe("the model data", () => {
     });
   });
 
+  it("keeps a window measured on a host over the larger one the map gives", () => {
+    const luna = { mode: "chat", litellm_provider: "bedrock_converse", max_input_tokens: 922000 };
+    expect(
+      modelData({ "global.openai.gpt-6-luna": luna, "global.openai.gpt-6-sol": luna }, "2026-11-26")
+        .bedrock,
+    ).toEqual({
+      "global.openai.gpt-6-luna": { contextWindow: 745000 },
+      "global.openai.gpt-6-sol": { contextWindow: 922000 },
+    });
+  });
+
   it("says a model takes images when any of its entries says it does", () => {
     const data = modelData(
       {

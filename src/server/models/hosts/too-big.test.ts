@@ -2,7 +2,7 @@
 // and refusals that only look alike, which are not. The shapes are the providers' as their docs and
 // SDKs give them.
 
-import { APICallError } from "ai";
+import { APICallError, StreamProviderError } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ModelError } from "@/server/models/gateway.ts";
@@ -241,5 +241,44 @@ describe("a refusal that only looks like one too long", () => {
       ),
     ).toBeNull();
     expect(kindOf(refusal(404, { error: { message: "maximum context length" } }))).toBe("model");
+  });
+
+  // Bedrock's Converse stream, as its exceptions come for GPT models. A request over the model's
+  // window and one with a broken image are refused in the same words, so they say nothing of size.
+  function bedrockException(type: string, statusCode: number, message: string) {
+    return new StreamProviderError({
+      message,
+      type,
+      statusCode,
+      isRetryable: statusCode !== 400,
+      data: { [type]: { message } },
+    });
+  }
+
+  it("is the network or a limit when Bedrock's stream is unavailable or throttled", () => {
+    expect(
+      kindOf(
+        bedrockException(
+          "serviceUnavailableException",
+          503,
+          "Bedrock is unable to process your request.",
+        ),
+      ),
+    ).toBe("network");
+    expect(kindOf(bedrockException("throttlingException", 429, "Too many requests."))).toBe(
+      "limit",
+    );
+  });
+
+  it("is not sorted when Bedrock's stream says only that the request is not valid", () => {
+    expect(
+      kindOf(
+        bedrockException(
+          "validationException",
+          400,
+          "The model returned the following errors: The provided request is not valid",
+        ),
+      ),
+    ).toBeNull();
   });
 });
