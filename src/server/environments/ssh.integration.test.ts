@@ -8,33 +8,55 @@ import {
   testSshAdapter,
 } from "@/server/testing/ssh.ts";
 
-import { usernameFor } from "./command.ts";
+import type { WorkspaceAt } from "./adapter.ts";
+import { WORKSPACE_MARK } from "./command.ts";
 import { generateKeypair } from "./ssh.ts";
 
 const ssh = testSshAdapter();
 afterAll(async () => ssh.removeMade());
 
-// A workspace user of its own that looks at the others; commands as one end what it runs, so the
-// login user never runs them.
-let looker: string | undefined;
-async function observer() {
-  if (!looker) {
-    looker = usernameFor(ulid());
-    await ssh.ensureUser(testHost(), looker);
-  }
-  return looker;
+// Workspaces run as a login user without sudo.
+const host = () => testHost("plain");
+
+// A new workspace on the host.
+async function workspace(): Promise<WorkspaceAt> {
+  const id = ulid();
+  return { id, path: (await ssh.ensureWorkspace(host(), id)).path };
 }
 
+// A workspace of its own that looks at the others, as a call in one ends only what it runs.
+let looker: WorkspaceAt | undefined;
+async function look(command: string) {
+  looker ??= await workspace();
+  return (await ssh.exec(host(), looker, command, { timeoutMs: 10_000 })).output.trim();
+}
+
+// How many processes run marked as the workspace's.
+const markedOf = (at: WorkspaceAt) =>
+  look(
+    `grep -lzxF -- ${WORKSPACE_MARK}=${at.id.toLowerCase()} /proc/[0-9]*/environ 2>/dev/null | wc -l`,
+  );
+
 describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () => {
-  test("logs in with the key, pins nothing it was not given, and sees passwordless sudo", async () => {
+  test("logs in with the key, pins nothing it was not given, and finds the tools it needs", async () => {
     const result = await ssh.check(testHost());
     expect(result).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-\S+ \S+$/) });
   });
 
-  test("a user without passwordless sudo fails the check", async () => {
+  test("reaches the host for the key the check then sees, and says when nothing answers", async () => {
+    const { address, port } = testHost();
+    const reached = await ssh.reach(address, port);
+    const checked = await ssh.check(testHost());
+    expect(reached).toEqual({ ok: true, hostKey: checked.hostKey });
+    expect(await ssh.reach("127.0.0.1", 1)).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^The host is unreachable: /),
+    });
+  });
+
+  test("a user without sudo passes the check", async () => {
     const result = await ssh.check(testHost("plain"));
-    expect(result).toMatchObject({ ok: false, error: "The user has no passwordless sudo" });
-    expect(result.hostKey).toMatch(/^ssh-/);
+    expect(result).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-/) });
   });
 
   test("another key is refused", async () => {
@@ -102,68 +124,54 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
     });
   });
 
-  test("a workspace user is made once, with a private home, and commands run as it there", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    const made = await ssh.ensureUser(host, name);
-    expect(await ssh.ensureUser(host, name)).toEqual(made);
-    expect(made.home).toBe(`/home/${name}`);
-
-    const me = await ssh.exec(host, name, "whoami && pwd && stat -c %a .", { timeoutMs: 10_000 });
+  test("a workspace's folder is made once, private, in the login user's home, where commands start", async () => {
+    const id = ulid();
+    const made = await ssh.ensureWorkspace(host(), id);
+    expect(await ssh.ensureWorkspace(host(), id)).toEqual(made);
+    expect(made.path).toBe(`/home/plain/agent-workspaces/${id.toLowerCase()}`);
+    const at = { id, path: made.path };
+    const me = await ssh.exec(host(), at, "whoami && pwd && stat -c %a .", { timeoutMs: 10_000 });
     expect(me).toEqual({
       exitCode: 0,
-      output: `${name}\n${made.home}\n700\n`,
+      output: `plain\n${made.path}\n700\n`,
       cut: false,
       timedOut: false,
     });
-    const count = await ssh.exec(host, await observer(), `getent passwd ${name} | wc -l`, {
-      timeoutMs: 10_000,
-    });
-    expect(count.output.trim()).toBe("1");
   });
 
   test("exit codes, merged output, streaming, quoting", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
+    const at = await workspace();
     const seen: string[] = [];
-    const result = await ssh.exec(host, name, `echo "it's $USER"; echo oops >&2; exit 3`, {
+    const result = await ssh.exec(host(), at, `echo "it's $USER"; echo oops >&2; exit 3`, {
       timeoutMs: 10_000,
       onOutput: (text) => seen.push(text),
     });
     expect(result.exitCode).toBe(3);
-    expect(result.output).toContain(`it's ${name}\n`);
+    expect(result.output).toContain(`it's plain\n`);
     expect(result.output).toContain("oops\n");
     expect(seen.join("")).toBe(result.output);
   });
 
   test("a command that reads its input finds it empty", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
-    const result = await ssh.exec(host, name, "cat; echo read", { timeoutMs: 5_000 });
+    const result = await ssh.exec(host(), await workspace(), "cat; echo read", {
+      timeoutMs: 5_000,
+    });
     expect(result).toMatchObject({ exitCode: 0, output: "read\n", timedOut: false });
   });
 
   test("a command past its timeout is ended", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
-    const result = await ssh.exec(host, name, "sleep 30", { timeoutMs: 1_000 });
+    const at = await workspace();
+    const result = await ssh.exec(host(), at, "sleep 30", { timeoutMs: 1_000 });
     expect(result).toMatchObject({ exitCode: 124, timedOut: true });
+    expect(await markedOf(at)).toBe("0");
   });
 
   test("long output keeps its start and end", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
     const result = await ssh.exec(
-      host,
-      name,
+      host(),
+      await workspace(),
       "echo start; head -c 200000 /dev/zero | tr '\\0' x; echo; echo end",
-      {
-        timeoutMs: 10_000,
-      },
+      { timeoutMs: 10_000 },
     );
     expect(result.cut).toBe(true);
     expect(result.output.startsWith("start\n")).toBe(true);
@@ -172,97 +180,72 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
   });
 
   test("a stopped command ends and leaves nothing running", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
+    const at = await workspace();
     const controller = new AbortController();
-    const running = ssh.exec(host, name, "echo go; sleep 60", {
+    const running = ssh.exec(host(), at, "echo go; sleep 60", {
       timeoutMs: 120_000,
       signal: controller.signal,
       onOutput: () => controller.abort(),
     });
     expect(await running).toMatchObject({ exitCode: null, timedOut: false });
-    const left = await ssh.exec(host, await observer(), `pgrep -u ${name} || true`, {
-      timeoutMs: 10_000,
-    });
-    expect(left.output.trim()).toBe("");
+    expect(await markedOf(at)).toBe("0");
   });
 
-  test("what a command starts in the background ends with it", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
-    const result = await ssh.exec(host, name, "sleep 300 >/dev/null 2>&1 & echo ok", {
-      timeoutMs: 10_000,
-    });
-    expect(result).toMatchObject({ exitCode: 0, output: "ok\n" });
-    const left = await ssh.exec(host, await observer(), `pgrep -u ${name} || true`, {
-      timeoutMs: 10_000,
-    });
-    expect(left.output.trim()).toBe("");
-  });
-
-  test("a background job that keeps the output open does not hold the command past its end", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
+  test("a background job holding the output ends with the command, which is not timed out", async () => {
+    const at = await workspace();
     const started = Date.now();
-    const result = await ssh.exec(host, name, "sleep 300 & echo bg", { timeoutMs: 10_000 });
-    expect(result).toEqual({ exitCode: 0, output: "bg\n", cut: false, timedOut: false });
-    expect(Date.now() - started).toBeLessThan(5_000);
-    const left = await ssh.exec(host, await observer(), `pgrep -u ${name} || true`, {
-      timeoutMs: 10_000,
-    });
-    expect(left.output.trim()).toBe("");
+    const result = await ssh.exec(host(), at, "sleep 300 & echo ok", { timeoutMs: 10_000 });
+    expect(result).toEqual({ exitCode: 0, output: "ok\n", cut: false, timedOut: false });
+    expect(Date.now() - started).toBeLessThan(8_000);
+    expect(await markedOf(at)).toBe("0");
   });
 
-  test("one workspace user cannot read another's home", async () => {
-    const host = testHost();
-    const [a, b] = [usernameFor(ulid()), usernameFor(ulid())];
-    await ssh.ensureUser(host, a);
-    const home = (await ssh.ensureUser(host, b)).home;
-    await ssh.exec(host, b, "echo secret > note", { timeoutMs: 10_000 });
-    const result = await ssh.exec(host, a, `cat ${home}/note`, { timeoutMs: 10_000 });
-    expect(result.exitCode).not.toBe(0);
-    expect(result.output).toContain("Permission denied");
+  test("what a command starts in a session of its own ends with it too", async () => {
+    const at = await workspace();
+    const result = await ssh.exec(
+      host(),
+      at,
+      "setsid sleep 300 >/dev/null 2>&1 < /dev/null & echo ok",
+      {
+        timeoutMs: 10_000,
+      },
+    );
+    expect(result).toMatchObject({ exitCode: 0, output: "ok\n" });
+    expect(await markedOf(at)).toBe("0");
   });
 
-  test("a deleted user is gone with its home, what it ran and what it left in /tmp", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    const { home } = await ssh.ensureUser(host, name);
-    const leftAt = `/tmp/${name}-left`;
-    const running = ssh.exec(host, name, `echo x > ${leftAt}; echo started; sleep 600`, {
-      timeoutMs: 700_000,
-    });
-    const look = async (command: string) =>
-      (await ssh.exec(host, await observer(), command, { timeoutMs: 10_000 })).output.trim();
-    for (let tries = 0; (await look(`pgrep -u ${name} sleep || true`)) === ""; tries += 1) {
+  test("a deleted workspace is gone with its folder and what it ran, leaving others running", async () => {
+    const [at, other] = [await workspace(), await workspace()];
+    const running = ssh.exec(host(), at, "echo started; sleep 600", { timeoutMs: 700_000 });
+    const elsewhere = ssh.exec(host(), other, "sleep 2; echo still", { timeoutMs: 10_000 });
+    for (let tries = 0; (await markedOf(at)) === "0"; tries += 1) {
       if (tries > 100) throw new Error("the command never started");
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    await ssh.destroyUser(host, name);
+    await ssh.destroyWorkspace(host(), at.id);
     expect((await running).exitCode).not.toBe(0);
-    expect(await look(`getent passwd ${name} | wc -l`)).toBe("0");
-    expect(await look(`test -e ${home} && echo there || echo gone`)).toBe("gone");
-    expect(await look(`test -e ${leftAt} && echo there || echo gone`)).toBe("gone");
+    expect(await markedOf(at)).toBe("0");
+    expect(await look(`test -e ${at.path} && echo there || echo gone`)).toBe("gone");
+    expect(await elsewhere).toMatchObject({ exitCode: 0, output: "still\n" });
     // Twice is fine.
-    await ssh.destroyUser(host, name);
+    await ssh.destroyWorkspace(host(), at.id);
   });
 
-  test("two deletes of one user at once both succeed", async () => {
-    const host = testHost();
-    const name = usernameFor(ulid());
-    await ssh.ensureUser(host, name);
-    await ssh.exec(host, name, "sleep 300 >/dev/null 2>&1 &", { timeoutMs: 10_000 });
-    await Promise.all([ssh.destroyUser(host, name), ssh.destroyUser(host, name)]);
-    const left = await ssh.exec(host, await observer(), `getent passwd ${name} | wc -l`, {
-      timeoutMs: 10_000,
-    });
-    expect(left.output.trim()).toBe("0");
+  test("a call in a deleted workspace's folder says it is gone", async () => {
+    const at = await workspace();
+    await ssh.destroyWorkspace(host(), at.id);
+    const result = await ssh.exec(host(), at, "echo ran", { timeoutMs: 10_000 });
+    expect(result).toMatchObject({ exitCode: 1, output: expect.stringMatching(/folder is gone/) });
   });
 
-  test("no user but a workspace's is ever deleted", async () => {
-    await expect(ssh.destroyUser(testHost(), "admin")).rejects.toThrow(/not a workspace user/);
+  test("two deletes of one workspace at once both succeed", async () => {
+    const at = await workspace();
+    await ssh.exec(host(), at, "touch a b c", { timeoutMs: 10_000 });
+    await Promise.all([ssh.destroyWorkspace(host(), at.id), ssh.destroyWorkspace(host(), at.id)]);
+    expect(await look(`test -e ${at.path} && echo there || echo gone`)).toBe("gone");
+  });
+
+  test("an id that could name another folder is refused", async () => {
+    await expect(ssh.destroyWorkspace(host(), "..")).rejects.toThrow(/not a workspace id/);
   });
 });

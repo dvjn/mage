@@ -1,9 +1,10 @@
-// The Claude sign-in: Claude's authorization opens in a new tab and the person pastes back the code
-// it shows; says which connection it made.
+// The Claude sign-in, as a step of adding a provider: Claude's authorization opens in a new tab and
+// the person pastes back the code it shows; says which connection it made.
 
 import { type FormEvent, useId, useState } from "react";
 
 import type { ConnectionSummary } from "@/shared/connections.ts";
+import { PendingButton, StepBody, StepFooter, StepForm } from "@/web/components/step-dialog";
 import { Button } from "@/web/components/ui/button";
 import {
   Field,
@@ -17,8 +18,10 @@ import { useFinishClaudeSignIn, useStartClaudeSignIn } from "@/web/models/mutati
 
 export function ClaudeSignIn({
   onConnected,
+  onBack,
 }: {
   onConnected: (connection: ConnectionSummary) => void;
+  onBack: () => void;
 }) {
   const id = useId();
   const [attemptId, setAttemptId] = useState<string>();
@@ -54,32 +57,38 @@ export function ClaudeSignIn({
   }
 
   return (
-    <div>
-      <FieldGroup>
-        <Field>
-          <Button variant={attemptId ? "outline" : "default"} onClick={open}>
-            Open Claude sign-in
+    <StepForm onSubmit={submit}>
+      <StepBody>
+        <FieldGroup>
+          <Field>
+            <Button type="button" variant={attemptId ? "outline" : "default"} onClick={open}>
+              Open Claude sign-in
+            </Button>
+            {!attemptId && <FieldDescription>Then paste the code Claude shows.</FieldDescription>}
+          </Field>
+          {attemptId && (
+            <Field>
+              <FieldLabel htmlFor={id}>Code</FieldLabel>
+              <Input id={id} name="code" required autoComplete="off" autoFocus />
+              <FieldDescription>The code Claude shows after you approve.</FieldDescription>
+            </Field>
+          )}
+        </FieldGroup>
+        <FieldError>{start.error?.message ?? finish.error?.message}</FieldError>
+      </StepBody>
+      <StepFooter
+        left={
+          <Button type="button" variant="outline" disabled={finish.isPending} onClick={onBack}>
+            Back
           </Button>
-          {!attemptId && <FieldDescription>Then paste the code Claude shows.</FieldDescription>}
-        </Field>
+        }
+      >
         {attemptId && (
-          <form onSubmit={submit}>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor={id}>Code</FieldLabel>
-                <Input id={id} name="code" required autoComplete="off" autoFocus />
-                <FieldDescription>The code Claude shows after you approve.</FieldDescription>
-              </Field>
-              <Field>
-                <Button type="submit" disabled={finish.isPending}>
-                  Connect
-                </Button>
-              </Field>
-            </FieldGroup>
-          </form>
+          <PendingButton type="submit" pending={finish.isPending} pendingLabel="Connecting…">
+            Connect
+          </PendingButton>
         )}
-      </FieldGroup>
-      <FieldError className="mt-4">{start.error?.message ?? finish.error?.message}</FieldError>
-    </div>
+      </StepFooter>
+    </StepForm>
   );
 }

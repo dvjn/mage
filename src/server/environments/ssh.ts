@@ -1,5 +1,5 @@
 // The adapter for machines reached over SSH: key login as the host's user, its host key pinned,
-// and every command for a workspace run through sudo as the workspace's user. A connection is
+// and every command for a workspace run as that user in the workspace's folder. A connection is
 // made per call. Installing the key logs in once with the user's password instead, offered only
 // once the host key is known to be the pinned one.
 
@@ -13,21 +13,27 @@ const { Client: SshClient, utils } = ssh2;
 import type { EnvironmentAdapter, ExecResult, HostTarget } from "./adapter.ts";
 import { HostError } from "./adapter.ts";
 import {
+  CHECK_COMMAND,
+  DESTROY_SCRIPT,
+  INSTALL_KEY_SCRIPT,
+  OPEN_SCRIPT,
   OUTPUT_LIMIT,
+  RUN_SCRIPT,
+  STOP_SCRIPT,
   TIMED_OUT,
-  asUser,
-  asUserScript,
-  destroyUserScript,
-  ensureUserScript,
-  installKeyScript,
-  killUser,
+  commandArgs,
+  destroyArgs,
+  hostCommand,
+  openArgs,
   outputBuffer,
+  scriptArgs,
+  workspaceName,
 } from "./command.ts";
 
 const READY_TIMEOUT_MS = 10_000;
 // How long past the command's own timeout the server waits before giving up on the host.
 const GRACE_MS = 15_000;
-// How long ending a user's processes is waited for.
+// How long ending a workspace's processes is waited for.
 const KILL_WAIT_MS = 5_000;
 
 // A new keypair for a host: the private key in OpenSSH form, the public key as one line.
@@ -87,7 +93,7 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
 }
 
 function reason(
-  error: Error & { level?: string },
+  error: Error & { level?: string; code?: string },
   hostKeyChanged: boolean,
   withPassword: boolean,
 ): string {
@@ -96,7 +102,8 @@ function reason(
     return withPassword ? "The host refused the password" : "The host refused the key";
   }
   if (error.level === "client-timeout") return "The host did not answer";
-  return `The host is unreachable: ${error.message}`;
+  // A name with several addresses fails with every attempt's error and no message of its own.
+  return `The host is unreachable: ${error.message || error.code || "no answer"}`;
 }
 
 interface Run {
@@ -107,8 +114,6 @@ interface Run {
   stdin?: Buffer;
   // Bytes of stdout kept; what comes after is read and dropped.
   maxStdout?: number;
-  // Called when the command has exited, though what it left running may still hold its output.
-  onExit?(): void;
 }
 
 // Runs a command on its own channel and waits for it to end, at most so long; what it prints and
@@ -214,7 +219,6 @@ function run(client: Client, command: string, opts: Run): Promise<Ran> {
         timedOut = true;
         stop();
       }, opts.timeoutMs + GRACE_MS);
-      stream.once("exit", () => opts.onExit?.());
       stream.on("close", (code: number | null | undefined) => finish(code ?? null));
       // Nothing more is written, so a command that reads its input ends rather than waits.
       stream.end(opts.stdin);
@@ -223,6 +227,16 @@ function run(client: Client, command: string, opts: Run): Promise<Ran> {
       opts.signal?.addEventListener("abort", stop, { once: true });
     });
   });
+}
+
+// Runs a workspace's call; one cut off before it ended, as by being stopped, has what it left
+// running ended, which the call ends itself when it runs to its end.
+async function ran(client: Client, id: string, command: string, opts: Run): Promise<Ran> {
+  const result = await run(client, command, opts);
+  if (result.exitCode === null) {
+    await quietly(client, hostCommand(STOP_SCRIPT, [workspaceName(id)]));
+  }
+  return result;
 }
 
 async function withConnection<T>(
@@ -240,14 +254,46 @@ async function withConnection<T>(
 
 export function createSshAdapter(): EnvironmentAdapter {
   return {
+    // Refusing the host key ends the handshake once it is read, before any login is tried.
+    reach(address, port) {
+      return new Promise((resolve) => {
+        const client = new SshClient();
+        let seen: string | null = null;
+        client.on("error", (error: Error & { level?: string; code?: string }) => {
+          client.end();
+          resolve(
+            seen ? { ok: true, hostKey: seen } : { ok: false, error: reason(error, false, false) },
+          );
+        });
+        try {
+          client.connect({
+            host: address,
+            port,
+            username: "mage",
+            readyTimeout: READY_TIMEOUT_MS,
+            hostVerifier: (key: Buffer) => {
+              seen = hostKeyText(key);
+              return false;
+            },
+          });
+        } catch (error) {
+          resolve({ ok: false, error: `The host is unreachable: ${(error as Error).message}` });
+        }
+      });
+    },
+
     async check(target) {
       let hostKey: string | undefined;
       try {
         return await withConnection(target, async (connection) => {
           hostKey = connection.hostKey;
-          const sudo = await run(connection.client, "sudo -n true", { timeoutMs: 10_000 });
-          if (sudo.exitCode !== 0) {
-            return { ok: false, error: "The user has no passwordless sudo", hostKey };
+          const ran = await run(connection.client, CHECK_COMMAND, { timeoutMs: 10_000 });
+          const missing = ran.stdout.toString().trim().split(" ").filter(Boolean);
+          if (missing.length > 0) {
+            return { ok: false, error: `The host has no ${missing.join(", ")}`, hostKey };
+          }
+          if (ran.exitCode !== 0) {
+            return { ok: false, error: "The host could not run a command", hostKey };
           }
           return { ok: true, hostKey: connection.hostKey };
         });
@@ -264,7 +310,7 @@ export function createSshAdapter(): EnvironmentAdapter {
           target,
           async (connection) => {
             hostKey = connection.hostKey;
-            const added = await run(connection.client, installKeyScript(), {
+            const added = await run(connection.client, hostCommand(INSTALL_KEY_SCRIPT), {
               stdin: Buffer.from(`${publicKey}\n`),
               timeoutMs: 10_000,
             });
@@ -281,53 +327,50 @@ export function createSshAdapter(): EnvironmentAdapter {
       }
     },
 
-    async ensureUser(target, username) {
+    async ensureWorkspace(target, id) {
       return withConnection(target, async ({ client }) => {
-        const made = await run(client, ensureUserScript(username), { timeoutMs: 30_000 });
-        // Sudo may warn on stderr; the home is what the script prints.
-        const home = made.stdout.toString();
-        if (made.exitCode !== 0 || !home.startsWith("/")) {
-          throw new HostError(`The user could not be made: ${made.output.trim()}`);
+        const made = await run(client, hostCommand(OPEN_SCRIPT, openArgs(id)), {
+          timeoutMs: 30_000,
+        });
+        const path = made.stdout.toString();
+        if (made.exitCode !== 0 || !path.startsWith("/")) {
+          throw new HostError(`The workspace could not be made: ${made.output.trim()}`);
         }
-        return { home };
+        return { path };
       });
     },
 
-    async destroyUser(target, username) {
-      const script = destroyUserScript(username);
+    async destroyWorkspace(target, id) {
+      const command = hostCommand(DESTROY_SCRIPT, destroyArgs(id));
       await withConnection(target, async ({ client }) => {
-        const removed = await run(client, script, { timeoutMs: 30_000 });
+        const removed = await run(client, command, { timeoutMs: 30_000 });
         if (removed.exitCode !== 0) {
-          throw new HostError(`The user could not be deleted: ${removed.output.trim()}`);
+          throw new HostError(`The workspace could not be deleted: ${removed.output.trim()}`);
         }
       });
     },
 
-    // Ends whatever the user still runs before the command, which a server that died may have
-    // left, and after it, so nothing it started outlives it. That is done as soon as the command
-    // exits, too: a background job still holds its output open, and the call would otherwise wait
-    // on it.
-    async exec(target, as, command, opts) {
+    async exec(target, workspace, command, opts) {
       return withConnection(target, async ({ client }) => {
-        await quietly(client, killUser(as));
-        try {
-          const { exitCode, output, cut, timedOut } = await run(
-            client,
-            asUser(as, command, opts.timeoutMs / 1000),
-            { ...opts, onExit: () => void quietly(client, killUser(as)) },
-          );
-          return { exitCode, output, cut, timedOut };
-        } finally {
-          await quietly(client, killUser(as));
-        }
-      });
-    },
-
-    async script(target, as, script, opts) {
-      return withConnection(target, async ({ client }) => {
-        const { exitCode, stdout, stderr, over, timedOut } = await run(
+        const { exitCode, output, cut, timedOut } = await ran(
           client,
-          asUserScript(as, script, opts.args ?? [], opts.timeoutMs / 1000),
+          workspace.id,
+          hostCommand(RUN_SCRIPT, commandArgs(workspace, command, opts.timeoutMs / 1000)),
+          opts,
+        );
+        return { exitCode, output, cut, timedOut };
+      });
+    },
+
+    async script(target, workspace, script, opts) {
+      return withConnection(target, async ({ client }) => {
+        const { exitCode, stdout, stderr, over, timedOut } = await ran(
+          client,
+          workspace.id,
+          hostCommand(
+            RUN_SCRIPT,
+            scriptArgs(workspace, script, opts.args ?? [], opts.timeoutMs / 1000),
+          ),
           opts,
         );
         return { exitCode, stdout, stderr, over, timedOut };

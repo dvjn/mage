@@ -127,4 +127,5 @@ export const proxyInputSchema = z.object({
 
 export type ProxyInput = z.infer<typeof proxyInputSchema>;
 
-export const apiErrorSchema = z.object({ error: z.string() });
+// A failed response's message, and the body field it is about when it is about one.
+export const apiErrorSchema = z.object({ error: z.string(), field: z.string().optional() });

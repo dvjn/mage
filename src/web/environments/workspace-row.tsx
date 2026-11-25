@@ -1,6 +1,6 @@
 // One open workspace in the Workspaces card: its thread, or "Private thread" when the reader may
 // not read it, the host it is on and when it opened, with a menu to close it. One closing shows so
-// until its user is deleted.
+// until its folder is deleted.
 
 import { Link } from "@tanstack/react-router";
 import { XCircleIcon } from "lucide-react";
@@ -71,7 +71,7 @@ export function WorkspaceRow({
           if (!open) closing.reset();
         }}
         title="Close workspace?"
-        description={`Its user and files on ${host.name} are deleted.`}
+        description={`Its folder and files on ${host.name} are deleted.`}
         error={closing.error?.message}
         disabled={closing.isPending}
         action="Close"

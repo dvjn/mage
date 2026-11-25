@@ -1,23 +1,66 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, test } from "vite-plus/test";
 
 import {
-  asUser,
-  asUserScript,
-  destroyUserScript,
-  installKeyScript,
-  killUser,
+  DESTROY_SCRIPT,
+  INSTALL_KEY_SCRIPT,
+  OPEN_SCRIPT,
+  RUN_SCRIPT,
+  TIMED_OUT,
+  WORKSPACE_MARK,
+  commandArgs,
+  destroyArgs,
+  hostCommand,
+  openArgs,
   outputBuffer,
+  scriptArgs,
   shellQuote,
-  usernameFor,
 } from "./command.ts";
 
 function throughShell(word: string): string {
   return execFileSync("sh", ["-c", `printf '%s' ${word}`]).toString();
+}
+
+// Login shells found here, as a host's user may have any of them.
+const loginShells = ["sh", "bash", "fish"].filter(
+  (shell) => spawnSync(shell, ["-c", "true"]).status === 0,
+);
+
+// Each test's own empty home, removed after it.
+const homes: string[] = [];
+function newHome() {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  homes.push(home);
+  return home;
+}
+afterEach(() => {
+  for (const home of homes.splice(0)) {
+    spawnSync("chmod", ["-R", "u+rwx", home]);
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// A host command run as the login shell would, with the home given.
+function onHost(command: string, home: string, opts: { shell?: string; input?: string } = {}) {
+  const ran = spawnSync(opts.shell ?? "sh", ["-c", command], {
+    env: { PATH: process.env.PATH, HOME: home },
+    input: opts.input ?? "",
+    timeout: 30_000,
+  });
+  return { code: ran.status, stdout: ran.stdout.toString(), stderr: ran.stderr.toString() };
 }
 
 describe("shell quoting", () => {
@@ -34,93 +77,159 @@ describe("shell quoting", () => {
   });
 });
 
-describe("workspace user names", () => {
-  test("are a valid Unix name that fits useradd", () => {
-    const name = usernameFor("01KAZ8Y5T3X9V2QH7M4N6P8R0S");
-    expect(name).toBe("ws-01kaz8y5t3x9v2qh7m4n6p8r0s");
-    expect(name).toMatch(/^[a-z_][a-z0-9_-]*$/);
-    expect(name.length).toBeLessThanOrEqual(32);
+describe("host commands", () => {
+  const args = ["it's", "a b", "$HOME `id`", "line\nbreak", "back\\slash \\\\", "-n", "--", ""];
+
+  test.each(loginShells)("reach sh whole from a %s login shell, arguments as words", (shell) => {
+    const script = `printf '%s\\n' 'a\\\\b' "it's"\nprintf '%s\\0' "$@"`;
+    const out = onHost(hostCommand(script, args), newHome(), { shell }).stdout;
+    const [first, second, ...rest] = out.split("\n");
+    expect([first, second]).toEqual(["a\\\\b", "it's"]);
+    expect(rest.join("\n").split("\0").slice(0, -1)).toEqual(args);
   });
 
-  test("anything else is refused before it reaches a shell", () => {
-    expect(() => asUser("root; id", "true", 1)).toThrow();
-  });
-});
-
-describe("running as a user", () => {
-  test("sudo runs the quoted command in the user's home under a timeout", () => {
-    expect(asUser("ws-a", "echo 'hi'", 120)).toBe(
-      "sudo -n -H -u ws-a -- timeout --signal=TERM --kill-after=5 120 " +
-        `bash -c 'cd "$HOME" && exec bash -lc "$0"' 'echo '\\''hi'\\'''`,
+  test("are one line of plain words to the login shell", () => {
+    expect(hostCommand("echo 'hi'\nexit 3", ["x y"])).toMatch(
+      /^sh -c 'eval "\$\(printf %s [A-Za-z0-9+/=]+ \| base64 -d\)"'$/,
     );
   });
 });
 
-describe("running a script as a user", () => {
-  // The words the script is given, as bash would get them once sudo and timeout are past.
-  function argsReaching(args: string[]): string[] {
-    const command = asUserScript("ws-a", `printf '%s\\0' "$@"`, args, 30);
-    const prefix = "sudo -n -H -u ws-a -- timeout --signal=TERM --kill-after=5 30 ";
-    expect(command.startsWith(prefix)).toBe(true);
-    const out = execFileSync("sh", ["-c", command.slice(prefix.length)]).toString();
-    return out.split("\0").slice(0, -1);
+describe("a workspace's folder", () => {
+  test("is made private under the home, once, and its path printed", () => {
+    const home = newHome();
+    const open = () =>
+      onHost(hostCommand(OPEN_SCRIPT, openArgs("01KAZ8Y5T3X9V2QH7M4N6P8R0S")), home);
+    const made = open();
+    expect(made).toMatchObject({
+      code: 0,
+      stdout: `${home}/agent-workspaces/01kaz8y5t3x9v2qh7m4n6p8r0s`,
+    });
+    expect(statSync(made.stdout).mode & 0o777).toBe(0o700);
+    expect(statSync(`${home}/agent-workspaces`).mode & 0o777).toBe(0o700);
+    expect(open()).toEqual(made);
+  });
+
+  test("is named by an id that can be nothing else", () => {
+    expect(() => openArgs("../x")).toThrow(/not a workspace id/);
+    expect(() => destroyArgs("")).toThrow(/not a workspace id/);
+    expect(() => commandArgs({ id: "a b", path: "/x" }, "true", 1)).toThrow();
+  });
+});
+
+describe("running in a workspace", () => {
+  // A workspace's folder in a new home.
+  function workspace(id = "ws1") {
+    const home = newHome();
+    const path = join(home, "agent-workspaces", id);
+    mkdirSync(path, { recursive: true });
+    return { home, at: { id, path } };
   }
 
-  test("passes each argument as one word, whatever it holds", () => {
-    const args = ["it's", "a b", "$HOME `id`", "line\nbreak", "-n", "--", ""];
-    expect(argsReaching(args)).toEqual(args);
-  });
-
-  test("reads no profile or rc file, and starts in the home", () => {
-    expect(asUserScript("ws-a", "true", [], 1)).toContain(
-      `bash --noprofile --norc -c 'cd "$HOME" || exit 1\ntrue' bash`,
-    );
-  });
-
-  test("refuses a name that is not one", () => {
-    expect(() => asUserScript("root; id", "true", [], 1)).toThrow();
-  });
-});
-
-describe("deleting a user", () => {
-  test("ends what it runs, clears its temp files, then deletes it and its home", () => {
-    expect(destroyUserScript("ws-a").split("\n")).toEqual([
-      "id -u ws-a >/dev/null 2>&1 || exit 0",
-      "sudo -n pkill -KILL -u ws-a",
-      "sudo -n find /tmp /var/tmp /dev/shm -xdev -user ws-a -delete 2>/dev/null",
-      "sudo -n userdel --remove ws-a 2>/dev/null && exit 0",
-      "sleep 1",
-      "sudo -n pkill -KILL -u ws-a",
-      "sudo -n userdel --remove ws-a || ! id -u ws-a >/dev/null 2>&1",
+  // Whether any process is marked as the workspace's.
+  function marked(id: string) {
+    const found = spawnSync("sh", [
+      "-c",
+      `grep -lzxF -- "${WORKSPACE_MARK}=${id}" /proc/[0-9]*/environ 2>/dev/null`,
     ]);
+    return found.stdout.toString().trim() !== "";
+  }
+
+  test("starts in the folder, marked as the workspace's, under a login shell", () => {
+    const { home, at } = workspace();
+    const ran = onHost(
+      hostCommand(
+        RUN_SCRIPT,
+        commandArgs(at, `pwd; echo "$${WORKSPACE_MARK}"; shopt -q login_shell && echo login`, 5),
+      ),
+      home,
+    );
+    expect(ran).toMatchObject({ code: 0, stdout: `${at.path}\nws1\nlogin\n` });
   });
 
-  test("is refused for any user that is not a workspace's", () => {
-    expect(() => destroyUserScript("admin")).toThrow(/not a workspace user/);
-    expect(() => killUser("admin")).toThrow(/not a workspace user/);
+  test("passes a script's arguments as words, reading no profile", () => {
+    const { home, at } = workspace();
+    writeFileSync(join(home, ".bash_profile"), "echo profile");
+    const args = ["it's", "a b", "", "-n"];
+    const ran = onHost(
+      hostCommand(RUN_SCRIPT, scriptArgs(at, `printf '%s\\0' "$PWD" "$@"`, args, 5)),
+      home,
+    );
+    expect(ran.stdout.split("\0").slice(0, -1)).toEqual([at.path, ...args]);
+  });
+
+  test("ends when the command does, though a background job holds its output", () => {
+    const { home, at } = workspace();
+    const started = Date.now();
+    const ran = onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "sleep 30 & echo done", 20)), home);
+    expect(ran).toMatchObject({ code: 0, stdout: "done\n" });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(marked("ws1")).toBe(false);
+  });
+
+  test("leaves nothing running that it started, a new session's included", () => {
+    const { home, at } = workspace("ws2");
+    onHost(
+      hostCommand(RUN_SCRIPT, commandArgs(at, "setsid sleep 30 >/dev/null 2>&1 < /dev/null &", 20)),
+      home,
+    );
+    expect(marked("ws2")).toBe(false);
+  });
+
+  test("is stopped at its timeout", () => {
+    const { home, at } = workspace("ws3");
+    const ran = onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "sleep 30", 1)), home);
+    expect(ran.code).toBe(TIMED_OUT);
+  });
+
+  test("says so when the folder is gone", () => {
+    const { home, at } = workspace("ws4");
+    rmSync(at.path, { recursive: true });
+    const ran = onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "echo ran", 5)), home);
+    expect(ran.code).toBe(1);
+    expect(ran.stdout).toBe("");
+    expect(ran.stderr).toMatch(/folder is gone/);
+  });
+
+  test("deleting it ends what it runs and removes its folder, read-only parts too", () => {
+    const { home, at } = workspace("ws5");
+    mkdirSync(join(at.path, "locked"));
+    writeFileSync(join(at.path, "locked", "file"), "x");
+    chmodSync(join(at.path, "locked"), 0o500);
+    const left = spawnSync(
+      "sh",
+      ["-c", `${WORKSPACE_MARK}=ws5 setsid sleep 30 >/dev/null 2>&1 < /dev/null & echo $!`],
+      { env: { PATH: process.env.PATH } },
+    );
+    expect(left.status).toBe(0);
+    expect(marked("ws5")).toBe(true);
+    const destroy = () => onHost(hostCommand(DESTROY_SCRIPT, destroyArgs("ws5")), home);
+    expect(destroy().code).toBe(0);
+    expect(marked("ws5")).toBe(false);
+    expect(existsSync(at.path)).toBe(false);
+    expect(destroy().code).toBe(0);
+  });
+
+  test("ends nothing of another workspace's", () => {
+    const { home, at } = workspace("ws6");
+    spawnSync("sh", ["-c", `${WORKSPACE_MARK}=ws7 sleep 30 >/dev/null 2>&1 < /dev/null &`], {
+      env: { PATH: process.env.PATH },
+    });
+    onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "true", 5)), home);
+    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs("ws6")), home);
+    expect(marked("ws7")).toBe(true);
+    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs("ws7")), home);
+    expect(marked("ws7")).toBe(false);
   });
 });
 
 describe("installing a key", () => {
   const KEY = "ssh-ed25519 AAAAnew mage";
 
-  // Each test's own empty home, removed after it.
-  const homes: string[] = [];
-  function newHome() {
-    const home = mkdtempSync(join(tmpdir(), "home-"));
-    homes.push(home);
-    return home;
-  }
-  afterEach(() => {
-    for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true });
-  });
-
-  // A home of its own, and the key installed there as the host would get it.
+  // The key installed in the home as the host would get it.
   function install(home: string, key = KEY) {
-    execFileSync("sh", ["-c", installKeyScript()], {
-      env: { PATH: process.env.PATH, HOME: home },
-      input: `${key}\n`,
-    });
+    const ran = onHost(hostCommand(INSTALL_KEY_SCRIPT), home, { input: `${key}\n` });
+    if (ran.code !== 0) throw new Error(`install failed: ${ran.code}`);
   }
   const at = (home: string) => join(home, ".ssh", "authorized_keys");
   const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);

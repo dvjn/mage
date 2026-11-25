@@ -1,117 +1,165 @@
-// The shell text the server sends to a host, and the output it keeps of what comes back.
+// The shell text the server sends to a host, and the output it keeps of what comes back. Every
+// workspace runs as the host's login user, in a folder of its own under that user's home. What a
+// workspace runs carries its id in its environment, inherited by all it starts, so it can be found
+// and ended without ending anything else the user runs.
 
 // One shell word, whatever the text holds.
 export function shellQuote(text: string): string {
   return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
-const WORKSPACE_PREFIX = "ws-";
-
-// A workspace's Unix user: short enough for any useradd, and a valid name on its own.
-export function usernameFor(workspaceId: string): string {
-  return `${WORKSPACE_PREFIX}${workspaceId.toLowerCase()}`;
+// The command line that runs the sh script with the arguments, whatever the login user's shell:
+// the login shell sees one quoted word of base64 and nothing it could read its own way.
+export function hostCommand(script: string, args: readonly string[] = []): string {
+  const text = args.length > 0 ? `set -- ${args.map(shellQuote).join(" ")}\n${script}` : script;
+  const encoded = Buffer.from(text).toString("base64");
+  return `sh -c 'eval "$(printf %s ${encoded} | base64 -d)"'`;
 }
 
-const USERNAME = /^[a-z_][a-z0-9_-]{0,31}$/;
+// Where the workspaces are, under the login user's home.
+export const WORKSPACES_DIR = "agent-workspaces";
 
-function checked(username: string): string {
-  if (!USERNAME.test(username)) throw new Error(`not a workspace user name: ${username}`);
-  return username;
+// The variable whose value marks what a workspace runs.
+export const WORKSPACE_MARK = "AGENT_WORKSPACE_ID";
+
+const WORKSPACE_ID = /^[0-9a-z]{1,64}$/;
+
+// A workspace's id as its folder's name and its mark: lowercase, and nothing a path or a shell
+// could read otherwise.
+export function workspaceName(id: string): string {
+  const name = id.toLowerCase();
+  if (!WORKSPACE_ID.test(name)) throw new Error(`not a workspace id: ${id}`);
+  return name;
 }
 
-// Makes the user and its private home when missing, then prints the home.
-export function ensureUserScript(username: string): string {
-  const name = checked(username);
-  return [
-    "set -e",
-    `id -u ${name} >/dev/null 2>&1 || sudo -n useradd --create-home --shell /bin/bash ${name}`,
-    `home=$(getent passwd ${name} | cut -d: -f6)`,
-    `sudo -n chmod 700 "$home"`,
-    `printf '%s' "$home"`,
-  ].join("\n");
+// `stop` ends every process of the user marked with the workspace "$w", over again until none is
+// left, as one may start another while the rest are ended.
+const STOP = [
+  `stop() {`,
+  `  n=0`,
+  `  while [ "$n" -lt 20 ]; do`,
+  `    found=`,
+  `    for f in $(grep -lzxF -- "${WORKSPACE_MARK}=$w" /proc/[0-9]*/environ 2>/dev/null); do`,
+  `      f=\${f#/proc/}; kill -KILL "\${f%/environ}" 2>/dev/null && found=1`,
+  `    done`,
+  `    [ -n "$found" ] || return 0`,
+  `    n=$((n + 1))`,
+  `  done`,
+  `}`,
+].join("\n");
+
+// Makes the workspace's private folder when missing, then prints its path.
+export const OPEN_SCRIPT = [
+  `umask 077`,
+  `d="$HOME/${WORKSPACES_DIR}/$1"`,
+  `mkdir -p -- "$d" || exit 1`,
+  `printf '%s' "$d"`,
+].join("\n");
+
+export function openArgs(id: string): string[] {
+  return [workspaceName(id)];
 }
 
-// Runs the command as the user, in its home, under a login shell; killed after the timeout.
-export function asUser(username: string, command: string, timeoutSecs: number): string {
-  const name = checked(username);
+// Ends what the workspace runs, then deletes its folder, files it made read-only included. Done
+// for a workspace whose folder is not there.
+export const DESTROY_SCRIPT = [
+  `w=$1`,
+  STOP,
+  `stop`,
+  `d="$HOME/${WORKSPACES_DIR}/$w"`,
+  `[ -e "$d" ] || exit 0`,
+  `chmod -R u+rwx -- "$d" 2>/dev/null`,
+  `rm -rf -- "$d"`,
+  `[ ! -e "$d" ]`,
+].join("\n");
+
+export function destroyArgs(id: string): string[] {
+  return [workspaceName(id)];
+}
+
+// Ends what the workspace runs, as after a call that was cut off.
+export const STOP_SCRIPT = [`w=$1`, STOP, `stop`].join("\n");
+
+// Runs the program in the workspace's folder under a timeout, marked as the workspace's, then ends
+// whatever it left running, so nothing outlives the call nor keeps its output open; what an
+// earlier call left, as one a server that died had running, is ended first. Arguments: the id,
+// the folder, the seconds, then the program and its arguments.
+export const RUN_SCRIPT = [
+  `w=$1 d=$2 s=$3`,
+  `shift 3`,
+  STOP,
+  `stop`,
+  `cd -- "$d" 2>/dev/null || { echo "This workspace's folder is gone; clean it up and open a new one." >&2; exit 1; }`,
+  `${WORKSPACE_MARK}=$w timeout --signal=TERM --kill-after=5 "$s" "$@"`,
+  `c=$?`,
+  `stop`,
+  `exit "$c"`,
+].join("\n");
+
+function runArgs(
+  workspace: { id: string; path: string },
+  timeoutSecs: number,
+  program: readonly string[],
+): string[] {
   const secs = Math.max(1, Math.ceil(timeoutSecs));
-  return (
-    `sudo -n -H -u ${name} -- timeout --signal=TERM --kill-after=5 ${secs} ` +
-    `bash -c 'cd "$HOME" && exec bash -lc "$0"' ${shellQuote(command)}`
-  );
+  return [workspaceName(workspace.id), workspace.path, String(secs), ...program];
 }
 
-// Runs one of the server's own fixed scripts as the user, in its home, under a timeout; no profile
-// or rc file is read, so nothing but the script prints. What it works on comes as its arguments,
-// "$1" on, never in its text.
-export function asUserScript(
-  username: string,
+// A command in the workspace, under a bash login shell.
+export function commandArgs(
+  workspace: { id: string; path: string },
+  command: string,
+  timeoutSecs: number,
+): string[] {
+  return runArgs(workspace, timeoutSecs, ["bash", "-lc", command]);
+}
+
+// One of the server's own fixed scripts in the workspace; no profile or rc file is read, so
+// nothing but the script prints. What it works on comes as its arguments, "$1" on, never in its
+// text.
+export function scriptArgs(
+  workspace: { id: string; path: string },
   script: string,
   args: readonly string[],
   timeoutSecs: number,
-): string {
-  const name = checked(username);
-  const secs = Math.max(1, Math.ceil(timeoutSecs));
-  return [
-    `sudo -n -H -u ${name} -- timeout --signal=TERM --kill-after=5 ${secs}`,
-    `bash --noprofile --norc -c ${shellQuote(`cd "$HOME" || exit 1\n${script}`)} bash`,
-    ...args.map(shellQuote),
-  ].join(" ");
+): string[] {
+  return runArgs(workspace, timeoutSecs, [
+    "bash",
+    "--noprofile",
+    "--norc",
+    "-c",
+    script,
+    "bash",
+    ...args,
+  ]);
 }
 
-// A workspace's user, and never any other: what is sent with it ends or deletes all it has.
-function workspaceUser(username: string): string {
-  if (!checked(username).startsWith(WORKSPACE_PREFIX)) {
-    throw new Error(`not a workspace user: ${username}`);
-  }
-  return username;
-}
-
-// Ends whatever the user still runs; workspace users run nothing else, and no other user is ever
-// sent this, as the login user's own session would end with it.
-export function killUser(username: string): string {
-  return `sudo -n pkill -KILL -u ${workspaceUser(username)}`;
-}
-
-// Deletes the user: ends what it runs, removes what it left in the shared temp directories (a
-// later user may be given its uid), then the user and its home, trying once more after another
-// kill when userdel finds it still in use. Done for a user that is not there, or that another
-// close deleted meanwhile.
-export function destroyUserScript(username: string): string {
-  const name = workspaceUser(username);
-  return [
-    `id -u ${name} >/dev/null 2>&1 || exit 0`,
-    `sudo -n pkill -KILL -u ${name}`,
-    `sudo -n find /tmp /var/tmp /dev/shm -xdev -user ${name} -delete 2>/dev/null`,
-    `sudo -n userdel --remove ${name} 2>/dev/null && exit 0`,
-    `sleep 1`,
-    `sudo -n pkill -KILL -u ${name}`,
-    `sudo -n userdel --remove ${name} || ! id -u ${name} >/dev/null 2>&1`,
-  ].join("\n");
-}
+// What the tools need of a host besides a POSIX sh; prints those missing, and /proc when the host
+// has none, as ending a workspace's processes reads it. Sent as it is, so it reads the same to any
+// login shell, and needs nothing it checks for.
+export const CHECK_COMMAND =
+  `sh -c 'for t in base64 bash timeout grep awk find mktemp readlink; do ` +
+  `command -v "$t" >/dev/null 2>&1 || printf "%s " "$t"; done; ` +
+  `[ -r /proc/self/environ ] || printf "/proc "'`;
 
 // Adds the key line it reads on stdin to the login user's authorized_keys when no line there is
-// already it, making the directory and file private when missing. Run under `sh` whatever the
-// user's login shell is.
-export function installKeyScript(): string {
-  const script = [
-    "set -e",
-    "umask 077",
-    'dir="$HOME/.ssh"',
-    'file="$dir/authorized_keys"',
-    "IFS= read -r key",
-    '[ -n "$key" ]',
-    'mkdir -p "$dir"',
-    'chmod 700 "$dir"',
-    'touch "$file"',
-    'chmod 600 "$file"',
-    // Grep finding nothing is 1; anything else is an error, not a missing key.
-    'if grep -qxF -- "$key" "$file"; then exit 0; elif [ $? -ne 1 ]; then exit 1; fi',
-    'if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >> "$file"; fi',
-    `printf '%s\\n' "$key" >> "$file"`,
-  ].join("\n");
-  return `sh -c ${shellQuote(script)}`;
-}
+// already it, making the directory and file private when missing.
+export const INSTALL_KEY_SCRIPT = [
+  "set -e",
+  "umask 077",
+  'dir="$HOME/.ssh"',
+  'file="$dir/authorized_keys"',
+  "IFS= read -r key",
+  '[ -n "$key" ]',
+  'mkdir -p "$dir"',
+  'chmod 700 "$dir"',
+  'touch "$file"',
+  'chmod 600 "$file"',
+  // Grep finding nothing is 1; anything else is an error, not a missing key.
+  'if grep -qxF -- "$key" "$file"; then exit 0; elif [ $? -ne 1 ]; then exit 1; fi',
+  'if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >> "$file"; fi',
+  `printf '%s\\n' "$key" >> "$file"`,
+].join("\n");
 
 // The exit code `timeout` gives when it ended the command.
 export const TIMED_OUT = 124;

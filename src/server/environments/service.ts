@@ -1,11 +1,15 @@
 // Hosts: machines an org's owners add for all its spaces, or a space's managers for that space
 // alone, for agents to work on. Mage makes each host's keypair and keeps the private key sealed;
 // the public key is authorized for the host's login user by hand, or by Mage logging in once with
-// that user's password, which is used for that login alone and never kept. The user must have
-// passwordless sudo. A check logs in, pins the host key the first time, and marks the host ready
-// or failed with why; a host key that changes later fails every check and every use. A host is
-// named by its name, unique in the org across the org's and its spaces' hosts. Hosts are not
-// changed: one is removed and added again.
+// that user's password, which is used for that login alone and never kept. Workspaces run as that
+// user. Adding one starts with a draft, held for an hour for the person adding it: the machine is
+// reached for its host key, pinned from then on, and the keypair made; once its key logs in and
+// runs a command, the host is added from the draft, ready. A check of a host logs in, runs a
+// command, and marks it ready or failed with why; a host key that changes fails every check and every use. A
+// host is named by its name, unique in the org across the org's and its spaces' hosts. Hosts are
+// not changed: one is removed and added again.
+
+import { createHash } from "node:crypto";
 
 import { ulid } from "ulid";
 
@@ -19,7 +23,11 @@ import { serialByKey } from "@/server/kernel/async.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
 import {
   type EnvironmentHost,
+  type DraftAccess,
   type EnvironmentHostList,
+  type HostDraft,
+  type HostDraftInput,
+  hostDraftInputSchema,
   newEnvironmentHostSchema,
   type NewEnvironmentHost,
   type ThreadWorkspaceList,
@@ -34,6 +42,9 @@ const NOT_FOUND = "Host not found";
 const ORG_ONLY = "Only the organization's owners can do this";
 const KEY_WORKS = "Its key already works";
 const NO_WORKSPACE = "Workspace not found";
+const NO_DRAFT = "This host is no longer being added. Start again.";
+// How long a host being added is held.
+const DRAFT_TTL_MS = 60 * 60 * 1000;
 // The most workspaces a page lists.
 const WORKSPACE_LIMIT = 200;
 
@@ -48,6 +59,12 @@ export interface EnvironmentsOptions {
 }
 
 export type Environments = ReturnType<typeof createEnvironments>;
+
+// A host key's fingerprint as OpenSSH prints it: the SHA256 of its blob, unpadded base64.
+function fingerprintOf(hostKey: string) {
+  const blob = Buffer.from(hostKey.split(" ")[1] ?? "", "base64");
+  return `SHA256:${createHash("sha256").update(blob).digest("base64").replace(/=+$/, "")}`;
+}
 
 function summary(row: HostRow): EnvironmentHost {
   return {
@@ -84,7 +101,8 @@ export function createEnvironments(options: EnvironmentsOptions) {
     return host;
   }
 
-  // Logs in to the host and checks its sudo, pinning its host key the first time.
+  // Logs in to the host and checks it runs what the tools need, pinning its host key the first
+  // time.
   async function checkHost(id: string, target: HostTarget) {
     const result = await adapter.check(target);
     await store.checked(
@@ -97,21 +115,90 @@ export function createEnvironments(options: EnvironmentsOptions) {
     return summary((await store.find(id))!);
   }
 
-  async function add(principal: Principal, spaceId: string | null, input: NewEnvironmentHost) {
+  // Those who may add a host to the org, or to the space when one is given.
+  async function mayAdd(principal: Principal, spaceId: string | null) {
     if (spaceId) await spaces.require(principal, spaceId, "manage");
     else if (principal.role !== "owner") throw new ServiceError(403, ORG_ONLY);
-    const fields = newEnvironmentHostSchema.parse(input);
+  }
+
+  // Reaches the machine for its host key and makes the keypair for it, held as a draft for the
+  // one adding it. A machine that does not answer is about its address.
+  async function startDraft(
+    principal: Principal,
+    spaceId: string | null,
+    input: HostDraftInput,
+  ): Promise<HostDraft> {
+    await mayAdd(principal, spaceId);
+    const target = hostDraftInputSchema.parse(input);
+    const reached = await adapter.reach(target.address, target.port);
+    if (!reached.ok) throw new ServiceError(502, reached.error, { field: "address" });
     const keypair = options.generateKeypair();
+    const id = ulid();
+    await store.createDraft(
+      {
+        id,
+        orgId: principal.orgId,
+        spaceId,
+        createdBy: principal.userId,
+        ...target,
+        hostKey: reached.hostKey,
+        ...keypair,
+        expiresAt: new Date(now().getTime() + DRAFT_TTL_MS),
+      },
+      now(),
+    );
+    return {
+      id,
+      hostKey: reached.hostKey,
+      fingerprint: fingerprintOf(reached.hostKey),
+      publicKey: keypair.publicKey,
+      canInstallKey: true,
+    };
+  }
+
+  // The principal's own draft, while it lasts.
+  async function ownDraft(principal: Principal, id: string) {
+    const draft = await store.draft(id, now());
+    if (!draft || draft.createdBy !== principal.userId || draft.orgId !== principal.orgId) {
+      throw new ServiceError(404, NO_DRAFT);
+    }
+    return draft;
+  }
+
+  // Logs in with the draft's key, at the host key it was reached with, and keeps whether it did.
+  async function checkDraft(id: string, target: HostTarget): Promise<DraftAccess> {
+    const result = await adapter.check(target);
+    await store.draftChecked(id, result.ok);
+    return result.ok ? { ok: true, error: null } : { ok: false, error: result.error };
+  }
+
+  // Adds the host its draft was for, once access works there, with the draft's keypair and host
+  // key; the draft is then gone.
+  async function add(principal: Principal, spaceId: string | null, input: NewEnvironmentHost) {
+    await mayAdd(principal, spaceId);
+    const { draftId, ...fields } = newEnvironmentHostSchema.parse(input);
+    const draft = await ownDraft(principal, draftId);
+    if (draft.spaceId !== spaceId) throw new ServiceError(404, NO_DRAFT);
+    if (!draft.accessWorks) throw new ServiceError(409, "Check access first");
+    const { privateKey, hostKey, ...where } = draft.target;
     const row = await store.create({
       id: ulid(),
       orgId: principal.orgId,
       spaceId,
       ...fields,
-      ...keypair,
+      ...where,
+      hostKey,
+      publicKey: draft.publicKey,
+      privateKey,
       createdBy: principal.userId,
     });
-    if (!row) throw new ServiceError(409, `A host named ${fields.name} is already here`);
-    return summary(row);
+    if (!row)
+      throw new ServiceError(409, `A host named ${fields.name} is already here`, {
+        field: "name",
+      });
+    await store.checked(row.id, { status: "ready", error: null, hostKey }, now());
+    await store.dropDraft(draft.id);
+    return summary((await store.find(row.id))!);
   }
 
   // The workspaces on the org's own hosts or a space's, each thread shown when the reader may
@@ -162,6 +249,28 @@ export function createEnvironments(options: EnvironmentsOptions) {
       return add(principal, spaceId, input);
     },
 
+    draftForOrg(principal: Principal, input: HostDraftInput) {
+      return startDraft(principal, null, input);
+    },
+
+    draftForSpace(principal: Principal, spaceId: string, input: HostDraftInput) {
+      return startDraft(principal, spaceId, input);
+    },
+
+    async checkDraft(principal: Principal, id: string) {
+      const draft = await ownDraft(principal, id);
+      return checkDraft(draft.id, draft.target);
+    },
+
+    // Installs the draft's key with the login user's password, then checks with the key. A
+    // refused install leaves the draft as it was.
+    async installDraftKey(principal: Principal, id: string, password: string) {
+      const draft = await ownDraft(principal, id);
+      const result = await adapter.installKey(draft.target, draft.publicKey, password);
+      if (!result.ok) throw new ServiceError(502, result.error, { field: "password" });
+      return checkDraft(draft.id, draft.target);
+    },
+
     async check(principal: Principal, id: string) {
       const host = await manageable(principal, id);
       return checkHost(host.id, (await store.targetOf(host.id))!);
@@ -197,8 +306,8 @@ export function createEnvironments(options: EnvironmentsOptions) {
     },
 
     // Closes a workspace for one who manages its host: its thread is told once, in the write that
-    // marks it closing, without waking its agent; the user is deleted now or, when the host does
-    // not answer, by the sweep.
+    // marks it closing, without waking its agent; its folder is deleted now or, when the host
+    // does not answer, by the sweep.
     async closeWorkspace(principal: Principal, id: string) {
       const workspace = await store.workspace(id);
       if (!workspace || workspace.orgId !== principal.orgId) {
@@ -217,7 +326,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
             notice: silentChange(
               threadId,
               who,
-              `${who} closed this thread's workspace on ${workspace.hostName}; its user and files are deleted`,
+              `${who} closed this thread's workspace on ${workspace.hostName}; its folder and files are deleted`,
               undefined,
               {
                 kind: "person",
@@ -234,7 +343,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
       return { status: closed === "closed" ? ("closed" as const) : ("closing" as const) };
     },
 
-    // Its workspaces go with it; their users stay on the machine.
+    // Its workspaces go with it; their folders stay on the machine.
     async remove(principal: Principal, id: string) {
       await manageable(principal, id);
       await store.remove(id);

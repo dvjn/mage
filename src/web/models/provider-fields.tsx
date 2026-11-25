@@ -15,7 +15,7 @@ import {
   proxyBody,
 } from "@/web/models/proxy-settings";
 import { Button } from "@/web/components/ui/button";
-import { DialogClose, DialogFooter } from "@/web/components/ui/dialog";
+import { PendingButton, StepBody, StepFooter, StepForm } from "@/web/components/step-dialog";
 import {
   Field,
   FieldDescription,
@@ -156,10 +156,12 @@ export function CredentialsStep({
   host,
   method,
   onAdded,
+  onBack,
 }: {
   host: HostId;
   method: Method;
   onAdded: (connection: ConnectionSummary) => void;
+  onBack: () => void;
 }) {
   const id = useId();
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -193,47 +195,59 @@ export function CredentialsStep({
   }
 
   return (
-    <form onSubmit={submit}>
-      <FieldGroup>
-        <MethodFields id={id} method={method} values={values} onChange={setValues} />
-        <LabelField id={id} value={label} onChange={setLabel} />
-        <div>
-          <button
-            type="button"
-            aria-expanded={advanced}
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => setAdvanced(!advanced)}
-          >
-            Advanced
-            <ChevronDownIcon
-              className={cn("size-3.5 transition-transform", advanced && "rotate-180")}
-            />
-          </button>
-        </div>
-        {advanced && (
-          <section aria-label="Proxy" className="flex flex-col gap-4">
-            <div className="flex flex-col gap-0.5">
-              <h3 className="text-sm font-medium">Proxy</h3>
-              <p className="text-sm text-muted-foreground">
-                Check and use the connection through another address, with headers of your own.
-              </p>
-            </div>
-            <ProxyFields
-              draft={proxy}
-              onChange={setProxy}
-              placeholder={defaultBaseUrl(host, values)}
-            />
-          </section>
-        )}
-        <FieldError>{add.error?.message}</FieldError>
-      </FieldGroup>
-      <DialogFooter className="mt-4">
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" disabled={add.isPending || missing}>
-          {add.isPending ? "Checking…" : method.authKind === "api_key" ? "Add key" : "Connect"}
-        </Button>
-      </DialogFooter>
-    </form>
+    <StepForm onSubmit={submit}>
+      <StepBody>
+        <FieldGroup>
+          <MethodFields id={id} method={method} values={values} onChange={setValues} />
+          <LabelField id={id} value={label} onChange={setLabel} />
+          <div>
+            <button
+              type="button"
+              aria-expanded={advanced}
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setAdvanced(!advanced)}
+            >
+              Advanced
+              <ChevronDownIcon
+                className={cn("size-3.5 transition-transform", advanced && "rotate-180")}
+              />
+            </button>
+          </div>
+          {advanced && (
+            <section aria-label="Proxy" className="flex flex-col gap-4">
+              <div className="flex flex-col gap-0.5">
+                <h3 className="text-sm font-medium">Proxy</h3>
+                <p className="text-sm text-muted-foreground">
+                  Check and use the connection through another address, with headers of your own.
+                </p>
+              </div>
+              <ProxyFields
+                draft={proxy}
+                onChange={setProxy}
+                placeholder={defaultBaseUrl(host, values)}
+              />
+            </section>
+          )}
+          <FieldError>{add.error?.message}</FieldError>
+        </FieldGroup>
+      </StepBody>
+      <StepFooter
+        left={
+          <Button type="button" variant="outline" disabled={add.isPending} onClick={onBack}>
+            Back
+          </Button>
+        }
+      >
+        <PendingButton
+          type="submit"
+          pending={add.isPending}
+          pendingLabel="Checking…"
+          disabled={missing}
+        >
+          {method.authKind === "api_key" ? "Add key" : "Connect"}
+        </PendingButton>
+      </StepFooter>
+    </StepForm>
   );
 }
 

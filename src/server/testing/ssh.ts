@@ -1,7 +1,8 @@
 // The local sshd's fixed login key, where the tests reach it, and an adapter that deletes the
-// users the tests made there. The key is a test fixture: the container authorizes it for its
+// workspaces the tests made there. The key is a test fixture: the container authorizes it for its
 // users, and it opens nothing else.
 
+import type { HostTarget } from "@/server/environments/adapter.ts";
 import { createSshAdapter } from "@/server/environments/ssh.ts";
 
 export const TEST_SSH_PUBLIC_KEY =
@@ -34,19 +35,19 @@ export function testHost(login?: string) {
   };
 }
 
-// The SSH adapter for tests on the local sshd, keeping the workspace users it makes so a test file
-// can delete them when done.
+// The SSH adapter for tests on the local sshd, keeping the workspaces it makes and where, so a
+// test file can delete them when done.
 export function testSshAdapter() {
   const adapter = createSshAdapter();
-  const made = new Set<string>();
-  const ensureUser = adapter.ensureUser.bind(adapter);
-  adapter.ensureUser = async (target, username) => {
-    made.add(username);
-    return ensureUser(target, username);
+  const made = new Map<string, HostTarget>();
+  const ensureWorkspace = adapter.ensureWorkspace.bind(adapter);
+  adapter.ensureWorkspace = async (target, id) => {
+    made.set(id, target);
+    return ensureWorkspace(target, id);
   };
   return Object.assign(adapter, {
     async removeMade() {
-      for (const username of made) await adapter.destroyUser(testHost(), username);
+      for (const [id, target] of made) await adapter.destroyWorkspace(target, id);
       made.clear();
     },
   });

@@ -54,3 +54,12 @@ export async function brokenRules(server: string = passwordServer) {
   if (!response.ok) throw new Error(`could not check the data: ${response.status}`);
   return ((await response.json()) as { violations: unknown[] }).violations;
 }
+
+// Adds a host, never checked, to the org of the user with `email`: one saved before access had to
+// work first, for the journeys that reach no machine.
+export async function addUncheckedHost(
+  email: string,
+  host: { name: string; address: string; port: number; login: string },
+) {
+  return seed<{ id: string }>({ host: { email, ...host } });
+}

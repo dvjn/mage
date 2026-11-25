@@ -218,6 +218,20 @@
       "when": 1795395816257,
       "tag": "0030_workspace_closing",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795471217978,
+      "tag": "0031_host_draft",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795639802143,
+      "tag": "0032_workspace_folder",
+      "breakpoints": true
     }
   ]
 }

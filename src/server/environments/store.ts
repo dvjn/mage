@@ -9,7 +9,12 @@ import { user, userHandle } from "@/server/orgs/schema.ts";
 import { thread } from "@/server/threads/schema.ts";
 
 import type { HostTarget } from "./adapter.ts";
-import { environmentHost, threadWorkspace, workspaceMachine } from "./schema.ts";
+import {
+  environmentHost,
+  environmentHostDraft,
+  threadWorkspace,
+  workspaceMachine,
+} from "./schema.ts";
 
 export interface HostRow {
   id: string;
@@ -37,9 +42,36 @@ export interface NewHost {
   address: string;
   port: number;
   login: string;
+  // Pinned from the start when the host was reached before it was added.
+  hostKey?: string;
   publicKey: string;
   privateKey: string;
   createdBy: string;
+}
+
+export interface NewDraft {
+  id: string;
+  orgId: string;
+  spaceId: string | null;
+  createdBy: string;
+  address: string;
+  port: number;
+  login: string;
+  hostKey: string;
+  publicKey: string;
+  privateKey: string;
+  expiresAt: Date;
+}
+
+// A host being added, its key opened to reach it.
+export interface DraftRow {
+  id: string;
+  orgId: string;
+  spaceId: string | null;
+  createdBy: string;
+  publicKey: string;
+  accessWorks: boolean;
+  target: HostTarget & { hostKey: string };
 }
 
 export interface WorkspaceRow {
@@ -47,8 +79,8 @@ export interface WorkspaceRow {
   // Null once its thread is deleted.
   threadId: string | null;
   hostId: string;
-  username: string;
-  home: string | null;
+  // Null until its folder is made.
+  path: string | null;
   status: "opening" | "open" | "closing";
 }
 
@@ -73,13 +105,13 @@ const workspaceColumns = {
   id: threadWorkspace.id,
   threadId: threadWorkspace.threadId,
   hostId: threadWorkspace.hostId,
-  username: threadWorkspace.username,
-  home: threadWorkspace.home,
+  path: threadWorkspace.path,
   status: threadWorkspace.status,
 };
 
 // What a sealed key is bound to, so one host's key never opens as another's.
 const contextOf = (hostId: string) => `environment_host:${hostId}`;
+const draftContextOf = (draftId: string) => `environment_host_draft:${draftId}`;
 
 // What reaching a host takes, its key still sealed.
 const targetColumns = {
@@ -123,6 +155,56 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .onConflictDoNothing()
         .returning(hostColumns);
       return row ?? null;
+    },
+
+    // Drops the drafts that expired, then keeps the new one, its key sealed to it.
+    async createDraft(input: NewDraft, now: Date) {
+      const { orgId, privateKey, ...rest } = input;
+      const sealed = cipher.seal(Buffer.from(privateKey), draftContextOf(input.id));
+      await db.delete(environmentHostDraft).where(lt(environmentHostDraft.expiresAt, now));
+      await db.insert(environmentHostDraft).values({
+        ...rest,
+        organizationId: orgId,
+        keyVersion: sealed.keyVersion,
+        sealedKey: sealed.data,
+      });
+    },
+
+    // The draft while it has not expired.
+    async draft(id: string, now: Date): Promise<DraftRow | null> {
+      const [row] = await db
+        .select()
+        .from(environmentHostDraft)
+        .where(eq(environmentHostDraft.id, id))
+        .limit(1);
+      if (!row || row.expiresAt <= now) return null;
+      const sealed = { keyVersion: row.keyVersion, data: row.sealedKey };
+      return {
+        id: row.id,
+        orgId: row.organizationId,
+        spaceId: row.spaceId,
+        createdBy: row.createdBy,
+        publicKey: row.publicKey,
+        accessWorks: row.accessWorks,
+        target: {
+          address: row.address,
+          port: row.port,
+          login: row.login,
+          hostKey: row.hostKey,
+          privateKey: cipher.open(sealed, draftContextOf(row.id)).toString(),
+        },
+      };
+    },
+
+    async draftChecked(id: string, accessWorks: boolean) {
+      await db
+        .update(environmentHostDraft)
+        .set({ accessWorks })
+        .where(eq(environmentHostDraft.id, id));
+    },
+
+    async dropDraft(id: string) {
+      await db.delete(environmentHostDraft).where(eq(environmentHostDraft.id, id));
     },
 
     async find(id: string): Promise<HostRow | null> {
@@ -222,7 +304,6 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       id: string;
       threadId: string;
       hostId: string;
-      username: string;
     }): Promise<WorkspaceRow> {
       await db
         .insert(threadWorkspace)
@@ -240,10 +321,10 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       return row!;
     },
 
-    async opened(id: string, home: string, at: Date) {
+    async opened(id: string, path: string, at: Date) {
       await db
         .update(threadWorkspace)
-        .set({ ...workspaceMachine.to("open"), home, openedAt: at })
+        .set({ ...workspaceMachine.to("open"), path, openedAt: at })
         .where(
           and(eq(threadWorkspace.id, id), workspaceMachine.from("open", threadWorkspace.status)),
         );
@@ -344,7 +425,6 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .select({
           id: threadWorkspace.id,
           hostId: threadWorkspace.hostId,
-          username: threadWorkspace.username,
           ...targetColumns,
         })
         .from(threadWorkspace)
@@ -357,14 +437,13 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         )
         .orderBy(sql`${threadWorkspace.closeTriedAt} asc nulls first`, asc(threadWorkspace.id))
         .limit(limit);
-      return rows.map(({ id, hostId, username, ...target }) => ({
+      return rows.map(({ id, hostId, ...target }) => ({
         id,
-        username,
         target: opened(hostId, target),
       }));
     },
 
-    // Deletes closing workspaces whose users are gone.
+    // Deletes closing workspaces whose folders are gone.
     async closed(ids: string[]) {
       if (ids.length === 0) return;
       await db
@@ -381,7 +460,7 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .where(and(inArray(threadWorkspace.id, ids), eq(threadWorkspace.status, "closing")));
     },
 
-    // Drops a workspace whose user could not be made, so the thread may open one elsewhere.
+    // Drops a workspace whose folder could not be made, so the thread may open one elsewhere.
     async abandon(id: string) {
       await db
         .delete(threadWorkspace)

@@ -42,7 +42,7 @@ export function Choice({
   );
 }
 
-// Every host by its kind, as tiles of its mark, name and what it connects with, found by any of
+// Every host by its kind, two to a row, as tiles of its mark, name and what it connects with, found by any of
 // them; one already signed in to is shown but cannot be chosen.
 export function HostGrid({
   hosts,
@@ -57,15 +57,15 @@ export function HostGrid({
     .map((group) => ({ group, hosts: hosts.filter((host) => hostOf(host).group === group) }))
     .filter(({ hosts: list }) => list.length > 0);
   return (
-    <Command className="rounded-none! bg-transparent p-0">
+    <Command className="min-h-0 flex-1 rounded-none! bg-transparent p-0">
       <CommandInput placeholder="Search providers" aria-label="Search providers" autoFocus />
-      <CommandList className="max-h-[min(60vh,30rem)]">
+      <CommandList className="max-h-[50svh] sm:max-h-none sm:flex-1">
         <CommandEmpty>No providers found.</CommandEmpty>
         {groups.map(({ group, hosts: list }) => (
           <CommandGroup
             key={group}
             heading={HOST_GROUPS[group]}
-            className="px-0 **:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-cols-2 **:[[cmdk-group-items]]:gap-1 sm:**:[[cmdk-group-items]]:grid-cols-3"
+            className="px-0 **:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-cols-2 **:[[cmdk-group-items]]:gap-1"
           >
             {list.map((host) => {
               const { label, hint } = hostOf(host);

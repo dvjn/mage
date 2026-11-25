@@ -6,36 +6,42 @@ import {
   type ExecResult,
   HostError,
   type ScriptResult,
+  type WorkspaceAt,
 } from "@/server/environments/adapter.ts";
 
 export const HOST_KEY = "ssh-ed25519 AAAAhost";
 
-// A stand-in for the machines: `plain` has no sudo, port 1 answers nothing, Mage's key is refused
-// until installed with `password` while `keyInstalled` is unset, users are not made while
-// `failUsers` is set, users are not deleted while `down` is set, every command echoes what ran it
-// once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or end well
-// having printed nothing.
+// Where the stand-in makes a workspace's folder.
+export const folderOf = (login: string, id: string) =>
+  `/home/${login}/agent-workspaces/${id.toLowerCase()}`;
+
+// A stand-in for the machines: `bare` lacks a tool, port 1 answers nothing, Mage's key is refused
+// until installed with `password` while `keyInstalled` is unset, workspace folders are not made
+// while `failWorkspaces` is set, nor deleted while `down` is set, every command echoes the folder
+// it ran in once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or
+// end well having printed nothing.
 export function fakeHosts() {
   const state = {
     hostKey: HOST_KEY,
     keyInstalled: true,
     password: "right-password",
     installs: [] as { login: string; publicKey: string }[],
-    users: new Set<string>(),
+    // The workspaces' folders that are there.
+    workspaces: new Set<string>(),
     made: 0,
-    failUsers: false,
+    failWorkspaces: false,
     down: false,
     destroyed: 0,
     // Deletes asked for, and what they wait on before they answer.
     deleting: 0,
     deletesWait: null as Promise<void> | null,
-    ran: [] as { as: string; command: string }[],
+    ran: [] as { path: string; command: string }[],
     // What commands wait on before they answer.
     commandsWait: null as Promise<void> | null,
-    scripts: [] as { as: string; args: readonly string[]; stdin?: string }[],
+    scripts: [] as { path: string; args: readonly string[]; stdin?: string }[],
     onScript: null as
       | ((
-          as: string,
+          workspace: WorkspaceAt,
           script: string,
           args: readonly string[],
           stdin: Buffer | undefined,
@@ -43,6 +49,10 @@ export function fakeHosts() {
       | null,
   };
   const adapter: EnvironmentAdapter = {
+    reach(_address, port) {
+      if (port === 1) return Promise.resolve({ ok: false, error: "The host is unreachable" });
+      return Promise.resolve({ ok: true, hostKey: state.hostKey });
+    },
     check(target) {
       if (target.port === 1)
         return Promise.resolve({ ok: false, error: "The host is unreachable" });
@@ -52,10 +62,10 @@ export function fakeHosts() {
       if (!state.keyInstalled) {
         return Promise.resolve({ ok: false, error: "The host refused the key" });
       }
-      if (target.login === "plain") {
+      if (target.login === "bare") {
         return Promise.resolve({
           ok: false,
-          error: "The user has no passwordless sudo",
+          error: "The host has no timeout",
           hostKey: state.hostKey,
         });
       }
@@ -74,34 +84,41 @@ export function fakeHosts() {
       state.keyInstalled = true;
       return Promise.resolve({ ok: true, hostKey: state.hostKey });
     },
-    ensureUser(_target, username) {
-      if (state.failUsers) return Promise.reject(new HostError("The user could not be made"));
-      if (!state.users.has(username)) state.made += 1;
-      state.users.add(username);
-      return Promise.resolve({ home: `/home/${username}` });
+    ensureWorkspace(target, id) {
+      if (state.failWorkspaces) {
+        return Promise.reject(new HostError("The workspace could not be made"));
+      }
+      const path = folderOf(target.login, id);
+      if (!state.workspaces.has(path)) state.made += 1;
+      state.workspaces.add(path);
+      return Promise.resolve({ path });
     },
-    async destroyUser(_target, username) {
+    async destroyWorkspace(target, id) {
       state.deleting += 1;
       await state.deletesWait;
       if (state.down) throw new HostError("The host did not answer");
-      if (state.users.delete(username)) state.destroyed += 1;
+      if (state.workspaces.delete(folderOf(target.login, id))) state.destroyed += 1;
     },
-    async exec(_target, as, command, opts): Promise<ExecResult> {
-      state.ran.push({ as, command });
+    async exec(_target, workspace, command, opts): Promise<ExecResult> {
+      state.ran.push({ path: workspace.path, command });
       await state.commandsWait;
-      opts.onOutput?.(`${as}\n`);
-      return { exitCode: 3, output: `${as}\n`, cut: false, timedOut: false };
+      opts.onOutput?.(`${workspace.path}\n`);
+      return { exitCode: 3, output: `${workspace.path}\n`, cut: false, timedOut: false };
     },
-    script(_target, as, script, opts) {
+    script(_target, workspace, script, opts) {
       const args = opts.args ?? [];
-      state.scripts.push({ as, args, ...(opts.stdin && { stdin: opts.stdin.toString() }) });
+      state.scripts.push({
+        path: workspace.path,
+        args,
+        ...(opts.stdin && { stdin: opts.stdin.toString() }),
+      });
       return Promise.resolve({
         exitCode: 0,
         stdout: Buffer.alloc(0),
         stderr: "",
         over: false,
         timedOut: false,
-        ...state.onScript?.(as, script, args, opts.stdin),
+        ...state.onScript?.(workspace, script, args, opts.stdin),
       });
     },
   };
@@ -123,3 +140,44 @@ export const host = (name: string, login = "admin", port = 22) => ({
   port,
   login,
 });
+
+type Api = (method: string, path: string, cookie: string, body?: object) => Promise<Response>;
+
+// Adds a host as the dialog does: starts its draft where hosts are added, checks access, then
+// adds it. The answer is the first refusal, or the added host.
+export async function addHost(
+  api: Api,
+  cookie: string,
+  fields: ReturnType<typeof host>,
+  path = "/org/environment-hosts",
+) {
+  const { name, description, ...where } = fields;
+  const started = await api(
+    "POST",
+    path.replace(/environment-hosts$/, "environment-host-drafts"),
+    cookie,
+    where,
+  );
+  if (!started.ok) return started;
+  const { id } = (await started.json()) as { id: string };
+  const checked = await api("POST", `/environment-host-drafts/${id}/check`, cookie);
+  if (!checked.ok) return checked;
+  return api("POST", path, cookie, { draftId: id, name, description });
+}
+
+// A host of the person's org, or of a space when given, that was never checked: one added
+// before access had to work first.
+export async function seedHost(
+  app: { request(path: string, init: RequestInit): Response | Promise<Response> },
+  email: string,
+  fields: ReturnType<typeof host>,
+  spaceId?: string,
+): Promise<{ id: string }> {
+  const res = await app.request("/api/test/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ host: { email, ...fields, ...(spaceId && { spaceId }) } }),
+  });
+  if (!res.ok) throw new Error(`seeding a host answered ${res.status}`);
+  return (await res.json()) as { id: string };
+}

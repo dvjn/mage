@@ -51,11 +51,14 @@ export function CopyField({
   label,
   id,
   once,
+  copyLabel = "Copy link",
 }: {
   value: string;
-  // What the field is called, and what its button copies.
+  // What the field is called.
   label: string;
   id?: string;
+  // What its button copies.
+  copyLabel?: string;
   // The link cannot be seen again.
   once?: boolean;
 }) {
@@ -67,10 +70,11 @@ export function CopyField({
           aria-label={label}
           value={value}
           readOnly
+          className="text-ellipsis"
           onFocus={(event) => event.currentTarget.select()}
         />
         <InputGroupAddon align="inline-end">
-          <CopyButton label="Copy link" value={value} />
+          <CopyButton label={copyLabel} value={value} />
         </InputGroupAddon>
       </InputGroup>
       {once && <p className="text-xs text-muted-foreground">Copy it now: it is shown only once.</p>}

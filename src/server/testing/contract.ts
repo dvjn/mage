@@ -151,6 +151,8 @@ export async function world(
     // Hosts and workspaces, for tests that work on them beside the agent.
     environments: base.environments,
     clock: base.clock,
+    // For the test-only seed routes.
+    app: base.app,
     db: base.db,
 
     // Signs someone else up, outside the thread's space.

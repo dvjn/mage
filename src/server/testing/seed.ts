@@ -24,6 +24,7 @@ import {
 } from "@/shared/threads/events.ts";
 
 import type { Calls } from "@/server/calls/calls.ts";
+import type { EnvironmentStore } from "@/server/environments/store.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 
 import { invariants } from "./invariants.ts";
@@ -38,6 +39,8 @@ export interface SeedOptions {
   // Fill the rows of the inputs and the calls in a log copied in.
   queue: Pick<Queue, "fromLog">;
   calls: Pick<Calls, "fromLog">;
+  hosts: Pick<EnvironmentStore, "create">;
+  hostKeypairs: () => { privateKey: string; publicKey: string };
 }
 
 export type Seed = ReturnType<typeof createSeed>;
@@ -98,6 +101,8 @@ export function createSeed({
   log,
   queue,
   calls,
+  hosts,
+  hostKeypairs,
 }: SeedOptions) {
   // When the last thread added here was made; each one added after it is newer by a time of its
   // own, so lists sorted by it come out the same every time.
@@ -135,6 +140,31 @@ export function createSeed({
   }
 
   return {
+    // A host of the person's org, or of a space of it, as hosts were added before access had to
+    // work first: not yet checked.
+    async host(input: {
+      email: string;
+      spaceId?: string;
+      name: string;
+      description: string;
+      address: string;
+      port: number;
+      login: string;
+    }) {
+      const { email, spaceId, ...fields } = input;
+      const { orgId, userId: createdBy } = await primarySpaceOf(email);
+      const row = await hosts.create({
+        id: ulid(),
+        orgId,
+        spaceId: spaceId ?? null,
+        ...fields,
+        ...hostKeypairs(),
+        createdBy,
+      });
+      if (!row) throw new Error(`a host named ${fields.name} is there already`);
+      return { id: row.id };
+    },
+
     // Makes the user with `email` a member of the primary space of the user with `ownerEmail`,
     // answering its org's id.
     async joinSpace(input: { ownerEmail: string; email: string; role: "messager" | "viewer" }) {
@@ -291,6 +321,17 @@ const seedSchema = z.union([
   }),
   z.object({ shareThreads: z.object({ ownerEmail: z.string(), guestEmail: z.string() }) }),
   z.object({
+    host: z.object({
+      email: z.string(),
+      spaceId: z.string().optional(),
+      name: z.string(),
+      description: z.string().default(""),
+      address: z.string(),
+      port: z.number().int(),
+      login: z.string(),
+    }),
+  }),
+  z.object({
     events: z.object({
       email: z.string(),
       title: z.string(),
@@ -316,6 +357,7 @@ export function seedRoutes(seed: Seed) {
       if ("joinSpace" in input) return c.json(await seed.joinSpace(input.joinSpace));
       if ("threads" in input) return c.json(await seed.threads(input.threads));
       if ("shareThreads" in input) return c.json(await seed.shareThreads(input.shareThreads));
+      if ("host" in input) return c.json(await seed.host(input.host));
       if ("events" in input) return c.json(await seed.events(input.events));
       return c.json(await seed.notesThread(input.notesThread));
     })

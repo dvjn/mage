@@ -1,4 +1,4 @@
-// The ChatGPT sign-in: a device code entered at OpenAI from any device; says which connection it
+// The ChatGPT sign-in, as a step of adding a provider: a device code entered at OpenAI from any device; says which connection it
 // made.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,21 +8,18 @@ import { attemptSchema, type ConnectionSummary } from "@/shared/connections.ts";
 import { apiClient } from "@/web/api/api-client";
 import { errorOf } from "@/web/api/api-errors";
 import { CopyButton } from "@/web/components/copy-button";
+import { StepBody, StepFooter } from "@/web/components/step-dialog";
 import { Button } from "@/web/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/web/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/web/components/ui/field";
 import { useCancelCodexSignIn, useStartCodexSignIn } from "@/web/models/mutations";
 import { connectionsQuery, modelsQuery } from "@/web/models/queries";
 
 export function CodexSignIn({
   onConnected,
+  onBack,
 }: {
   onConnected: (connection: ConnectionSummary) => void;
+  onBack: () => void;
 }) {
   const queryClient = useQueryClient();
   const [device, setDevice] = useState<{ attemptId: string; userCode: string; url: string }>();
@@ -68,15 +65,16 @@ export function CodexSignIn({
     });
   }
 
-  function cancelDevice() {
-    if (!device) return reset();
-    cancel.mutate(device.attemptId, { onSettled: reset });
+  // Going back ends a code still waiting.
+  function back() {
+    if (!device) return onBack();
+    cancel.mutate(device.attemptId, { onSettled: onBack });
   }
 
   return (
-    <div>
-      {waiting ? (
-        <FieldGroup>
+    <>
+      <StepBody>
+        {waiting ? (
           <Field>
             <FieldLabel>Your code</FieldLabel>
             <div className="flex items-center gap-2">
@@ -93,23 +91,23 @@ export function CodexSignIn({
               , sign in and enter this code. This page updates once you approve.
             </FieldDescription>
           </Field>
-          <Field>
-            <Button variant="outline" onClick={cancelDevice}>
-              Cancel
-            </Button>
-          </Field>
-        </FieldGroup>
-      ) : (
-        <FieldGroup>
+        ) : (
           <Field>
             <Button onClick={startDevice}>Get a code</Button>
             <FieldDescription>
               Enter a code at OpenAI from any device. Works wherever Mage runs.
             </FieldDescription>
           </Field>
-        </FieldGroup>
-      )}
-      <FieldError className="mt-4">{shownError}</FieldError>
-    </div>
+        )}
+        <FieldError>{shownError}</FieldError>
+      </StepBody>
+      <StepFooter
+        left={
+          <Button type="button" variant="outline" disabled={cancel.isPending} onClick={back}>
+            Back
+          </Button>
+        }
+      />
+    </>
   );
 }

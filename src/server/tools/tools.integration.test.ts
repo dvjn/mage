@@ -1466,7 +1466,10 @@ describe("tool settings", () => {
       approvers: [],
     });
     expect(noApprover.status).toBe(400);
-    expect(await noApprover.json()).toEqual({ error: "Pick at least one approver" });
+    expect(await noApprover.json()).toEqual({
+      error: "Pick at least one approver",
+      field: "approvers",
+    });
     expect(
       (
         await api("POST", "/org/tool-policies", ada.cookie, {

@@ -1,6 +1,6 @@
 // The server's own scripts for working on files in a workspace, and what it makes of what they
 // print. Each takes what it works on as arguments, never in its text; a path may start with `~`,
-// and a relative one is from the user's home.
+// and a relative one is from the workspace's folder, where each starts.
 
 // Exit codes the scripts give for what is not there or not allowed.
 const MISSING = 3;
@@ -78,7 +78,7 @@ export const WRITE_SCRIPT = [
 // ignore case, limit.
 export const SEARCH_SCRIPT = [
   PATH_FROM_FIRST,
-  `[ -n "$1" ] || p=$HOME`,
+  `[ -n "$1" ] || p=$PWD`,
   `n=$(( $5 + 1 ))`,
   `if [ -n "$2" ]; then`,
   `  if command -v rg >/dev/null 2>&1; then`,

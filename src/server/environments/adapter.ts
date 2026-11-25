@@ -1,6 +1,7 @@
-// How the server works on a machine an org or a space added: checking it can log in, making a
-// thread's Unix user and deleting it, and running a command or one of the server's own scripts as
-// that user. One adapter per kind of machine.
+// How the server works on a machine an org or a space added: reaching it, checking it can log
+// in and run what the tools need, making a thread's workspace folder and deleting it with what it
+// runs, and running a command or one of the server's own scripts there, as the login user. One
+// adapter per kind of machine.
 
 export interface HostTarget {
   address: string;
@@ -10,6 +11,12 @@ export interface HostTarget {
   privateKey: string;
   // `<type> <base64>`; null until the first connection pins it.
   hostKey: string | null;
+}
+
+// A thread's workspace on a host: its id marks what it runs, and its folder is where it works.
+export interface WorkspaceAt {
+  id: string;
+  path: string;
 }
 
 export interface ExecResult {
@@ -25,27 +32,32 @@ export type CheckResult =
   | { ok: true; hostKey: string }
   | { ok: false; error: string; hostKey?: string };
 
+// The host key a machine answered with, before any login.
+export type ReachResult = { ok: true; hostKey: string } | { ok: false; error: string };
+
 export interface EnvironmentAdapter {
+  // Reaches the machine and reads its host key without logging in.
+  reach(address: string, port: number): Promise<ReachResult>;
   check(target: HostTarget): Promise<CheckResult>;
   // Logs in once with the login user's password and adds the public key to what it authorizes
   // when not there already. The password is used for that login alone.
   installKey(target: HostTarget, publicKey: string, password: string): Promise<CheckResult>;
-  // Idempotent: makes the user and its private home when missing.
-  ensureUser(target: HostTarget, username: string): Promise<{ home: string }>;
+  // Idempotent: makes the workspace's private folder when missing.
+  ensureWorkspace(target: HostTarget, id: string): Promise<{ path: string }>;
   exec(
     target: HostTarget,
-    as: string,
+    workspace: WorkspaceAt,
     command: string,
     opts: { timeoutMs: number; signal?: AbortSignal; onOutput?(text: string): void },
   ): Promise<ExecResult>;
-  // Idempotent: ends what the user runs, removes what it left in shared temp directories, then
-  // the user and its home. A user that is not there is done.
-  destroyUser(target: HostTarget, username: string): Promise<void>;
-  // The server's own fixed script as the user, in its home: no login shell, nothing ended around
-  // it, its arguments passed as words, stdout kept apart from stderr up to a limit.
+  // Idempotent: ends what the workspace runs, then deletes its folder. One whose folder is not
+  // there is done.
+  destroyWorkspace(target: HostTarget, id: string): Promise<void>;
+  // The server's own fixed script in the workspace's folder: no login shell, its arguments passed
+  // as words, stdout kept apart from stderr up to a limit.
   script(
     target: HostTarget,
-    as: string,
+    workspace: WorkspaceAt,
     script: string,
     opts: {
       args?: readonly string[];

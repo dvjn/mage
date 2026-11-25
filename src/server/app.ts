@@ -235,7 +235,14 @@ export function createApp(options: AppOptions): App {
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
     if (err instanceof ServiceError) {
-      return c.json({ error: err.message, ...(err.reason && { reason: err.reason }) }, err.status);
+      return c.json(
+        {
+          error: err.message,
+          ...(err.reason && { reason: err.reason }),
+          ...(err.field && { field: err.field }),
+        },
+        err.status,
+      );
     }
     if (err instanceof ConnectionError) return c.json({ error: err.message }, err.status);
     logger.error({ reqId: c.var.requestId, err }, "unhandled error");

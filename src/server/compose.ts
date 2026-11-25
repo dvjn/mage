@@ -57,7 +57,7 @@ import type { RunTraces } from "@/server/kernel/tracing.ts";
 import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
 import { createEnvironments } from "@/server/environments/service.ts";
 import { createSshAdapter, generateKeypair } from "@/server/environments/ssh.ts";
-import { createEnvironmentStore } from "@/server/environments/store.ts";
+import { createEnvironmentStore, type EnvironmentStore } from "@/server/environments/store.ts";
 import { createMcpClient, mcpOAuthClientAt } from "@/server/mcp/client.ts";
 import { createMcpServers } from "@/server/mcp/service.ts";
 import { createMcpCredentialStore, createMcpServerStore } from "@/server/mcp/store.ts";
@@ -143,6 +143,8 @@ export interface SeedDeps {
   log: ThreadLog;
   queue: Pick<Queue, "fromLog">;
   calls: Pick<Calls, "fromLog">;
+  hosts: Pick<EnvironmentStore, "create">;
+  hostKeypairs: () => { privateKey: string; publicKey: string };
 }
 
 export interface ComposeDeps {
@@ -385,21 +387,30 @@ export function compose(deps: ComposeDeps) {
     signals,
   });
   const hostAdapter = ports.environments ?? createSshAdapter();
+  const environmentStore = createEnvironmentStore(db, cipher);
+  const hostKeypairs = ports.hostKeypairs ?? generateKeypair;
   const environments = createEnvironments({
-    store: createEnvironmentStore(db, cipher),
+    store: environmentStore,
     spaces,
     queue,
     transact: sync.transact,
     // Each call to a host goes across the network.
     adapter: {
+      reach: sync.outside("host reach", hostAdapter.reach.bind(hostAdapter)),
       check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
       installKey: sync.outside("host key", hostAdapter.installKey.bind(hostAdapter)),
-      ensureUser: sync.outside("host user", hostAdapter.ensureUser.bind(hostAdapter)),
-      destroyUser: sync.outside("host user", hostAdapter.destroyUser.bind(hostAdapter)),
+      ensureWorkspace: sync.outside(
+        "host workspace",
+        hostAdapter.ensureWorkspace.bind(hostAdapter),
+      ),
+      destroyWorkspace: sync.outside(
+        "host workspace",
+        hostAdapter.destroyWorkspace.bind(hostAdapter),
+      ),
       exec: sync.outside("host command", hostAdapter.exec.bind(hostAdapter)),
       script: sync.outside("host file", hostAdapter.script.bind(hostAdapter)),
     },
-    generateKeypair: ports.hostKeypairs ?? generateKeypair,
+    generateKeypair: hostKeypairs,
     ...(options.now && { now: options.now }),
   });
   const watches = createWatchStore(db);
@@ -880,6 +891,8 @@ export function compose(deps: ComposeDeps) {
         log,
         queue,
         calls,
+        hosts: environmentStore,
+        hostKeypairs,
       }),
     }),
     webRoot: deps.webRoot,

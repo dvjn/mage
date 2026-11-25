@@ -2,7 +2,7 @@
 // error; for one the reader manages, a menu to check it again, install its key with a password,
 // copy its public key, or remove it.
 
-import { Building2Icon, CopyIcon, KeyRoundIcon, PlugZapIcon, Trash2Icon } from "lucide-react";
+import { Building2Icon, CopyIcon, KeyRoundIcon, PlugIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import type { EnvironmentHost } from "@/shared/environments.ts";
@@ -77,7 +77,7 @@ export function HostRow({
         }
       >
         <DropdownMenuItem onClick={() => check.mutate(host.id)}>
-          <PlugZapIcon />
+          <PlugIcon />
           Check connection
         </DropdownMenuItem>
         {host.canInstallKey && (

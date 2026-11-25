@@ -3,7 +3,14 @@ import { ulid } from "ulid";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import { eventually, world, type World } from "@/server/testing/contract.ts";
-import { fakeHosts, host, keypairs } from "@/server/testing/hosts.ts";
+import {
+  addHost as added,
+  fakeHosts,
+  folderOf,
+  host,
+  keypairs,
+  seedHost,
+} from "@/server/testing/hosts.ts";
 import {
   TEST_SSH_PRIVATE_KEY,
   TEST_SSH_PUBLIC_KEY,
@@ -17,7 +24,8 @@ import type { EnvironmentHost } from "@/shared/environments.ts";
 
 import type { ToolContext } from "@/server/tools/registry.ts";
 
-import { usernameFor } from "./command.ts";
+import type { WorkspaceAt } from "./adapter.ts";
+import { WORKSPACE_MARK } from "./command.ts";
 import { SEARCH_SCRIPT, WHOLE_SCRIPT, WRITE_SCRIPT } from "./files.ts";
 import { threadWorkspace } from "./schema.ts";
 import {
@@ -35,16 +43,15 @@ import {
 async function hostsWorld() {
   const fake = fakeHosts();
   const w = await world({}, { hosts: { adapter: fake.adapter, keypairs } });
+  // Added as the dialog adds it, ready; or saved never checked, as hosts were before.
   async function addHost(
-    body: object,
+    fields: ReturnType<typeof host>,
     path = "/org/environment-hosts",
     checked = true,
-  ): Promise<EnvironmentHost> {
-    const added = await w.json<EnvironmentHost>(await w.api("POST", path, w.ada.cookie, body));
-    if (!checked) return added;
-    return w.json<EnvironmentHost>(
-      await w.api("POST", `/environment-hosts/${added.id}/check`, w.ada.cookie),
-    );
+  ): Promise<{ id: string }> {
+    if (checked) return w.json<EnvironmentHost>(await added(w.api, w.ada.cookie, fields, path));
+    const spaceId = /^\/spaces\/([^/]+)\//.exec(path)?.[1];
+    return seedHost(w.app, "ada@example.com", fields, spaceId);
   }
   return { ...w, fake, addHost };
 }
@@ -88,7 +95,7 @@ async function agentCalls(
 describe("the agent's workspace", () => {
   it("is offered only where the space has a ready host", async () => {
     const w = await hostsWorld();
-    await w.addHost(host("closed", "admin", 1));
+    await w.addHost(host("closed", "admin", 1), "/org/environment-hosts", false);
     await w.post(w.ada, "Anything to work on?");
     expect((await w.answers(w.threadId, "No.")).tools).not.toContain(OPEN_WORKSPACE);
     await w.settled();
@@ -149,8 +156,7 @@ describe("the agent's workspace", () => {
       ok: true,
       value: {
         host: "build",
-        user: expect.stringMatching(/^ws-[0-9a-z]{26}$/),
-        home: expect.stringMatching(/^\/home\/ws-/),
+        path: expect.stringMatching(/^\/home\/admin\/agent-workspaces\/[0-9a-z]{26}$/),
       },
     });
     expect(again).toEqual(first);
@@ -159,12 +165,12 @@ describe("the agent's workspace", () => {
       ok: false,
       error: "This thread's workspace is on build; a thread has one workspace.",
     });
-    const user = first!.value!.user as string;
+    const path = first!.value!.path as string;
     expect(ran).toEqual({
       ok: true,
-      value: { exit_code: 3, output: `${user}\n`, cut: false, timed_out: false },
+      value: { exit_code: 3, output: `${path}\n`, cut: false, timed_out: false },
     });
-    expect(w.fake.state.ran).toEqual([{ as: user, command: "whoami\necho more" }]);
+    expect(w.fake.state.ran).toEqual([{ path, command: "whoami\necho more" }]);
 
     const rows = (await w.detail()).rows.filter((row) => row.kind === "tool");
     const shells = rows.filter((row) => (row as { toolId?: string }).toolId === SHELL);
@@ -178,8 +184,8 @@ describe("the agent's workspace", () => {
 // Files in the stand-in hosts, as the file scripts would find and print them.
 function fakeFiles(fake: ReturnType<typeof fakeHosts>) {
   const files = new Map<string, string>();
-  fake.state.onScript = (as, script, args, stdin) => {
-    const path = args[0]!.startsWith("/") ? args[0]! : `/home/${as}/${args[0]}`;
+  fake.state.onScript = (at, script, args, stdin) => {
+    const path = args[0]!.startsWith("/") ? args[0]! : `${at.path}/${args[0]}`;
     if (script === WRITE_SCRIPT) {
       const made = !files.has(path);
       files.set(path, stdin!.toString());
@@ -215,8 +221,8 @@ describe("files in the agent's workspace", () => {
       [SEARCH_FILES, { pattern: "there" }],
       [SHELL, { command: "cat note.txt" }],
     );
-    const { user } = opened!.value as { user: string };
-    const path = `/home/${user}/note.txt`;
+    const { path: folder } = opened!.value as { path: string };
+    const path = `${folder}/note.txt`;
     expect(wrote).toEqual({ ok: true, value: { path, bytes: 12, created: true } });
     expect(edited).toEqual({ ok: true, value: { path, replacements: 1 } });
     expect(files.get(path)).toBe("hello there\n");
@@ -238,7 +244,7 @@ describe("files in the agent's workspace", () => {
       [SEARCH_FILES, false],
       [SHELL, true],
     ]);
-    expect(w.fake.state.scripts.every((script) => script.as === user)).toBe(true);
+    expect(w.fake.state.scripts.every((script) => script.path === folder)).toBe(true);
   });
 
   it("are refused with no workspace open, and an edit that finds nothing changes nothing", async () => {
@@ -294,7 +300,7 @@ async function workspaceRows(w: World) {
   return w.db
     .select({
       threadId: threadWorkspace.threadId,
-      username: threadWorkspace.username,
+      path: threadWorkspace.path,
       status: threadWorkspace.status,
     })
     .from(threadWorkspace)
@@ -302,7 +308,7 @@ async function workspaceRows(w: World) {
 }
 
 describe("cleaning up the agent's workspace", () => {
-  it("asks, then deletes the user and the workspace; opening again gives a new one", async () => {
+  it("asks, then deletes the folder and the workspace; opening again gives a new one", async () => {
     const w = await hostsWorld();
     await w.addHost(host("build"));
     await w.post(w.ada, "Clean up");
@@ -313,15 +319,13 @@ describe("cleaning up the agent's workspace", () => {
       [SHELL, { command: "ls" }],
       [OPEN_WORKSPACE, { host: "build" }],
     );
-    const { user } = opened!.value as { user: string };
-    expect(cleaned).toEqual({ ok: true, value: { host: "build", user } });
+    const { path } = opened!.value as { path: string };
+    expect(cleaned).toEqual({ ok: true, value: { host: "build", path } });
     expect(shell).toMatchObject({ ok: false, error: expect.stringMatching(/open one first/) });
-    const next = (again!.value as { user: string }).user;
-    expect(next).not.toBe(user);
-    expect([...w.fake.state.users]).toEqual([next]);
-    expect(await workspaceRows(w)).toEqual([
-      { threadId: w.threadId, username: next, status: "open" },
-    ]);
+    const next = (again!.value as { path: string }).path;
+    expect(next).not.toBe(path);
+    expect([...w.fake.state.workspaces]).toEqual([next]);
+    expect(await workspaceRows(w)).toEqual([{ threadId: w.threadId, path: next, status: "open" }]);
     const decided = (await calls(w)).filter((row) => row.decision).map((row) => row.toolId);
     expect(decided).toEqual([CLEAN_UP, SHELL]);
   });
@@ -331,7 +335,7 @@ describe("cleaning up the agent's workspace", () => {
     await w.addHost(host("build"));
     await w.post(w.ada, "Clean up");
     const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
-    const { user } = opened!.value as { user: string };
+    const { path } = opened!.value as { path: string };
     w.fake.state.down = true;
     await w.post(w.ada, "Clean up now");
     const [pending] = await agentCalls(w, [CLEAN_UP, {}]);
@@ -339,15 +343,15 @@ describe("cleaning up the agent's workspace", () => {
       ok: false,
       error: "The host did not answer; it will be cleaned up when the host answers.",
     });
-    expect(await workspaceRows(w)).toMatchObject([{ username: user, status: "closing" }]);
+    expect(await workspaceRows(w)).toMatchObject([{ path, status: "closing" }]);
 
     // Not tried again until a while after the host last failed to answer.
     w.fake.state.down = false;
     expect(await w.environments.sweep()).toBe(0);
-    expect(w.fake.state.users.has(user)).toBe(true);
+    expect(w.fake.state.workspaces.has(path)).toBe(true);
     w.clock.now = new Date(w.clock.now.getTime() + 11 * 60 * 1000);
     expect(await w.environments.sweep()).toBe(1);
-    expect(w.fake.state.users.has(user)).toBe(false);
+    expect(w.fake.state.workspaces.has(path)).toBe(false);
     expect(await workspaceRows(w)).toEqual([]);
   });
 
@@ -356,7 +360,7 @@ describe("cleaning up the agent's workspace", () => {
     await w.addHost(host("build"));
     await w.post(w.ada, "Open it");
     const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
-    const { user } = opened!.value as { user: string };
+    const { path } = opened!.value as { path: string };
 
     const other = await w.json<{ id: string }>(
       await w.api("POST", "/spaces", w.ada.cookie, { name: "Other" }),
@@ -370,12 +374,13 @@ describe("cleaning up the agent's workspace", () => {
       .select({ hostId: threadWorkspace.hostId })
       .from(threadWorkspace)
       .limit(1);
-    w.fake.state.users.add("ws-elsewhere");
+    const elsewhere = folderOf("admin", "elsewhere");
+    w.fake.state.workspaces.add(elsewhere);
     await w.db.insert(threadWorkspace).values({
       id: "elsewhere",
       threadId: there.id,
       hostId: first!.hostId,
-      username: "ws-elsewhere",
+      path: elsewhere,
       status: "open",
     });
 
@@ -384,8 +389,8 @@ describe("cleaning up the agent's workspace", () => {
     await w.db.delete(space).where(eq(space.id, other.id));
     expect((await workspaceRows(w)).map((row) => row.threadId)).toEqual([null, null]);
     expect(await w.environments.sweep()).toBe(2);
-    expect(w.fake.state.users.has(user)).toBe(false);
-    expect(w.fake.state.users.has("ws-elsewhere")).toBe(false);
+    expect(w.fake.state.workspaces.has(path)).toBe(false);
+    expect(w.fake.state.workspaces.has(elsewhere)).toBe(false);
     expect(await workspaceRows(w)).toEqual([]);
   });
 });
@@ -395,14 +400,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the workspace sweep", () => {
     const w = await hostsWorld();
     const { id: hostId } = await w.addHost(host("build"));
     const orphans = async (count: number) => {
-      const ids = Array.from({ length: count }, (_, index) => `${count}-${index}`);
-      for (const id of ids) w.fake.state.users.add(`ws-${id}`);
+      const ids = Array.from({ length: count }, (_, index) => `n${count}x${index}`);
+      for (const id of ids) w.fake.state.workspaces.add(folderOf("admin", id));
       await w.db.insert(threadWorkspace).values(
         ids.map((id) => ({
           id,
           threadId: null,
           hostId,
-          username: `ws-${id}`,
+          path: folderOf("admin", id),
           status: "open" as const,
         })),
       );
@@ -428,7 +433,7 @@ async function openWorld() {
   const lab = await w.addHost(host("lab"), `/spaces/${w.spaceId}/environment-hosts`);
   await w.post(w.ada, "Open it");
   const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
-  const { user } = opened!.value as { user: string };
+  const { path } = opened!.value as { path: string };
   const [row] = await w.db.select({ id: threadWorkspace.id }).from(threadWorkspace);
   // Another thread of the space, and a workspace of it on a host.
   async function otherWorkspace(hostId: string, spaceId = w.spaceId, who = w.ada) {
@@ -438,18 +443,18 @@ async function openWorld() {
     await w.answers(made.id, "Hello.");
     await w.settled();
     const id = ulid();
-    w.fake.state.users.add(`ws-${id}`);
+    w.fake.state.workspaces.add(folderOf("admin", id));
     await w.db.insert(threadWorkspace).values({
       id,
       threadId: made.id,
       hostId,
-      username: `ws-${id}`,
+      path: folderOf("admin", id),
       status: "open",
       openedAt: new Date(),
     });
     return { id, threadId: made.id };
   }
-  return { ...w, build, lab, user, workspaceId: row!.id, otherWorkspace };
+  return { ...w, build, lab, path, workspaceId: row!.id, otherWorkspace };
 }
 
 describe("open workspaces in settings", () => {
@@ -495,11 +500,11 @@ describe("open workspaces in settings", () => {
     expect(org.items.find((item) => item.id === w.workspaceId)?.thread).not.toBeNull();
   });
 
-  it("close: the user and the workspace go, the thread is told, and the agent may open anew", async () => {
+  it("close: the folder and the workspace go, the thread is told, and the agent may open anew", async () => {
     const w = await openWorld();
     const closed = await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.ada.cookie);
     expect(await w.json(closed)).toEqual({ status: "closed" });
-    expect(w.fake.state.users.has(w.user)).toBe(false);
+    expect(w.fake.state.workspaces.has(w.path)).toBe(false);
     expect(await workspaceRows(w)).toEqual([]);
     const org = await w.json<Listed>(await w.api("GET", "/org/thread-workspaces", w.ada.cookie));
     expect(org.items).toEqual([]);
@@ -507,7 +512,7 @@ describe("open workspaces in settings", () => {
     await w.post(w.ada, "Run it");
     const { call } = await w.asks(w.threadId, [READ_FILE, { path: "notes" }]);
     expect(JSON.stringify(call.request.messages)).toMatch(
-      /Ada Lovelace [^"]*closed this thread's workspace on build; its user and files are deleted/,
+      /Ada Lovelace [^"]*closed this thread's workspace on build; its folder and files are deleted/,
     );
     expect(lastResult(await w.answers(w.threadId, "Opening again."))).toMatchObject({
       ok: false,
@@ -516,7 +521,7 @@ describe("open workspaces in settings", () => {
     await w.settled();
     await w.post(w.ada, "Open it again");
     const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
-    expect((opened!.value as { user: string }).user).not.toBe(w.user);
+    expect((opened!.value as { path: string }).path).not.toBe(w.path);
   });
 
   it("show an owner managing a space without a role in it no thread on its page", async () => {
@@ -527,7 +532,7 @@ describe("open workspaces in settings", () => {
       await w.api("POST", "/spaces", w.grace.cookie, { name: "Grace's" }, w.ada.orgId),
     );
     const lab = await w.json<EnvironmentHost>(
-      await w.api("POST", `/spaces/${theirs.id}/environment-hosts`, w.ada.cookie, host("glab")),
+      await added(w.api, w.ada.cookie, host("glab"), `/spaces/${theirs.id}/environment-hosts`),
     );
     const there = await w.otherWorkspace(lab.id, theirs.id, w.grace);
     const page = await w.json<Listed>(
@@ -552,7 +557,7 @@ describe("open workspaces in settings", () => {
       w.json<{ status: string }>(
         await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.ada.cookie),
       );
-    // Each holds at deleting the user until all three got that far.
+    // Each holds at deleting the folder until all three got that far.
     let release!: () => void;
     w.fake.state.deletesWait = new Promise((resolve) => (release = resolve));
     const first = close();
@@ -572,7 +577,7 @@ describe("open workspaces in settings", () => {
       { status: "closed" },
       1,
     ]);
-    expect(w.fake.state.users.has(w.user)).toBe(false);
+    expect(w.fake.state.workspaces.has(w.path)).toBe(false);
     expect(await workspaceRows(w)).toEqual([]);
     const notices = (await w.detail()).rows.filter(
       (row) => row.kind === "notice" && row.text.includes("closed this thread's workspace"),
@@ -595,7 +600,7 @@ describe("open workspaces in settings", () => {
     w.fake.state.down = false;
     w.clock.now = new Date(w.clock.now.getTime() + 11 * 60 * 1000);
     expect(await w.environments.sweep()).toBe(1);
-    expect(w.fake.state.users.has(w.user)).toBe(false);
+    expect(w.fake.state.workspaces.has(w.path)).toBe(false);
   });
 });
 
@@ -646,15 +651,15 @@ describe("the agent's workspace on a host that is not ready", () => {
     expect(w.fake.state.ran).toEqual([]);
   });
 
-  it("leaves the thread free to open elsewhere when its user could not be made", async () => {
+  it("leaves the thread free to open elsewhere when its folder could not be made", async () => {
     const w = await hostsWorld();
     await w.addHost(host("build"));
     await w.addHost(host("other"));
-    w.fake.state.failUsers = true;
+    w.fake.state.failWorkspaces = true;
     await w.post(w.ada, "Open it");
     const [failed] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
-    expect(failed).toMatchObject({ ok: false, error: "The user could not be made" });
-    w.fake.state.failUsers = false;
+    expect(failed).toMatchObject({ ok: false, error: "The workspace could not be made" });
+    w.fake.state.failWorkspaces = false;
     await w.post(w.ada, "Try the other");
     const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "other" }]);
     expect(opened).toMatchObject({ ok: true, value: { host: "other" } });
@@ -672,44 +677,48 @@ async function sshdWorld() {
       },
     },
   );
-  const added = await w.json<EnvironmentHost>(
-    await w.api("POST", "/org/environment-hosts", w.ada.cookie, {
+  const sshd = await w.json<EnvironmentHost>(
+    await added(w.api, w.ada.cookie, {
       name: "sshd",
+      description: "",
       address: url.hostname,
       port: Number(url.port || 22),
       login: url.username,
     }),
   );
-  const checked = await w.json<EnvironmentHost>(
-    await w.api("POST", `/environment-hosts/${added.id}/check`, w.ada.cookie),
-  );
-  expect(checked).toMatchObject({ status: "ready", error: null });
+  expect(sshd).toMatchObject({ status: "ready", error: null });
   return w;
 }
 
-// What a command shows on the local sshd, run as a workspace user of its own, deleted once the
-// file's tests are done.
+// What a command shows on the local sshd, run in a workspace of its own, deleted once the file's
+// tests are done; a call there ends only what that workspace runs.
 const ssh = testSshAdapter();
 afterAll(async () => ssh.removeMade());
-let looker: string | undefined;
+let looker: WorkspaceAt | undefined;
 async function lookOnSshd(command: string) {
   if (!looker) {
-    looker = usernameFor(ulid());
-    await ssh.ensureUser(testHost(), looker);
+    const id = ulid();
+    looker = { id, path: (await ssh.ensureWorkspace(testHost(), id)).path };
   }
   return ssh.exec(testHost(), looker, command, { timeoutMs: 10_000 });
 }
 
-const onSshd = async (user: string) => (await lookOnSshd(`id ${user}`)).exitCode === 0;
-const onSshdRunning = async (user: string) =>
-  (await lookOnSshd(`pgrep -u ${user} sleep`)).exitCode === 0;
+const onSshd = async (path: string) => (await lookOnSshd(`test -e ${path}`)).exitCode === 0;
+// Whether the workspace still runs anything.
+const onSshdRunning = async (id: string) =>
+  (
+    await lookOnSshd(
+      `grep -lzxF -- ${WORKSPACE_MARK}=${id.toLowerCase()} /proc/[0-9]*/environ 2>/dev/null | grep -q .`,
+    )
+  ).exitCode === 0;
 
 describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
   it("closed by a manager ends the command running in it", async () => {
     const w = await sshdWorld();
     await w.post(w.ada, "Sleep there");
     const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "sshd" }]);
-    const { user } = opened!.value as { user: string };
+    const { path } = opened!.value as { path: string };
+    const [row] = await w.db.select({ id: threadWorkspace.id }).from(threadWorkspace);
     await w.post(w.ada, "Now sleep");
     const { ids } = await w.asks(w.threadId, [SHELL, { command: "echo started; sleep 300" }]);
     await eventually(
@@ -721,20 +730,20 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
     );
     expect(await w.decide(w.ada, ids[0]!, true)).toBe(200);
     await eventually(
-      async () => onSshdRunning(user),
+      async () => onSshdRunning(row!.id),
       (running) => running,
     );
-    const [row] = await w.db.select({ id: threadWorkspace.id }).from(threadWorkspace);
     const closed = await w.api("POST", `/thread-workspaces/${row!.id}/close`, w.ada.cookie);
     expect(await w.json(closed)).toEqual({ status: "closed" });
     expect(lastResult(await w.answers(w.threadId, "Closed."))).toEqual({
       ok: false,
       error: "The workspace was closed while this ran.",
     });
-    expect(await onSshd(user)).toBe(false);
+    expect(await onSshd(path)).toBe(false);
+    expect(await onSshdRunning(row!.id)).toBe(false);
   }, 60_000);
 
-  it("is checked ready, and the agent opens a workspace there and runs a command as its user", async () => {
+  it("is checked ready, and the agent opens a workspace there and runs a command in its folder", async () => {
     const w = await sshdWorld();
 
     await w.post(w.ada, "Who are you there?");
@@ -744,16 +753,18 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
       [SHELL, { command: "whoami && pwd" }],
       [WRITE_FILE, { path: "src/app.ts", content: "export const greeting = 'hi';\n" }],
       [EDIT_FILE, { path: "src/app.ts", old_string: "'hi'", new_string: "'hello'" }],
-      [READ_FILE, { path: "~/src/app.ts" }],
+      [READ_FILE, { path: "src/app.ts" }],
       [SEARCH_FILES, { pattern: "greet", glob: "*.ts" }],
       [CLEAN_UP, {}],
     );
-    const { user, home } = opened!.value as { user: string; home: string };
+    const { path: folder } = opened!.value as { path: string };
+    const login = new URL(process.env.TEST_SSH_URL!).username;
+    expect(folder).toMatch(new RegExp(`^/home/${login}/agent-workspaces/[0-9a-z]{26}$`));
     expect(ran).toEqual({
       ok: true,
-      value: { exit_code: 0, output: `${user}\n${home}\n`, cut: false, timed_out: false },
+      value: { exit_code: 0, output: `${login}\n${folder}\n`, cut: false, timed_out: false },
     });
-    const path = `${home}/src/app.ts`;
+    const path = `${folder}/src/app.ts`;
     expect(wrote).toEqual({ ok: true, value: { path, bytes: 30, created: true } });
     expect(edited).toEqual({ ok: true, value: { path, replacements: 1 } });
     expect(read).toMatchObject({
@@ -768,7 +779,7 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
         truncated: false,
       },
     });
-    expect(cleaned).toEqual({ ok: true, value: { host: "sshd", user } });
-    expect(await onSshd(user)).toBe(false);
+    expect(cleaned).toEqual({ ok: true, value: { host: "sshd", path: folder } });
+    expect(await onSshd(folder)).toBe(false);
   }, 60_000);
 });

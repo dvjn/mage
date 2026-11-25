@@ -1,10 +1,11 @@
 // The agent's tools for working on a host: listing the hosts its space may use, opening the
-// thread's workspace on one (a Unix user of the thread's own and its private home), running a
-// command there as that user, and reading, writing, editing and searching its files. A thread has
-// one workspace, on one host, until it is cleaned up. Commands, writes, edits and cleaning up ask
-// for approval until the org sets a policy; listing, opening, reading and searching do not. What a
-// call does on the host waits for the workspace's calls before it, since a command ends whatever
-// the user still runs.
+// thread's workspace on one (a private folder of the thread's own in the login user's home),
+// running a command there as that user, and reading, writing, editing and searching files. The
+// agent is told to work in the folder; nothing stops it going further, as it works with the login
+// user's own tools, repos and keys. A thread has one workspace, on one host, until it is cleaned
+// up. Commands, writes, edits and cleaning up ask for approval until the org sets a policy;
+// listing, opening, reading and searching do not. What a call does on the host waits for the
+// workspace's calls before it, since a call ends whatever the workspace still runs.
 
 import { ulid } from "ulid";
 import * as z from "zod";
@@ -12,9 +13,13 @@ import * as z from "zod";
 import type { Serial } from "@/server/kernel/async.ts";
 import type { ToolContext, Toolset, ToolSpec, UseTest } from "@/server/tools/registry.ts";
 
-import { type EnvironmentAdapter, HostError, type HostTarget } from "./adapter.ts";
+import {
+  type EnvironmentAdapter,
+  HostError,
+  type HostTarget,
+  type WorkspaceAt,
+} from "./adapter.ts";
 import type { Closer } from "./closing.ts";
-import { usernameFor } from "./command.ts";
 import {
   FILE_LIMIT,
   READ_LINES,
@@ -53,7 +58,7 @@ const MAX_MATCHES = 1000;
 const CLOSED_WHILE_RUNNING = "The workspace was closed while this ran.";
 
 interface At {
-  workspace: WorkspaceRow;
+  workspace: WorkspaceRow & WorkspaceAt;
   target: HostTarget;
 }
 
@@ -99,7 +104,10 @@ export function workspaceToolset(options: {
     if (workspace.hostStatus !== "ready") {
       throw new ToolRefusal(`${workspace.hostName} is not ready; its last check failed.`);
     }
-    return { workspace, target: (await store.targetOf(workspace.hostId))! };
+    return {
+      workspace: { ...workspace, path: workspace.path! },
+      target: (await store.targetOf(workspace.hostId))!,
+    };
   }
 
   // The work on the thread's open workspace, once the workspace's calls before it are done. Work
@@ -119,14 +127,14 @@ export function workspaceToolset(options: {
     });
   }
 
-  // One of the file scripts as the workspace's user; one the host stopped for its time is refused.
+  // One of the file scripts in the workspace; one the host stopped for its time is refused.
   async function scripted(
     { workspace, target }: At,
     ctx: ToolContext,
     script: string,
     opts: { args: string[]; stdin?: Buffer; maxStdout: number; timeoutMs: number },
   ) {
-    const result = await adapter.script(target, workspace.username, script, {
+    const result = await adapter.script(target, workspace, script, {
       ...opts,
       ...(ctx.signal && { signal: ctx.signal }),
     });
@@ -176,7 +184,7 @@ export function workspaceToolset(options: {
     title: "Open workspace",
     annotations: { readOnlyHint: false, idempotentHint: true },
     description:
-      "Open this thread's workspace on a host: a Unix user of the thread's own with a private home, which commands run as. Opening it again gives the same one. A thread has one workspace. Returns the host, the user and the home.",
+      "Open this thread's workspace on a host: a private folder of the thread's own in the home of the host's login user. Commands and file tools run as that user and start in the folder; work inside it. Opening it again gives the same one. A thread has one workspace. Returns the host and the folder's path.",
     input: z.object({
       host: z.string().trim().min(1).meta({ title: "Host", description: "The host's name" }),
     }),
@@ -212,24 +220,19 @@ export function workspaceToolset(options: {
           );
         }
         const id = ulid();
-        const workspace = await store.openingOn({
-          id,
-          threadId: ctx.threadId,
-          hostId: host.id,
-          username: usernameFor(id),
-        });
-        let home = workspace.home;
-        if (workspace.status !== "open" || !home) {
+        const workspace = await store.openingOn({ id, threadId: ctx.threadId, hostId: host.id });
+        let path = workspace.path;
+        if (workspace.status !== "open" || !path) {
           const target = (await store.targetOf(host.id))!;
           try {
-            home = (await adapter.ensureUser(target, workspace.username)).home;
+            path = (await adapter.ensureWorkspace(target, workspace.id)).path;
           } catch (err) {
             await store.abandon(workspace.id);
             throw err;
           }
-          await store.opened(workspace.id, home, now());
+          await store.opened(workspace.id, path, now());
         }
-        return { host: host.name, user: workspace.username, home };
+        return { host: host.name, path };
       });
     },
   };
@@ -238,7 +241,7 @@ export function workspaceToolset(options: {
     name: SHELL,
     title: "Run command",
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: `Run a bash command in this thread's workspace, as its user, in its home, under a login shell. Open the workspace first. Output is stdout and stderr together; long output keeps its start and end. Nothing is left running after the command ends. Returns the exit code, the output, whether it was cut, and whether it timed out.`,
+    description: `Run a bash command in this thread's workspace, as the host's login user, under a login shell, starting in the workspace's folder. Work inside that folder. Open the workspace first. Output is stdout and stderr together; long output keeps its start and end. Nothing it started is left running after the command ends. Returns the exit code, the output, whether it was cut, and whether it timed out.`,
     input: z.object({
       command: z.string().min(1).meta({ title: "Command" }),
       timeout_seconds: z
@@ -258,13 +261,13 @@ export function workspaceToolset(options: {
     summary: (input) => Promise.resolve(input.command.split("\n")[0]!.slice(0, 200)),
     run(input, ctx) {
       return inWorkspace(ctx, async ({ workspace, target }) => {
-        const result = await adapter.exec(target, workspace.username, input.command, {
+        const result = await adapter.exec(target, workspace, input.command, {
           timeoutMs: (input.timeout_seconds ?? DEFAULT_TIMEOUT_SECS) * 1000,
           ...(ctx.signal && { signal: ctx.signal }),
           ...(ctx.live && { onOutput: (text: string) => ctx.live!.output(text) }),
         });
-        // Ended without an exit code: stopped, or killed as its workspace was closed.
-        if (result.exitCode === null && !(await store.isOpen(workspace.id))) {
+        // Its processes were ended, or it was cut off, as its workspace was closed.
+        if (!(await store.isOpen(workspace.id))) {
           throw new ToolRefusal(CLOSED_WHILE_RUNNING);
         }
         return {
@@ -279,14 +282,14 @@ export function workspaceToolset(options: {
 
   const pathInput = z.string().min(1).meta({
     title: "Path",
-    description: "From the workspace's home when relative; ~ and absolute paths work too",
+    description: "From the workspace's folder when relative; ~ and absolute paths work too",
   });
 
   const read: ToolSpec<{ path: string; offset?: number; limit?: number }> = {
     name: READ_FILE,
     title: "Read file",
     annotations: { readOnlyHint: true },
-    description: `Read a text file in this thread's workspace, as its user. Returns its lines numbered from first_line, its total_lines, and whether lines after these are left (truncated). At most ${READ_LINES} lines or 50 KB come back at once, each line cut at 2000 characters; pass offset to read on. Binary files are refused.`,
+    description: `Read a text file in this thread's workspace. Returns its lines numbered from first_line, its total_lines, and whether lines after these are left (truncated). At most ${READ_LINES} lines or 50 KB come back at once, each line cut at 2000 characters; pass offset to read on. Binary files are refused.`,
     input: z.object({
       path: pathInput,
       offset: z
@@ -339,13 +342,13 @@ export function workspaceToolset(options: {
     name: SEARCH_FILES,
     title: "Search files",
     annotations: { readOnlyHint: true },
-    description: `Search files in this thread's workspace, as its user. With a pattern (an extended regular expression), returns the matching lines as path:line:text; with only a glob, the files it matches, newest first. Searches the home when no path is given, and skips .git. Returns at most ${MAX_MATCHES}, ${DEFAULT_MATCHES} when no limit is given, each cut at 500 characters.`,
+    description: `Search files in this thread's workspace. With a pattern (an extended regular expression), returns the matching lines as path:line:text; with only a glob, the files it matches, newest first. Searches the workspace's folder when no path is given, and skips .git. Returns at most ${MAX_MATCHES}, ${DEFAULT_MATCHES} when no limit is given, each cut at 500 characters.`,
     input: z
       .object({
         pattern: z.string().min(1).optional().meta({ title: "Pattern" }),
         path: pathInput.optional().meta({
           title: "Path",
-          description: "A file or directory to search; the home when not given",
+          description: "A file or directory to search; the workspace's folder when not given",
         }),
         glob: z
           .string()
@@ -401,7 +404,7 @@ export function workspaceToolset(options: {
     title: "Write file",
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     description:
-      "Write a file in this thread's workspace, as its user, making its parent directories. An existing file is replaced and keeps its mode. Takes at most 1 MB. Returns the path, the bytes written and whether the file was made.",
+      "Write a file in this thread's workspace, making its parent directories. An existing file is replaced and keeps its mode. Takes at most 1 MB. Returns the path, the bytes written and whether the file was made.",
     input: z.object({
       path: pathInput,
       content: z
@@ -432,7 +435,7 @@ export function workspaceToolset(options: {
     title: "Edit file",
     annotations: { readOnlyHint: false, destructiveHint: true },
     description:
-      "Replace text in a file in this thread's workspace, as its user. old_string must be found exactly once, so include enough of the lines around it, unless replace_all is set. Works on text files up to 1 MB. Returns the path and how many times it replaced.",
+      "Replace text in a file in this thread's workspace. old_string must be found exactly once, so include enough of the lines around it, unless replace_all is set. Works on text files up to 1 MB. Returns the path and how many times it replaced.",
     input: z.object({
       path: pathInput,
       old_string: z.string().min(1).meta({ title: "Old text" }),
@@ -491,7 +494,7 @@ export function workspaceToolset(options: {
     title: "Clean up workspace",
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     description:
-      "Delete this thread's workspace: its user, everything in its home, and whatever it runs. Open one again for a new, empty one. Returns the host and the user.",
+      "Delete this thread's workspace: its folder, everything in it, and whatever it runs. Open one again for a new, empty one. Returns the host and the folder's path.",
     input: z.object({}),
     risk: () => "normal",
     byDefault: "ask",
@@ -506,7 +509,7 @@ export function workspaceToolset(options: {
         if (closed !== "closed") {
           throw new ToolRefusal(`${closed.pending}; it will be cleaned up when the host answers.`);
         }
-        return { host: workspace.hostName, user: workspace.username };
+        return { host: workspace.hostName, path: workspace.path };
       });
     },
   };
@@ -517,7 +520,7 @@ export function workspaceToolset(options: {
     source: "builtin",
     description: "Hosts the agent opens a workspace on, runs commands in and works on files in",
     guidance: (named) =>
-      `This space has hosts to work on. ${named(OPEN_WORKSPACE)} gives this thread its own Unix user and home on one; ${named(SHELL)} runs commands there, and ${named(READ_FILE)}, ${named(SEARCH_FILES)}, ${named(WRITE_FILE)} and ${named(EDIT_FILE)} work on its files; ${named(CLEAN_UP)} deletes it all.`,
+      `This space has hosts to work on. ${named(OPEN_WORKSPACE)} gives this thread a folder of its own on one, as the host's login user; work inside it. ${named(SHELL)} runs commands there, and ${named(READ_FILE)}, ${named(SEARCH_FILES)}, ${named(WRITE_FILE)} and ${named(EDIT_FILE)} work on its files; ${named(CLEAN_UP)} deletes the folder and ends what it runs.`,
     tools: [listHosts, open, shell, read, search, write, edit, cleanUp],
     load: async (space) => readyIn(space.orgId, space.id),
     usefulIn,

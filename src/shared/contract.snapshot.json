@@ -136,6 +136,8 @@
     "POST /api/v1/connections/claude/authorization",
     "POST /api/v1/connections/codex/attempts/:id/cancel",
     "POST /api/v1/connections/codex/device",
+    "POST /api/v1/environment-host-drafts/:id/check",
+    "POST /api/v1/environment-host-drafts/:id/install-key",
     "POST /api/v1/environment-hosts/:id/check",
     "POST /api/v1/environment-hosts/:id/install-key",
     "POST /api/v1/files",
@@ -144,6 +146,7 @@
     "POST /api/v1/mcp-servers/:id/connection/authorize",
     "POST /api/v1/mcp-servers/:id/refresh",
     "POST /api/v1/org-invites/accept",
+    "POST /api/v1/org/environment-host-drafts",
     "POST /api/v1/org/environment-hosts",
     "POST /api/v1/org/groups",
     "POST /api/v1/org/invites",
@@ -156,6 +159,7 @@
     "POST /api/v1/orgs",
     "POST /api/v1/skill-sources/:id/refresh",
     "POST /api/v1/spaces",
+    "POST /api/v1/spaces/:id/environment-host-drafts",
     "POST /api/v1/spaces/:id/environment-hosts",
     "POST /api/v1/spaces/:id/mcp-servers",
     "POST /api/v1/spaces/:id/skill-sources",
@@ -1385,6 +1389,9 @@
       "properties": {
         "error": {
           "type": "string"
+        },
+        "field": {
+          "type": "string"
         }
       },
       "required": [
@@ -1636,6 +1643,25 @@
         "headerNames"
       ]
     },
+    "environments.ts#draftAccessSchema": {
+      "$id": "environments.ts#draftAccessSchema",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ok",
+        "error"
+      ]
+    },
     "environments.ts#environmentHostListSchema": {
       "$id": "environments.ts#environmentHostListSchema",
       "type": "object",
@@ -1748,22 +1774,60 @@
         "failed"
       ]
     },
-    "environments.ts#hostPasswordSchema": {
-      "$id": "environments.ts#hostPasswordSchema",
+    "environments.ts#hostDraftInputSchema": {
+      "$id": "environments.ts#hostDraftInputSchema",
       "type": "object",
       "properties": {
-        "password": {
+        "address": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 1024
+          "pattern": "^[A-Za-z0-9.:[\\]_-]{1,253}$"
+        },
+        "port": {
+          "default": 22,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "login": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
         }
       },
       "required": [
-        "password"
+        "address",
+        "login"
       ]
     },
-    "environments.ts#newEnvironmentHostSchema": {
-      "$id": "environments.ts#newEnvironmentHostSchema",
+    "environments.ts#hostDraftSchema": {
+      "$id": "environments.ts#hostDraftSchema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "hostKey": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "publicKey": {
+          "type": "string"
+        },
+        "canInstallKey": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "hostKey",
+        "fingerprint",
+        "publicKey",
+        "canInstallKey"
+      ]
+    },
+    "environments.ts#hostFieldsSchema": {
+      "$id": "environments.ts#hostFieldsSchema",
       "type": "object",
       "properties": {
         "name": {
@@ -1794,6 +1858,43 @@
         "name",
         "address",
         "login"
+      ]
+    },
+    "environments.ts#hostPasswordSchema": {
+      "$id": "environments.ts#hostPasswordSchema",
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "password"
+      ]
+    },
+    "environments.ts#newEnvironmentHostSchema": {
+      "$id": "environments.ts#newEnvironmentHostSchema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+        },
+        "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+        },
+        "draftId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name",
+        "draftId"
       ]
     },
     "environments.ts#threadWorkspaceListSchema": {
