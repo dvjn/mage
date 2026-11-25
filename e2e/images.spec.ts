@@ -86,16 +86,18 @@ async function provider(page: Page, model: "echo" | "echo-mini") {
   await page.reload();
 }
 
-// Drops the image onto the element, as one dragged from the desktop arrives.
-async function drop(target: Locator, name: string) {
+// Drops the image, and any other files named, onto the element, as ones dragged from the desktop
+// arrive.
+async function drop(target: Locator, name: string, others: { name: string; type: string }[] = []) {
   await target.evaluate(
-    (element, { base64, name }) => {
+    (element, { base64, name, others }) => {
       const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
       const data = new DataTransfer();
       data.items.add(new File([bytes], name, { type: "image/png" }));
+      for (const other of others) data.items.add(new File(["text"], other.name, other));
       element.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true }));
     },
-    { base64: PNG, name },
+    { base64: PNG, name, others },
   );
 }
 
@@ -118,8 +120,10 @@ test("images are attached from the picker and dropped on the composer", async ({
   });
   await expect(page.getByRole("img", { name: "picked.png" })).toBeVisible();
   const field = page.getByLabel("Message", { exact: true });
-  await drop(field, "dropped.png");
+  // A file that is no image, dropped with one, is left out and said so.
+  await drop(field, "dropped.png", [{ name: "notes.txt", type: "text/plain" }]);
   await expect(page.getByRole("img", { name: "dropped.png" })).toBeVisible();
+  await expect(page.getByText("Only PNG, JPEG and WebP images")).toBeVisible();
   await field.fill("Both");
   await field.press("Enter");
 
@@ -161,6 +165,28 @@ test("a model that takes no images offers no attaching and says so on a paste", 
   await page.getByRole("combobox", { name: "Model", exact: true }).click();
   await page.getByRole("listbox").getByRole("option", { name: "Echo", exact: true }).click();
   await expect(page.getByRole("button", { name: "Attach images" })).toBeVisible();
+
+  // An image kept while switching back to a model that takes none is not uploaded or sent.
+  let uploads = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/files") {
+      uploads += 1;
+    }
+  });
+  await page.getByLabel("Upload files").setInputFiles({
+    name: "kept.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(PNG, "base64"),
+  });
+  await expect(page.getByRole("img", { name: "kept.png" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Model", exact: true }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "Echo Mini", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Attach images" })).toHaveCount(0);
+  await field.press("Enter");
+  await expect(page.getByText("This model does not take images")).toBeVisible();
+  await expect(page).not.toHaveURL(/\/t\//);
+  await expect(page.getByRole("img", { name: "kept.png" })).toBeVisible();
+  expect(uploads).toBe(0);
 });
 
 test("images a model's reply and a tool's result give back show in the thread", async ({

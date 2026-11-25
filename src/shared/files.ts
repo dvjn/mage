@@ -15,6 +15,9 @@ export const MAX_FILE_BYTES = 3_750_000;
 // The most files one message may carry.
 export const MAX_FILES_PER_MESSAGE = 10;
 
+// Why images are refused where the model replying takes none.
+export const NO_IMAGES = "This model does not take images";
+
 // The most images one request to a model carries, the newest first; older ones are named as text.
 // Bedrock takes 20 a message, and Anthropic's models take larger ones only up to 20 a request.
 export const MAX_IMAGES_PER_REQUEST = 20;

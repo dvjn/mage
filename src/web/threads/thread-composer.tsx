@@ -15,7 +15,7 @@
 import { ChevronDownIcon, EyeIcon, SquareIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 
-import { IMAGE_TYPES, MAX_FILE_BYTES, MAX_FILES_PER_MESSAGE } from "@/shared/files.ts";
+import { IMAGE_TYPES, MAX_FILE_BYTES, MAX_FILES_PER_MESSAGE, NO_IMAGES } from "@/shared/files.ts";
 import { type CommandInput, commandOf, type ThreadCommand } from "@/shared/threads/commands.ts";
 import type { Delivery } from "@/shared/threads/events.ts";
 import type { HumanRow, WaitingRow } from "@/shared/threads/rows.ts";
@@ -217,6 +217,11 @@ export function Composer({
           mode.current = "steer";
           const command = commandOf(message.text);
           const known = command && commands.some((found) => found.name === command.name);
+          // Images kept from before attaching turned off, as when the model changed, are not sent.
+          if (message.files.length > 0 && !canAttach) {
+            setFileError(attachOff === "model" ? NO_IMAGES : "Attaching images is off");
+            throw new Error("attaching is off");
+          }
           setFileError(null);
           const files = await uploaded(message.files).catch((err: unknown) => {
             setFileError(err instanceof Error ? err.message : "The image was not sent");
@@ -321,9 +326,6 @@ const FILE_ERRORS = {
   max_file_size: "Image is larger than 3.75 MB",
   max_files: `At most ${MAX_FILES_PER_MESSAGE} images`,
 } as const;
-
-// What adding an image says where the model replying takes none.
-const NO_IMAGES = "This model does not take images";
 
 // Uploads the files attached, in order, answering their ids.
 async function uploaded(files: readonly { url: string; filename?: string }[]) {

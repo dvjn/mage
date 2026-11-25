@@ -118,44 +118,49 @@ export const PromptInput = ({
     [accept],
   );
 
-  const addLocal = useCallback(
+  // The files to take of those added, in order, saying why any are left out.
+  const screen = useCallback(
     (fileList: File[] | FileList) => {
       const incoming = [...fileList];
+      if (incoming.length === 0) return [];
       // With no accepted types, attaching is off and nothing is taken.
       if (!accept?.trim()) {
-        if (incoming.length) onError?.({ code: "off", message: "Attaching files is off." });
-        return;
+        onError?.({ code: "off", message: "Attaching files is off." });
+        return [];
       }
       const accepted = incoming.filter((f) => matchesAccept(f));
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: "accept",
-          message: "No files match the accepted types.",
-        });
-        return;
+      if (accepted.length < incoming.length) {
+        onError?.({ code: "accept", message: "Some files do not match the accepted types." });
       }
-      const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
-      const sized = accepted.filter(withinSize);
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: "max_file_size",
-          message: "All files exceed the maximum size.",
-        });
-        return;
+      const sized = accepted.filter((f) => (maxFileSize ? f.size <= maxFileSize : true));
+      if (sized.length < accepted.length) {
+        onError?.({ code: "max_file_size", message: "Some files exceed the maximum size." });
       }
+      return sized;
+    },
+    [accept, matchesAccept, maxFileSize, onError],
+  );
 
+  // Takes at most what fits under maxFiles beside the `held` already in.
+  const capped = useCallback(
+    (sized: File[], held: number) => {
+      if (typeof maxFiles !== "number") return sized;
+      const capacity = Math.max(0, maxFiles - held);
+      if (sized.length > capacity) {
+        onError?.({ code: "max_files", message: "Too many files. Some were not added." });
+      }
+      return sized.slice(0, capacity);
+    },
+    [maxFiles, onError],
+  );
+
+  const addLocal = useCallback(
+    (fileList: File[] | FileList) => {
+      const sized = screen(fileList);
+      if (sized.length === 0) return;
       setItems((prev) => {
-        const capacity =
-          typeof maxFiles === "number" ? Math.max(0, maxFiles - prev.length) : undefined;
-        const capped = typeof capacity === "number" ? sized.slice(0, capacity) : sized;
-        if (typeof capacity === "number" && sized.length > capacity) {
-          onError?.({
-            code: "max_files",
-            message: "Too many files. Some were not added.",
-          });
-        }
         const next: (FileUIPart & { id: string })[] = [];
-        for (const file of capped) {
+        for (const file of capped(sized, prev.length)) {
           next.push({
             filename: file.name,
             id: nanoid(),
@@ -167,7 +172,7 @@ export const PromptInput = ({
         return [...prev, ...next];
       });
     },
-    [accept, matchesAccept, maxFiles, maxFileSize, onError],
+    [screen, capped],
   );
 
   const removeLocal = useCallback(
@@ -185,46 +190,10 @@ export const PromptInput = ({
   // Wrapper that validates files before calling provider's add
   const addWithProviderValidation = useCallback(
     (fileList: File[] | FileList) => {
-      const incoming = [...fileList];
-      // With no accepted types, attaching is off and nothing is taken.
-      if (!accept?.trim()) {
-        if (incoming.length) onError?.({ code: "off", message: "Attaching files is off." });
-        return;
-      }
-      const accepted = incoming.filter((f) => matchesAccept(f));
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: "accept",
-          message: "No files match the accepted types.",
-        });
-        return;
-      }
-      const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
-      const sized = accepted.filter(withinSize);
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: "max_file_size",
-          message: "All files exceed the maximum size.",
-        });
-        return;
-      }
-
-      const currentCount = files.length;
-      const capacity =
-        typeof maxFiles === "number" ? Math.max(0, maxFiles - currentCount) : undefined;
-      const capped = typeof capacity === "number" ? sized.slice(0, capacity) : sized;
-      if (typeof capacity === "number" && sized.length > capacity) {
-        onError?.({
-          code: "max_files",
-          message: "Too many files. Some were not added.",
-        });
-      }
-
-      if (capped.length > 0) {
-        controller?.attachments.add(capped);
-      }
+      const taken = capped(screen(fileList), files.length);
+      if (taken.length > 0) controller?.attachments.add(taken);
     },
-    [accept, matchesAccept, maxFileSize, maxFiles, onError, files.length, controller],
+    [screen, capped, files.length, controller],
   );
 
   const clearAttachments = useCallback(

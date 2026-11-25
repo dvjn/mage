@@ -14,6 +14,7 @@ import type { Space } from "@/server/spaces/service.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import { type Titles, titleFrom } from "@/server/threads/titles.ts";
 import type { Thread, ThreadStore } from "@/server/threads/types.ts";
+import { NO_IMAGES } from "@/shared/files.ts";
 import { BTW, COMPACT, type CommandInput, RELOAD } from "@/shared/threads/commands.ts";
 import { type Delivery, QUIET_PREFIX } from "@/shared/threads/events.ts";
 import type { SentCommand } from "@/shared/transcript.ts";
@@ -51,9 +52,6 @@ export interface PostsOptions {
 
 // Why a message is refused in a thread too long for its model.
 export const CONTEXT_FULL = "The context is full. Compact the thread to continue";
-
-// Why a message with files is refused in a thread whose model takes no images.
-export const NO_IMAGES = "This model does not take images";
 
 // What hears of a person's post, in the write that stores it.
 export type PostListener = (post: { by: string; threadId: string; seq: number }) => Promise<void>;
