@@ -247,16 +247,19 @@ export interface Standing {
   archived: boolean;
 }
 
-export type SpaceView = Space & {
+// The space as the person stands in it, what they may do there.
+export type SpaceAccess = Space & {
   role: SpaceRole | null;
   post: boolean;
   attach: boolean;
-  replyImages: boolean;
   manage: boolean;
   remove: boolean;
   hear: boolean;
   archived: boolean;
 };
+
+// The space as their lists show it: with whether its new threads' model takes images.
+export type SpaceView = SpaceAccess & { replyImages: boolean };
 
 export function createSpaces(options: SpacesOptions) {
   const { spaces, threads, models, directory, settings } = options;
@@ -370,6 +373,14 @@ export function createSpaces(options: SpacesOptions) {
     return can(who, space, "read");
   }
 
+  // The org's spaces the principal has a role in, as `roles` says, and, for a team org's owners,
+  // its other shared ones.
+  async function listed(principal: Principal, roles: ReadonlyMap<string, unknown>) {
+    return (await spaces.listInOrg(principal.orgId)).filter(
+      (space) => roles.has(space.id) || orgManages(principal, space),
+    );
+  }
+
   // The space with the person's role when they can read it, otherwise null.
   async function findVisible(who: Who, id: string): Promise<(Space & { role: SpaceRole }) | null> {
     const space = await spaces.find(id);
@@ -377,24 +388,31 @@ export function createSpaces(options: SpacesOptions) {
     return space && role ? { ...space, role } : null;
   }
 
-  // The space as the person sees it: their own is their personal space, another's is named for
-  // its person.
+  // The space as the person sees it, with whether its new threads' model takes images. `org` is
+  // the space's org's models as read once for every space viewed together.
   async function view(
     who: Who,
     space: Space,
     given?: SpaceRole | null,
     org?: OrgModels,
   ): Promise<SpaceView> {
-    return viewAs(who, space, await standing(who, space, given), org);
+    const access = await viewAs(who, space, await standing(who, space, given));
+    return {
+      ...access,
+      replyImages:
+        !access.attach ||
+        replyTakesImages(
+          await (org ?? (await models.inOrg(space.orgId))).replyModel(space, {
+            model: null,
+            effort: null,
+          }),
+        ),
+    };
   }
 
-  // `org` is the space's org's models as read once for every space viewed together.
-  async function viewAs(
-    who: Who,
-    space: Space,
-    stands: Standing,
-    org?: OrgModels,
-  ): Promise<SpaceView> {
+  // What the person may do in the space; their own is their personal space, another's is named
+  // for its person.
+  async function viewAs(who: Who, space: Space, stands: Standing): Promise<SpaceAccess> {
     const owner = space.createdBy ? (await directory.user(space.createdBy))?.name : null;
     const name = spaceNameFor(space, owner ?? "A former member", space.createdBy === who.userId);
     const post = allows(who, space, stands, "message");
@@ -404,15 +422,6 @@ export function createSpaces(options: SpacesOptions) {
       role: stands.role,
       post,
       attach: post && !!options.attaching,
-      replyImages:
-        !post ||
-        !options.attaching ||
-        replyTakesImages(
-          await (org ?? (await models.inOrg(space.orgId))).replyModel(space, {
-            model: null,
-            effort: null,
-          }),
-        ),
       manage: allows(who, space, stands, "manage"),
       remove: allows(who, space, stands, "remove"),
       hear: allows(who, space, stands, "hear"),
@@ -426,7 +435,7 @@ export function createSpaces(options: SpacesOptions) {
     principal: Who,
     id: string,
     action: SpaceAction = "read",
-  ): Promise<SpaceView> {
+  ): Promise<SpaceAccess> {
     const space = await spaces.find(id);
     const role = space && (await roleIn(principal, space));
     if (!space || (!role && !orgManages(principal, space))) {
@@ -502,10 +511,19 @@ export function createSpaces(options: SpacesOptions) {
       const roles = await spaces.rolesIn(principal.orgId, principal.userId);
       const org = await models.inOrg(principal.orgId);
       return await Promise.all(
-        (await spaces.listInOrg(principal.orgId))
-          .filter((space) => roles.has(space.id) || orgManages(principal, space))
-          .map(async (space) => view(principal, space, roles.get(space.id) ?? null, org)),
+        (await listed(principal, roles)).map(async (space) =>
+          view(principal, space, roles.get(space.id) ?? null, org),
+        ),
       );
+    },
+
+    // Those of them the principal reads now, archived ones left out.
+    async readable(principal: Principal): Promise<Space[]> {
+      const roles = await spaces.rolesIn(principal.orgId, principal.userId);
+      return filterAsync(await listed(principal, roles), async (space) => {
+        const stands = await standing(principal, space, roles.get(space.id) ?? null);
+        return !stands.archived && allows(principal, space, stands, "read");
+      });
     },
 
     // A page of every space of a team org for its owners, shared ones and its members' private

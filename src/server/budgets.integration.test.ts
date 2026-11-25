@@ -30,7 +30,7 @@ const MAX = {
   // What a page of forty rows reads beyond one of ten: the other threads its rows name.
   longPageMore: 18,
   // A guest's list feed over two hundred shared threads; its flush reads which they follow, once.
-  guestFeed: { flush: 1620, recheck: 1418 },
+  guestFeed: { flush: 1620, recheck: 1416 },
   // A thread's opening notice of a space's memory.
   memoryNotice: 20,
   // What each call a script makes adds to its run: its two writes, its tool's rules now, and

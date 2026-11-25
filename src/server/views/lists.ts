@@ -543,12 +543,7 @@ export function createLists(options: ListsOptions) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       // The spaces whose threads they see, and the threads they are a guest in.
       const readableNow = async () => ({
-        spaceIds: (
-          await filterAsync(
-            await spaces.list(principal),
-            async (space) => !space.archived && (await spaces.canSee(principal, space)),
-          )
-        ).map((space) => space.id),
+        spaceIds: (await spaces.readable(principal)).map((space) => space.id),
         threadIds: (await guests.threadsOf(principal.userId, now())).map(({ thread }) => thread.id),
       });
       // Where the next beat asks from: the database's time when the feed opened, then at each beat,
