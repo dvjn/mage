@@ -4,11 +4,12 @@ import { RotateCcwIcon } from "lucide-react";
 
 import { Button } from "@/web/components/ui/button";
 
-export function RetryButton({ onRetry }: { onRetry: () => void }) {
+// Named for what trying again does, Retry unless told otherwise.
+export function RetryButton({ onRetry, label = "Retry" }: { onRetry: () => void; label?: string }) {
   return (
     <Button size="xs" variant="outline" onClick={onRetry}>
       <RotateCcwIcon />
-      Retry
+      {label}
     </Button>
   );
 }

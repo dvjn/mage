@@ -42,6 +42,8 @@ export function failureSentence(failure: {
       return "The server stopped while the agent was replying.";
     case "gave_up":
       return "The agent stopped too many times on this input and gave up.";
+    case "step_limit":
+      return "The agent reached its step limit before finishing.";
     case "model_error":
       return `The model failed: ${error}`;
     case undefined:

@@ -83,8 +83,8 @@ export type ReplyStatus = z.infer<typeof replyStatusSchema>;
 // a limit to reset, pick another model, try again once the provider can be reached, or compact a
 // thread too long for the model; or that no
 // model was picked, the thread is gone, the model failed in a way that has no kind of its own, the
-// server stopped while the agent replied, or the input was given up on after the server stopped
-// too many times.
+// server stopped while the agent replied, the input was given up on after the server stopped
+// too many times, or the run used all the steps one run may take.
 export const failureKindSchema = z.enum([
   "auth",
   "limit",
@@ -96,6 +96,7 @@ export const failureKindSchema = z.enum([
   "model_error",
   "interrupted",
   "gave_up",
+  "step_limit",
 ]);
 
 export type FailureKind = z.infer<typeof failureKindSchema>;

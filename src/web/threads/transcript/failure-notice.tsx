@@ -56,6 +56,9 @@ export function FailureNotice({ row, actions }: { row: FailureRow; actions: RowA
     case "gave_up":
       summary = "The agent stopped repeatedly on this message and gave up.";
       break;
+    case "step_limit":
+      summary = "The agent reached its step limit.";
+      break;
     case "model_error":
       summary = "The model failed.";
       break;
@@ -87,7 +90,12 @@ export function FailureNotice({ row, actions }: { row: FailureRow; actions: RowA
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-auto">{summary}</span>
         {step}
-        {actions.retry && <RetryButton onRetry={actions.retry} />}
+        {actions.retry && (
+          <RetryButton
+            onRetry={actions.retry}
+            label={row.failure === "step_limit" ? "Continue" : undefined}
+          />
+        )}
       </div>
       {(row.detail || shownError) && (
         <details className="text-xs">

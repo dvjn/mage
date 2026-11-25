@@ -274,7 +274,7 @@ export interface RunWorkerOptions {
   leaseMs?: number;
   // How often the worker looks for work nobody woke it for.
   pollMs?: number;
-  // The most model steps one run takes.
+  // The most model steps one run takes before it stops for people to carry it on.
   maxSteps?: number;
   // How many times one input is tried before it is given up on.
   maxAttempts?: number;
@@ -476,7 +476,7 @@ export function createRunWorker(options: RunWorkerOptions) {
   const leaseMs = options.leaseMs ?? 30_000;
   const pollMs = options.pollMs ?? 5_000;
   const flushMs = options.flushMs ?? 75;
-  const maxSteps = options.maxSteps ?? 20;
+  const maxSteps = options.maxSteps ?? 100;
   const maxAttempts = options.maxAttempts ?? 3;
   const owner = options.instanceId;
   const executions = new Map<string, Running>();
@@ -1241,6 +1241,8 @@ export function createRunWorker(options: RunWorkerOptions) {
         answer = true;
       }
     }
+    // A run that used all its steps stops where it is, for people to carry it on.
+    if (steps >= maxSteps) throw new RunFailure({ error: "", kind: "step_limit" });
     return false;
   }
 

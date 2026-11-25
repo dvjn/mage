@@ -403,6 +403,41 @@ describe("retrying", () => {
     await workspace.worker.idle();
     expect((await retry(workspace, ada, failed!.id)).status).toBe(409);
   });
+
+  it("stops a run at its step limit, said in the thread, and carries it on from its calls", async () => {
+    const workspace = await agentThread({ maxSteps: 2 });
+    const { ada, model, worker, post, start, runs, events, transcript } = workspace;
+    await start();
+    await post(ada, "Rename it twice");
+    for (const [id, title] of [
+      ["call-1", "Engines"],
+      ["call-2", "Gears"],
+    ]) {
+      const step = await model.next();
+      step.startStep();
+      step.toolCall(id!, "thread.rename", { title });
+      step.endStep();
+      step.end();
+    }
+    await worker.idle();
+
+    const [capped] = await runs();
+    expect(capped).toMatchObject({ status: "failed" });
+    expect((await events()).at(-1)).toMatchObject({
+      type: "run.failed",
+      data: { kind: "step_limit" },
+    });
+    expect((await transcript()).at(-1)).toBe("failure");
+
+    expect((await retry(workspace, ada, capped!.id)).status).toBe(202);
+    const carried = await model.next();
+    expect(carried.texts.at(-1)).toBe(
+      'result thread.rename: {"ok":true,"value":{"title":"Gears"}}',
+    );
+    carried.reply("Renamed.");
+    await worker.idle();
+    expect((await runs()).at(-1)).toMatchObject({ status: "completed", reason: "retry" });
+  });
 });
 
 describe("run leases", () => {

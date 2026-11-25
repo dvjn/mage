@@ -8366,7 +8366,8 @@
         "gone",
         "model_error",
         "interrupted",
-        "gave_up"
+        "gave_up",
+        "step_limit"
       ]
     },
     "threads/events.ts#influencerSchema": {
