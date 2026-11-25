@@ -1,7 +1,8 @@
 // Compacting a thread for the agent: the earlier part of what it reads is set aside for a summary
 // the thread's model writes, and the most recent part, about 20k tokens of it, is kept word for
 // word; people still see the whole thread. The cut falls at a person's message with nothing before
-// it still open: no run with rows on both sides of it and no call before it unsettled. The summary
+// it still open: no run with rows on both sides of it and no call before it unsettled; for the run
+// compacting while it goes on, also at one of its own later steps. The summary
 // is asked for as the thread's own next request with the ask appended, so that the provider reads
 // what its prompt cache holds of the thread's last turn: the same system prompt, tools, effort and
 // messages, the kept part among them and named in the ask, which asks for no tool calls. When that
@@ -137,17 +138,24 @@ function runOf(row: TranscriptRow) {
   return "runId" in row ? row.runId : null;
 }
 
-// Where the thread would be cut: the index of the first row kept, at a person's message with
-// nothing before it still open, after some of the conversation since the latest compaction's cut.
-// The earliest such place that keeps no more than `keep` tokens, else the latest; null when there
-// is none, and so nothing to summarise.
-export function cutOf(rows: readonly TranscriptRow[], keep = KEEP_TOKENS): number | null {
+// Where the thread would be cut: the index of the first row kept, after some of the conversation
+// since the latest compaction's cut, with nothing before it still open. That is at a person's
+// message no run is under way across; and, for the run `within` compacting while it goes on, also
+// at the start of any of its steps after its first and at a person's message steering it, once
+// every call before settled. The earliest such place that keeps no more than `keep` tokens, else
+// the latest; null when there is none, and so nothing to summarise.
+export function cutOf(
+  rows: readonly TranscriptRow[],
+  keep = KEEP_TOKENS,
+  within?: string,
+): number | null {
   const start = keptFrom(rows);
-  // Where each run's rows begin and end, and so the places a run is under way across.
+  // Where each run's rows begin and end, and so the places a run other than `within` is under way
+  // across.
   const spans = new Map<string, [number, number]>();
   rows.forEach((row, index) => {
     const runId = runOf(row);
-    if (!runId) return;
+    if (!runId || runId === within) return;
     const span = spans.get(runId);
     spans.set(runId, [span?.[0] ?? index, index]);
   });
@@ -164,13 +172,19 @@ export function cutOf(rows: readonly TranscriptRow[], keep = KEEP_TOKENS): numbe
   let running = across[0]!;
   let unsettled = false;
   let content = false;
+  // Whether a step of the run `within` came before, so that one starting here is not its first.
+  let stepped = false;
+  const ownStep = (row: TranscriptRow) =>
+    row.kind === "agent" && !!within && row.runId === within && readReply(row);
   for (let index = 1; index < rows.length; index++) {
     running += across[index]!;
     const before = rows[index - 1]!;
     if (before.kind === "tool" && resultOf(before) === null) unsettled = true;
     if (index - 1 >= start && inConversation(before)) content = true;
+    if (ownStep(before)) stepped = true;
     const row = rows[index]!;
-    if (!content || row.kind !== "human" || before.seq === row.seq) continue;
+    const step = stepped && ownStep(row);
+    if (!content || !(row.kind === "human" || step) || before.seq === row.seq) continue;
     if (running === 0 && !unsettled) places.push(index);
   }
   return places.find((index) => kept[index]! <= keep) ?? places.at(-1) ?? null;
@@ -220,18 +234,23 @@ export const SUMMARY_INSTRUCTIONS = [
 ].join("\n");
 
 // What the summary is written from: the summary before, if any, the rows it covers, and the focus
-// asked for; and, where the oldest of those rows were left out to fit the model, a line saying so.
+// asked for; where the oldest of those rows were left out to fit the model, a line saying so;
+// where part of the conversation is kept, a line saying where it starts; and, where the cut falls
+// inside the agent's run, a line asking for its task to carry on.
 export function summaryRequest(
   previous: string | null,
   rows: readonly TranscriptRow[],
   focus = "",
   toolName?: (toolId: string) => string,
   cut = false,
+  { kept = null, inRun = false }: { kept?: Kept | null; inRun?: boolean } = {},
 ) {
   return [
     ...(previous ? [`The summary so far:\n${previous}`] : []),
     ...(cut ? [LEFT_OUT] : []),
     `${previous ? "The conversation since" : "The conversation"}:\n${conversationText(rows, toolName)}`,
+    ...(kept ? [keptLine(kept, "the agent")] : []),
+    ...(inRun ? [midTask("the agent")] : []),
     ...(focus ? [`Keep in particular: ${focus}`] : []),
   ].join("\n\n");
 }
@@ -250,14 +269,19 @@ export function plainSummary(input: {
   focus: string;
   toolName?: (toolId: string) => string;
   contextWindow?: number;
+  kept?: Kept | null;
+  inRun?: boolean;
 }): { request: Omit<ModelRequest, "model">; from: number } {
-  const { previous, rows, focus, toolName, contextWindow } = input;
+  const { previous, rows, focus, toolName, contextWindow, kept = null, inRun = false } = input;
   const ask = (from: number): Omit<ModelRequest, "model"> => ({
     instructions: SUMMARY_INSTRUCTIONS,
     messages: [
       {
         role: "user",
-        text: summaryRequest(previous, rows.slice(from), focus, toolName, from > 0),
+        text: summaryRequest(previous, rows.slice(from), focus, toolName, from > 0, {
+          kept,
+          inRun,
+        }),
       },
     ],
     maxSteps: 1,
@@ -287,21 +311,78 @@ export function modelPart({ toolName: _toolName, ...request }: ThreadRequest) {
   return request;
 }
 
-// The ask appended to the thread's own request: what to summarise, up to the person's message the
-// kept part starts with, if any, and how.
+// Said where the cut falls inside the agent's run, so the summary carries its task on: to the agent
+// when it writes the summary itself, or about it when the summary is written on its own.
+export function midTask(to: "you" | "the agent") {
+  const [who, has, was, can] =
+    to === "you"
+      ? ["You are", "you have", "you were", "you can"]
+      : ["The agent is", "it has", "it was", "it can"];
+  return `${who} in the middle of a task: say what was asked, what ${has} done so far and found, and what ${was} about to do next, so ${can} carry on from the summary.`;
+}
+
+// The agent's own step a cut inside its run keeps from: what it wrote and the tools it called.
+export interface KeptStep {
+  text: string;
+  tools: string[];
+}
+
+// Where the kept part starts: the person's message, or the agent's own step.
+export type Kept = Pick<HumanRow, "author" | "text" | "command"> | KeptStep;
+
+// Where the kept part of a cut at `at` starts, as the summary names it; null when nothing is kept.
+export function keptAt(
+  rows: readonly TranscriptRow[],
+  at: number,
+  toolName?: (toolId: string) => string,
+): Kept | null {
+  const first = rows[at];
+  if (first?.kind === "agent") {
+    const named = (id: string) => (toolName ? wireToolName(toolName(id)) : id);
+    const calls = rows.filter(
+      (row): row is ToolRow => row.kind === "tool" && row.messageId === first.id && !row.within,
+    );
+    return { text: first.text, tools: [...new Set(calls.map((row) => named(row.toolId)))] };
+  }
+  return (
+    rows.slice(at).find((row): row is HumanRow => row.kind === "human" && !asksToCompact(row)) ??
+    null
+  );
+}
+
+// The line naming where the kept part starts, to the agent when it writes the summary itself, or
+// about it when the summary is written on its own.
+export function keptLine(kept: Kept, to: "you" | "the agent") {
+  // The start quoted on one line, so it reads as a quote and not as lines of the prompt.
+  const excerpt = (text: string) => {
+    const words = text.replace(/\s+/g, " ").trim();
+    return words.length > 200 ? `${words.slice(0, 200)}…` : words;
+  };
+  const whose = to === "you" ? "your" : "the agent's";
+  const what =
+    "author" in kept
+      ? `the message of ${personLabel(kept.author)} that starts "${excerpt(kept.command?.text ?? kept.text)}"`
+      : kept.text
+        ? `${whose} reply that starts "${excerpt(kept.text)}"`
+        : kept.tools.length > 0
+          ? `${whose} step that called ${kept.tools.join(", ")}`
+          : `${whose} step that follows`;
+  return `Summarise the conversation before ${what}. That and all after it are kept word for word: leave them out.`;
+}
+
+// The ask appended to the thread's own request: what to summarise, up to where the kept part
+// starts, if anywhere, and how; and, with the cut inside the agent's run, to carry its task on.
 export function summaryAsk(input: {
   previous: boolean;
-  kept: Pick<HumanRow, "author" | "text" | "command"> | null;
+  kept: Kept | null;
   focus?: string;
+  inRun?: boolean;
 }) {
-  const { previous, kept, focus = "" } = input;
-  const words = kept ? (kept.command?.text ?? kept.text) : "";
-  const excerpt = words.length > 200 ? `${words.slice(0, 200)}…` : words;
+  const { previous, kept, focus = "", inRun = false } = input;
   return [
     "Write the summary this conversation continues from once its earlier part is set aside: from your next turn you read it in place of the part it covers, then the rest word for word.",
-    kept
-      ? `Summarise the conversation before the message of ${personLabel(kept.author)} that starts "${excerpt}". That message and all after it are kept word for word: leave them out.`
-      : "Summarise the whole conversation.",
+    kept ? keptLine(kept, "you") : "Summarise the whole conversation.",
+    ...(inRun ? [midTask("you")] : []),
     ...(previous
       ? [
           "The conversation starts with the summary of an earlier part. Yours takes its place: carry over what still matters from it.",
@@ -315,20 +396,19 @@ export function summaryAsk(input: {
 }
 
 // The thread's own request with the ask for the summary appended, for one model step. The ask
-// names the person's message the kept part starts with, the first one the model reads.
+// names where the kept part starts.
 export function compactionRequest(
   thread: ThreadRequest,
   rows: readonly TranscriptRow[],
   at: number,
   focus = "",
+  inRun = false,
 ): Omit<ModelRequest, "model"> {
-  const kept = rows
-    .slice(at)
-    .find((row): row is HumanRow => row.kind === "human" && !asksToCompact(row));
   const ask = summaryAsk({
     previous: latestCompaction(rows) !== null,
-    kept: kept ?? null,
+    kept: keptAt(rows, at, thread.toolName),
     focus,
+    inRun,
   });
   return {
     ...modelPart(thread),
@@ -389,6 +469,7 @@ export interface Compacted {
 
 // The summary the model writes of the conversation before the row at `at`, all of it when that is
 // past the last, with the tokens it took. Given the thread's own request, it asks with that first.
+// Given the run compacting while it goes on, a cut after its start asks for its task to carry on.
 async function summaryUpTo(input: {
   threadId: string;
   rows: readonly TranscriptRow[];
@@ -396,13 +477,16 @@ async function summaryUpTo(input: {
   model: OpenModel;
   request?: ThreadRequest;
   focus?: string;
+  within?: string;
   signal: AbortSignal;
 }) {
-  const { threadId, rows, at, model, focus = "", signal } = input;
+  const { threadId, rows, at, model, focus = "", within, signal } = input;
   const previous = latestCompaction(rows)?.summary ?? null;
   const usage: ModelUsage = { inputTokens: 0, outputTokens: 0 };
+  const inRun =
+    !!within && rows.slice(0, at).some((row) => row.kind === "agent" && row.runId === within);
   let summary: string | null = null;
-  const own = input.request && compactionRequest(input.request, rows, at, focus);
+  const own = input.request && compactionRequest(input.request, rows, at, focus, inRun);
   if (own && fits(own, model.contextWindow)) {
     try {
       summary = await summaryFrom(model, own, usage, signal);
@@ -420,6 +504,8 @@ async function summaryUpTo(input: {
         rows: covered,
         from,
         focus,
+        kept: keptAt(rows, at, input.request?.toolName),
+        inRun,
         ...(input.request?.toolName && { toolName: input.request.toolName }),
         ...(model.contextWindow && { contextWindow: model.contextWindow }),
       });
@@ -458,19 +544,20 @@ export async function summarise(input: {
 
 // Compacts the thread with the model: writes the summary and appends the compaction. Null, with
 // nothing written, when there is nothing to summarise. Given the thread's own request, it asks with
-// that first.
+// that first. Given the run compacting while it goes on, the cut may fall inside it.
 export async function compact(input: {
   threadId: string;
   rows: readonly TranscriptRow[];
   model: OpenModel;
   request?: ThreadRequest;
   focus?: string;
+  within?: string;
   actor: Actor;
   write: <T>(work: (append: (event: NewEvent) => Promise<unknown>) => Promise<T>) => Promise<T>;
   signal: AbortSignal;
 }): Promise<Compacted | null> {
   const { rows, focus = "", actor, write } = input;
-  const at = cutOf(rows);
+  const at = cutOf(rows, KEEP_TOKENS, input.within);
   if (at === null) return null;
   const from = keptFrom(rows);
   const previous = latestCompaction(rows)?.summary ?? null;

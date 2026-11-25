@@ -181,7 +181,7 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
     title: "Compact",
     annotations: { readOnlyHint: false },
     description:
-      "Summarise the earlier part of this thread: from your next step you read the summary in its place, then the recent part in full. People still see everything. Use when the thread is long; focus says what to keep.",
+      "Summarise the earlier part of this thread: from your next step you read the summary in its place, then the recent part in full. People still see everything. Use when the thread is long, or at a settled step inside a long run; focus says what to keep.",
     input: z.object({
       focus: z
         .string()
@@ -192,6 +192,8 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
         .meta({ title: "Focus", description: "What the summary must keep" }),
     }),
     risk: () => "normal",
+    // The run reads the summary from its next step, so the call never goes on beside it.
+    movable: false,
     async run({ focus }, ctx) {
       if (!ctx.model) return { ok: false, error: "No model replies in this thread." };
       const done = await compactThread({
@@ -203,6 +205,7 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
         model: await open(ctx.orgId, ctx.model),
         ...(ctx.threadRequest && { request: await ctx.threadRequest() }),
         ...(focus && { focus }),
+        ...(!ctx.background && { within: ctx.runId }),
         actor: ctx.actor,
         write: async (work) => ctx.write(work),
         signal: AbortSignal.timeout(COMPACT_TIMEOUT_MS),

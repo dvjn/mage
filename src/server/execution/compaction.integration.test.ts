@@ -111,6 +111,40 @@ describe("where a thread is cut", () => {
     expect(cutOf(together, 0)).toBe(2);
   });
 
+  it("is inside the run compacting, at a step after its first once every call before settled", () => {
+    // One long run: three steps, each with a call, the last calling for the compaction.
+    const run = [
+      human(1),
+      reply(2, "r1"),
+      call(3, "r1"),
+      reply(4, "r1"),
+      call(5, "r1"),
+      reply(6, "r1"),
+      call(7, "r1", { state: "ready", output: null, toolId: "thread.compact" }),
+    ];
+    expect(cutOf(run)).toBeNull();
+    expect(cutOf(run, 0, "r1")).toBe(5);
+    expect(cutOf(run, 1_000, "r1")).toBe(3);
+    // A person's message steering it is a place too.
+    const steered = [...run.slice(0, 3), human(4), reply(5, "r1"), call(6, "r1")];
+    expect(cutOf(steered, 1_000, "r1")).toBe(3);
+    // Its first step is no place: there is nothing but the person's message to summarise.
+    expect(cutOf(run.slice(0, 3), 0, "r1")).toBeNull();
+    // Another run under way across the step keeps it whole.
+    const other = [
+      human(1),
+      reply(2, "r2"),
+      reply(3, "r1"),
+      call(4, "r1"),
+      reply(5, "r1"),
+      call(6, "r2", { messageId: "a2" }),
+    ];
+    expect(cutOf(other, 0, "r1")).toBeNull();
+    // A call of an earlier step still waiting holds every later place.
+    const waiting = [...run.slice(0, 3), call(4, "r1", { state: "waiting", output: null })];
+    expect(cutOf([...waiting, reply(5, "r1"), reply(6, "r1")], 0, "r1")).toBeNull();
+  });
+
   it("is after the latest compaction's cut, with some conversation since", () => {
     const compacted: TranscriptRow = {
       kind: "compaction",
@@ -346,6 +380,44 @@ describe("compacting a thread", () => {
       "Agent (completed): First.",
       "Ada Lovelace: Two",
       "Agent (completed): Compacting.",
+      "thread.compact (completed)",
+      "compaction",
+      "Agent (completed): Done.",
+    ]);
+  });
+
+  it("by the agent's tool inside its own run, which goes on from the summary and its step", async () => {
+    const { ada, post, model, worker, start, transcript } = await agentThread();
+    await start();
+    await post(ada, "Rename it twice");
+    const first = await model.next();
+    first.startStep();
+    first.toolCall("call-1", "thread.rename", { title: "Engines" });
+    first.endStep();
+    first.end();
+    const asking = await model.next();
+    asking.startStep();
+    asking.toolCall("call-2", "thread.compact", {});
+    asking.endStep();
+    asking.end();
+    const summarising = await model.next();
+    expect(summarising.texts.at(-1)).toBe(
+      `user: ${summaryAsk({ previous: false, kept: { text: "", tools: ["thread__compact"] }, inRun: true })}`,
+    );
+    summarising.reply("Ada asked for two renames; the first is done.");
+    const after = await model.next();
+    expect(after.texts).toEqual([
+      `user: ${summaryMessage("Ada asked for two renames; the first is done.").text}`,
+      "tool thread.compact: {}",
+      expect.stringMatching(/^result thread\.compact: \{"ok":true,"value":\{"summarised":3,/),
+    ]);
+    after.reply("Done.");
+    await worker.idle();
+    expect(await transcript()).toEqual([
+      "Ada Lovelace: Rename it twice",
+      "Agent (completed): ",
+      "thread.rename (completed)",
+      "Agent (completed): ",
       "thread.compact (completed)",
       "compaction",
       "Agent (completed): Done.",
