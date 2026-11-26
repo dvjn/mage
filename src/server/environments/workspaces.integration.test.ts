@@ -546,7 +546,7 @@ describe("open workspaces in settings", () => {
     await w.post(w.ada, "Run it");
     const { call } = await w.asks(w.threadId, [READ_FILE, { path: "notes" }]);
     expect(JSON.stringify(call.request.messages)).toMatch(
-      /Ada Lovelace [^"]*closed this thread's workspace on build; its folder and files are deleted/,
+      /Closing this workspace\. Its files are being deleted\./,
     );
     expect(lastResult(await w.answers(w.threadId, "Opening again."))).toMatchObject({
       ok: false,
@@ -614,7 +614,9 @@ describe("open workspaces in settings", () => {
     expect(w.fake.state.workspaces.has(w.path)).toBe(false);
     expect(await workspaceRows(w)).toEqual([]);
     const notices = (await w.detail()).rows.filter(
-      (row) => row.kind === "notice" && row.text.includes("closed this thread's workspace"),
+      (row) =>
+        row.kind === "notice" &&
+        row.text === "Closing this workspace. Its files are being deleted.",
     );
     expect(notices).toHaveLength(1);
   });

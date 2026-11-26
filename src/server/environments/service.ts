@@ -325,7 +325,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
             notice: silentChange(
               threadId,
               who,
-              `${who} closed this thread's workspace on ${workspace.hostName}; its folder and files are deleted`,
+              "Closing this workspace. Its files are being deleted.",
               undefined,
               {
                 kind: "person",
