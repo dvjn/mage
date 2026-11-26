@@ -108,8 +108,9 @@ export function createFiles(options: FilesOptions) {
       if (bytes.length > MAX_FILE_BYTES) throw new ServiceError(413, "The file is too large");
       const record = recordOf(bytes, name, principal.userId);
       if (!record) throw new ServiceError(415, "Only PNG, JPEG and WebP images");
-      await storage.put(keyOf(record.id), bytes, record.mediaType);
+      // The record first: one whose bytes were never stored is swept, bytes with no record never are.
       await store.insert([record]);
+      await storage.put(keyOf(record.id), bytes, record.mediaType);
       const { id, mediaType, name: named, size } = record;
       return { id, mediaType, ...(named && { name: named }), size };
     },
@@ -126,6 +127,14 @@ export function createFiles(options: FilesOptions) {
           return record ? [{ data: item.data, record }] : [];
         })
         .slice(0, MAX_FILES_PER_MESSAGE);
+      if (taken.length === 0) return [];
+      // Records first, as for an upload: those whose bytes are not stored are swept.
+      try {
+        await store.insert(taken.map(({ record }) => record));
+      } catch (err) {
+        logger.warn({ err }, "produced files not recorded");
+        return [];
+      }
       const stored = await Promise.all(
         taken.map(async ({ data, record }) => {
           try {
@@ -138,14 +147,6 @@ export function createFiles(options: FilesOptions) {
         }),
       );
       const kept = stored.filter((record) => record !== null);
-      if (kept.length === 0) return [];
-      try {
-        await store.insert(kept);
-      } catch (err) {
-        // Their bytes stay behind in storage, named in the log; what made them is still recorded.
-        logger.warn({ err, ids: kept.map((record) => record.id) }, "produced files not recorded");
-        return [];
-      }
       return kept.map((record) => partOf({ ...record, createdAt: now() }));
     },
 

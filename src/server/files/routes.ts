@@ -30,10 +30,12 @@ export function fileRoutes(files: Pick<Files, "upload" | "read"> | undefined) {
         c.req.param("fileId"),
       );
       // The kind was read from the bytes and is only ever an image, so the browser never takes the
-      // file for a page. Asked to download, it is saved under its own name.
+      // file for a page; opened on its own, the sandbox still keeps it from running anything on the
+      // app's origin. Asked to download, it is saved under its own name.
       return c.body(file.bytes, 200, {
         "Content-Type": file.mediaType,
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
         "Cache-Control": "private, max-age=31536000, immutable",
         "Content-Disposition":
           c.req.query("download") === undefined ? "inline" : attachment(file.name, file.mediaType),

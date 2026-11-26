@@ -77,6 +77,7 @@ describe("reading a file", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("image/png");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Content-Security-Policy")).toBe("sandbox; default-src 'none'");
     expect(res.headers.get("Cache-Control")).toBe("private, max-age=31536000, immutable");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
     expect((await read(workspace, hedy.cookie, thread.id, file.id)).status).toBe(200);
@@ -95,6 +96,7 @@ describe("reading a file", () => {
       });
     const named = await download(hedy.cookie);
     expect(named.status).toBe(200);
+    expect(named.headers.get("Content-Security-Policy")).toBe("sandbox; default-src 'none'");
     expect(named.headers.get("Content-Disposition")).toBe(
       `attachment; filename="pixel.png"; filename*=UTF-8''pixel.png`,
     );

@@ -7,6 +7,7 @@ import * as z from "zod";
 
 import { createRunTraces } from "@/server/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
+import { uploaded } from "@/server/testing/files.ts";
 import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/testing/busy-thread.ts";
 import { queries } from "@/server/testing/tracing.ts";
 import { createMemoryStore } from "@/server/memory/store.ts";
@@ -222,6 +223,29 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(many.sidebar).toBeLessThanOrEqual(few.sidebar);
     expect(many.list).toBeLessThanOrEqual(few.list);
     expect(many.unread).toBeLessThanOrEqual(few.unread);
+  });
+
+  it("of a message read as often with ten images as with one", async () => {
+    const t = await agentThread({}, { traces: createRunTraces() });
+    await t.models.seeing(["codex/gpt-big"]);
+    const posted = async (count: number) => {
+      const files: string[] = [];
+      for (let n = 0; n < count; n += 1) files.push((await uploaded(t, t.ada.cookie)).id);
+      return (
+        await queries(async () => {
+          const res = await t.api("POST", `/threads/${t.thread.id}/messages`, t.ada.cookie, {
+            text: "Look",
+            mode: "queue",
+            files,
+          });
+          expect(res.status).toBe(202);
+        })
+      ).count;
+    };
+    await posted(1);
+    const one = await posted(1);
+    expect(one).toBeGreaterThan(0);
+    expect(await posted(10)).toBeLessThanOrEqual(one);
   });
 
   it("of a tray read as often for twelve idle subagents as for three", async () => {
