@@ -81,3 +81,10 @@ export interface ScriptResult {
 
 // A machine the adapter could not work on, with a short reason to show.
 export class HostError extends Error {}
+
+// A machine that answered with a host key other than the one pinned for it.
+export class HostKeyChanged extends HostError {
+  constructor(options?: ErrorOptions) {
+    super("The host key changed", options);
+  }
+}

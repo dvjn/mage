@@ -16,6 +16,7 @@ import type { ToolContext, Toolset, ToolSpec, UseTest } from "@/server/tools/reg
 import {
   type EnvironmentAdapter,
   HostError,
+  HostKeyChanged,
   type HostTarget,
   type WorkspaceAt,
 } from "./adapter.ts";
@@ -81,8 +82,21 @@ export function workspaceToolset(options: {
   serial: Serial;
   closer: Closer;
   now: () => Date;
+  // Marks a host failed with why, as a check that failed would.
+  failed: (hostId: string, error: string) => Promise<void>;
 }): Toolset {
-  const { store, adapter, serial, closer, now } = options;
+  const { store, adapter, serial, closer, now, failed } = options;
+
+  // Work on a host; one that answers with another host key is marked failed at once, without
+  // waiting for a check.
+  async function onHost<T>(hostId: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (err) {
+      if (err instanceof HostKeyChanged) await failed(hostId, err.message);
+      throw err;
+    }
+  }
 
   async function readyIn(orgId: string, spaceId: string): Promise<HostRow[]> {
     return (await store.usable(orgId, spaceId)).filter((host) => host.status === "ready");
@@ -117,7 +131,7 @@ export function workspaceToolset(options: {
       const at = await working(ctx);
       return serial(at.workspace.id, async () => {
         try {
-          return await work(at);
+          return await onHost(at.workspace.hostId, () => work(at));
         } catch (err) {
           if (!(err instanceof ToolRefusal || err instanceof HostError)) throw err;
           if (!(await store.isOpen(at.workspace.id))) throw new ToolRefusal(CLOSED_WHILE_RUNNING);
@@ -225,7 +239,8 @@ export function workspaceToolset(options: {
         if (workspace.status !== "open" || !path) {
           const target = (await store.targetOf(host.id))!;
           try {
-            path = (await adapter.ensureWorkspace(target, workspace.id)).path;
+            path = (await onHost(host.id, () => adapter.ensureWorkspace(target, workspace.id)))
+              .path;
           } catch (err) {
             await store.abandon(workspace.id);
             throw err;

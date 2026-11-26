@@ -11,7 +11,7 @@ import ssh2, { type Client } from "ssh2";
 const { Client: SshClient, utils } = ssh2;
 
 import type { EnvironmentAdapter, ExecResult, HostTarget } from "./adapter.ts";
-import { HostError } from "./adapter.ts";
+import { HostError, HostKeyChanged } from "./adapter.ts";
 import {
   CHECK_COMMAND,
   DESTROY_SCRIPT,
@@ -64,7 +64,11 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
       .on("ready", () => resolve({ client, hostKey: seen! }))
       .on("error", (error: Error & { level?: string; code?: string }) => {
         client.end();
-        reject(new HostError(reason(error, changed, password !== undefined), { cause: error }));
+        reject(
+          changed
+            ? new HostKeyChanged({ cause: error })
+            : new HostError(reason(error, password !== undefined), { cause: error }),
+        );
       });
     if (password !== undefined) {
       client.on("keyboard-interactive", (_name, _instructions, _lang, prompts, finish) =>
@@ -92,12 +96,7 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
   });
 }
 
-function reason(
-  error: Error & { level?: string; code?: string },
-  hostKeyChanged: boolean,
-  withPassword: boolean,
-): string {
-  if (hostKeyChanged) return "The host key changed";
+function reason(error: Error & { level?: string; code?: string }, withPassword: boolean): string {
   if (error.level === "client-authentication") {
     return withPassword ? "The host refused the password" : "The host refused the key";
   }
@@ -261,9 +260,7 @@ export function createSshAdapter(): EnvironmentAdapter {
         let seen: string | null = null;
         client.on("error", (error: Error & { level?: string; code?: string }) => {
           client.end();
-          resolve(
-            seen ? { ok: true, hostKey: seen } : { ok: false, error: reason(error, false, false) },
-          );
+          resolve(seen ? { ok: true, hostKey: seen } : { ok: false, error: reason(error, false) });
         });
         try {
           client.connect({

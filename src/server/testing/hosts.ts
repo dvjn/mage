@@ -5,6 +5,8 @@ import {
   type EnvironmentAdapter,
   type ExecResult,
   HostError,
+  HostKeyChanged,
+  type HostTarget,
   type ScriptResult,
   type WorkspaceAt,
 } from "@/server/environments/adapter.ts";
@@ -15,7 +17,8 @@ export const HOST_KEY = "ssh-ed25519 AAAAhost";
 export const folderOf = (login: string, id: string) =>
   `/home/${login}/agent-workspaces/${id.toLowerCase()}`;
 
-// A stand-in for the machines: `bare` lacks a tool, port 1 answers nothing, Mage's key is refused
+// A stand-in for the machines: one pinned at another host key refuses everything, `bare` lacks a
+// tool, port 1 answers nothing, Mage's key is refused
 // until installed with `password` while `keyInstalled` is unset, workspace folders are not made
 // while `failWorkspaces` is set, nor deleted while `down` is set, every command echoes the folder
 // it ran in once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or
@@ -48,6 +51,11 @@ export function fakeHosts() {
         ) => Partial<ScriptResult>)
       | null,
   };
+  // Connecting as the SSH adapter does: refused at a host key other than the pinned one.
+  const connect = (target: HostTarget) =>
+    target.hostKey && target.hostKey !== state.hostKey
+      ? Promise.reject(new HostKeyChanged())
+      : Promise.resolve();
   const adapter: EnvironmentAdapter = {
     reach(_address, port) {
       if (port === 1) return Promise.resolve({ ok: false, error: "The host is unreachable" });
@@ -84,42 +92,46 @@ export function fakeHosts() {
       state.keyInstalled = true;
       return Promise.resolve({ ok: true, hostKey: state.hostKey });
     },
-    ensureWorkspace(target, id) {
+    async ensureWorkspace(target, id) {
+      await connect(target);
       if (state.failWorkspaces) {
-        return Promise.reject(new HostError("The workspace could not be made"));
+        throw new HostError("The workspace could not be made");
       }
       const path = folderOf(target.login, id);
       if (!state.workspaces.has(path)) state.made += 1;
       state.workspaces.add(path);
-      return Promise.resolve({ path });
+      return { path };
     },
     async destroyWorkspace(target, id) {
+      await connect(target);
       state.deleting += 1;
       await state.deletesWait;
       if (state.down) throw new HostError("The host did not answer");
       if (state.workspaces.delete(folderOf(target.login, id))) state.destroyed += 1;
     },
-    async exec(_target, workspace, command, opts): Promise<ExecResult> {
+    async exec(target, workspace, command, opts): Promise<ExecResult> {
+      await connect(target);
       state.ran.push({ path: workspace.path, command });
       await state.commandsWait;
       opts.onOutput?.(`${workspace.path}\n`);
       return { exitCode: 3, output: `${workspace.path}\n`, cut: false, timedOut: false };
     },
-    script(_target, workspace, script, opts) {
+    async script(target, workspace, script, opts) {
+      await connect(target);
       const args = opts.args ?? [];
       state.scripts.push({
         path: workspace.path,
         args,
         ...(opts.stdin && { stdin: opts.stdin.toString() }),
       });
-      return Promise.resolve({
+      return {
         exitCode: 0,
         stdout: Buffer.alloc(0),
         stderr: "",
         over: false,
         timedOut: false,
         ...state.onScript?.(workspace, script, args, opts.stdin),
-      });
+      };
     },
   };
   return { adapter, state };

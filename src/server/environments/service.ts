@@ -5,9 +5,10 @@
 // user. Adding one starts with a draft, held for an hour for the person adding it: the machine is
 // reached for its host key, pinned from then on, and the keypair made; once its key logs in and
 // runs a command, the host is added from the draft, ready. A check of a host logs in, runs a
-// command, and marks it ready or failed with why; a host key that changes fails every check and every use. A
-// host is named by its name, unique in the org across the org's and its spaces' hosts. Hosts are
-// not changed: one is removed and added again.
+// command, and marks it ready or failed with why; a host key that changes fails every check and
+// every use, and the agent meeting it marks the host failed at once. A host is named by its name,
+// unique in the org across the org's and its spaces' hosts. Hosts are not changed: one is removed
+// and added again.
 
 import { createHash } from "node:crypto";
 
@@ -33,7 +34,7 @@ import {
   type ThreadWorkspaceList,
 } from "@/shared/environments.ts";
 
-import type { EnvironmentAdapter, HostTarget } from "./adapter.ts";
+import type { CheckResult, EnvironmentAdapter, HostTarget } from "./adapter.ts";
 import { createCloser } from "./closing.ts";
 import type { EnvironmentStore, HostRow } from "./store.ts";
 import { workspaceToolset } from "./workspaces.ts";
@@ -101,10 +102,8 @@ export function createEnvironments(options: EnvironmentsOptions) {
     return host;
   }
 
-  // Logs in to the host and checks it runs what the tools need, pinning its host key the first
-  // time.
-  async function checkHost(id: string, target: HostTarget) {
-    const result = await adapter.check(target);
+  // Keeps how the host answered, as its status: by a check, or by a use that found it failed.
+  async function answered(id: string, result: CheckResult) {
     await store.checked(
       id,
       result.ok
@@ -112,6 +111,12 @@ export function createEnvironments(options: EnvironmentsOptions) {
         : { status: "failed", error: result.error, hostKey: result.hostKey },
       now(),
     );
+  }
+
+  // Logs in to the host and checks it runs what the tools need, pinning its host key the first
+  // time.
+  async function checkHost(id: string, target: HostTarget) {
+    await answered(id, await adapter.check(target));
     return summary((await store.find(id))!);
   }
 
@@ -356,7 +361,14 @@ export function createEnvironments(options: EnvironmentsOptions) {
     },
 
     toolset(): Toolset {
-      return workspaceToolset({ store, adapter, serial, closer, now });
+      return workspaceToolset({
+        store,
+        adapter,
+        serial,
+        closer,
+        now,
+        failed: (hostId, error) => answered(hostId, { ok: false, error }),
+      });
     },
   };
 }

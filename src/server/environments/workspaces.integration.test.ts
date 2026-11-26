@@ -20,7 +20,7 @@ import {
 import { organization } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { queries } from "@/server/testing/tracing.ts";
-import type { EnvironmentHost } from "@/shared/environments.ts";
+import type { EnvironmentHost, EnvironmentHostList } from "@/shared/environments.ts";
 
 import type { ToolContext } from "@/server/tools/registry.ts";
 
@@ -649,6 +649,43 @@ describe("the agent's workspace on a host that is not ready", () => {
     const [refused] = await agentCalls(w, [SHELL, { command: "whoami" }]);
     expect(refused).toEqual({ ok: false, error: "build is not ready; its last check failed." });
     expect(w.fake.state.ran).toEqual([]);
+  });
+
+  it("marks the host failed at once when it answers with another host key", async () => {
+    const w = await hostsWorld();
+    const build = await w.addHost(host("build"));
+    await w.addHost(host("other"));
+    w.fake.state.hostKey = "ssh-ed25519 AAAAother";
+    await w.post(w.ada, "Open it");
+    const [refused] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    expect(refused).toEqual({ ok: false, error: "The host key changed" });
+    const hosts = await w.json<EnvironmentHostList>(
+      await w.api("GET", "/org/environment-hosts", w.ada.cookie),
+    );
+    expect(hosts.own.find((listed) => listed.id === build.id)).toMatchObject({
+      status: "failed",
+      error: "The host key changed",
+    });
+  });
+
+  it("marks the host failed at once when a command meets another host key", async () => {
+    const w = await hostsWorld();
+    const build = await w.addHost(host("build"));
+    await w.addHost(host("other"));
+    await w.post(w.ada, "Open it");
+    const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    expect(opened!.ok).toBe(true);
+    w.fake.state.hostKey = "ssh-ed25519 AAAAother";
+    await w.post(w.ada, "Run it");
+    const [refused] = await agentCalls(w, [SHELL, { command: "whoami" }]);
+    expect(refused).toEqual({ ok: false, error: "The host key changed" });
+    const hosts = await w.json<EnvironmentHostList>(
+      await w.api("GET", "/org/environment-hosts", w.ada.cookie),
+    );
+    expect(hosts.own.find((listed) => listed.id === build.id)).toMatchObject({
+      status: "failed",
+      error: "The host key changed",
+    });
   });
 
   it("leaves the thread free to open elsewhere when its folder could not be made", async () => {
