@@ -319,7 +319,15 @@ export function NoticeMessage({
           row.change ? (
             <ChangeTitle change={row.change} parent={parent} />
           ) : (
-            <Crumb parent={parent}>{name}</Crumb>
+            <Crumb
+              parent={parent}
+              // How full the context is reads whole: it wraps on a phone instead of being cut.
+              className={
+                row.type === "context" ? "max-md:leading-snug max-md:whitespace-normal" : undefined
+              }
+            >
+              {name}
+            </Crumb>
           )
         }
         status={

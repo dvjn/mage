@@ -145,6 +145,17 @@ test("a thread too long for its model is compacted from the composer, and goes o
 test.describe("at phone width", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test("the context notice wraps instead of being cut", async ({ page }) => {
+    await signUp(page);
+    await write(page, "Hello\n^usage 150000");
+    const notice = page.getByRole("log", { name: "Events" }).getByText("Context 75% used");
+    await expect(notice).toHaveText("Context 75% used: 150k of 200k, 50k free.");
+    const fits = await notice.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(fits).toBe(true);
+    expect((await notice.boundingBox())!.height).toBeGreaterThan(24);
+    await idle(page);
+  });
+
   test("the full composer wraps, its pickers whole and Compact on the right", async ({ page }) => {
     await signUp(page);
     await write(page, "Hello");
