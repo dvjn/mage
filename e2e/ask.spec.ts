@@ -97,7 +97,10 @@ test("the agent asks, a viewer waits and a messager answers in options and their
   await expect(questions(alan)).toContainText("Paused");
   await expect(questions(alan).getByRole("button", { name: "Skip" })).toBeDisabled();
 
+  // Only a thread they follow reaches their needs you.
   await grace.goto(page.url());
+  await grace.getByRole("button", { name: "More", exact: true }).click();
+  await grace.getByRole("menuitem", { name: "Follow" }).click();
   await expect(grace.getByRole("list", { name: "Needs you" })).toBeVisible();
   const card = questions(grace);
   await expect(card.getByRole("button", { name: "Answer" })).toBeDisabled();
