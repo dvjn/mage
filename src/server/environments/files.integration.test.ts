@@ -16,6 +16,7 @@ import {
   WHOLE_SCRIPT,
   WRITE_SCRIPT,
 } from "./files.ts";
+import { createSshAdapter } from "./ssh.ts";
 
 const ssh = testSshAdapter();
 afterAll(async () => ssh.removeMade());
@@ -149,21 +150,48 @@ describe.skipIf(!process.env.TEST_SSH_URL)("files in a workspace on a real sshd"
   });
 
   test("a profile that prints does not reach what is read", async () => {
-    const { at } = await workspace();
-    // The login user's own profile, put back after.
-    const files = "~/.bashrc ~/.profile";
-    await ssh.exec(
-      host,
-      at,
-      `for f in ${files}; do cp -p "$f" "$f.kept" 2>/dev/null || : > "$f.kept"; echo 'echo noisy' >> "$f"; done; echo quiet > f`,
-      { timeoutMs: 10_000 },
+    // A login user of its own, as other tests run as `plain` while this one's profile prints. It
+    // is made and deleted through `admin`, whose sudo needs no password.
+    const login = `p${ulid().toLowerCase().slice(-12)}`;
+    const admin = testHost();
+    const adminId = ulid();
+    const adminAt = {
+      id: adminId,
+      path: (await ssh.ensureWorkspace(admin, inDefaultFolder(adminId))).path,
+    };
+    const asAdmin = (command: string) => ssh.exec(admin, adminAt, command, { timeoutMs: 30_000 });
+    const made = await asAdmin(
+      [
+        `sudo -n useradd --create-home --shell /bin/bash ${login}`,
+        `sudo -n usermod -p '*' ${login}`,
+        `sudo -n install -d -m 700 -o ${login} -g ${login} /home/${login}/.ssh`,
+        `sudo -n install -m 600 -o ${login} -g ${login} ~/.ssh/authorized_keys /home/${login}/.ssh/`,
+      ].join(" && "),
     );
+    expect(made).toMatchObject({ exitCode: 0, output: "" });
     try {
-      expect(await read(at, "f")).toMatchObject({ content: "1\tquiet" });
-    } finally {
-      await ssh.exec(host, at, `for f in ${files}; do mv "$f.kept" "$f"; done`, {
-        timeoutMs: 10_000,
+      // Its workspace goes with the user, so the adapter that deletes what it made is not used.
+      const own = testHost(login);
+      const bare = createSshAdapter();
+      const id = ulid();
+      const at = { id, path: (await bare.ensureWorkspace(own, inDefaultFolder(id))).path };
+      await bare.exec(
+        own,
+        at,
+        `for f in ~/.bashrc ~/.profile; do echo 'echo noisy' >> "$f"; done; echo quiet > f`,
+        { timeoutMs: 10_000 },
+      );
+      const result = await bare.script(own, at, READ_SCRIPT, {
+        args: ["f", "1", "2000"],
+        maxStdout: READ_STDOUT,
+        timeoutMs: 30_000,
       });
+      expect(result.exitCode).toBe(0);
+      expect(readResultOf(result.stdout, { offset: 1, over: result.over })).toMatchObject({
+        content: "1\tquiet",
+      });
+    } finally {
+      await asAdmin(`sudo -n pkill -KILL -u ${login}; sudo -n userdel --remove ${login}`);
     }
   });
 
