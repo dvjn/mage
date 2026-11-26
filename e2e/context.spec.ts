@@ -141,3 +141,34 @@ test("a thread too long for its model is compacted from the composer, and goes o
   await write(page, "Again");
   await expect(replies(page).last()).toContainText("I have read");
 });
+
+test.describe("at phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the full composer wraps, its pickers whole and Compact on the right", async ({ page }) => {
+    await signUp(page);
+    await write(page, "Hello");
+    await expect(replies(page).last()).toContainText("I have read 1 message,");
+    await idle(page);
+    const box = page.getByLabel("Message", { exact: true });
+    await box.fill("Big\n^status 400 prompt is too long: 250000 tokens > 200000 maximum");
+    await box.press("Enter");
+    const notice = page.getByText("Context full", { exact: true });
+    await expect(notice).toBeVisible();
+
+    const compact = page.getByRole("button", { name: "Compact", exact: true });
+    await expect(compact.locator("svg")).toBeVisible();
+    const text = (await notice.boundingBox())!;
+    const model = (await page.getByRole("combobox", { name: "Model", exact: true }).boundingBox())!;
+    const effort = (await page.getByRole("combobox", { name: "Reasoning effort" }).boundingBox())!;
+    const button = (await compact.boundingBox())!;
+    // The pickers and Compact sit on a second line, under the notice, within the screen.
+    for (const box of [model, effort, button]) {
+      expect(box.y).toBeGreaterThan(text.y + text.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    expect(effort.x).toBeGreaterThan(model.x + model.width);
+    expect(button.x).toBeGreaterThan(effort.x + effort.width);
+    expect(button.x + button.width).toBeGreaterThan(390 - 40);
+  });
+});

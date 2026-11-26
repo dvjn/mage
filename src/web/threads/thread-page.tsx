@@ -18,7 +18,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import { cn } from "cn";
-import { GaugeIcon, HistoryIcon, SplitIcon, Undo2Icon } from "lucide-react";
+import { FoldVerticalIcon, GaugeIcon, HistoryIcon, SplitIcon, Undo2Icon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AskAnswers } from "@/shared/ask.ts";
@@ -911,7 +911,13 @@ export function ThreadPage() {
                           <>
                             {pickers}
                             {detail.data?.context?.compact && !run && (
-                              <Button size="sm" variant="outline" onClick={() => void compactNow()}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="ml-auto"
+                                onClick={() => void compactNow()}
+                              >
+                                <FoldVerticalIcon />
                                 Compact
                               </Button>
                             )}

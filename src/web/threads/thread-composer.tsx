@@ -167,10 +167,13 @@ export function Composer({
 
   if (readOnly) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
         {icon}
         <span className="min-w-0 flex-1">{notice}</span>
-        {action}
+        {/* On a phone what it offers takes a line of its own, under the notice. */}
+        {action && (
+          <div className="flex min-w-0 items-center gap-2 max-sm:basis-full">{action}</div>
+        )}
       </div>
     );
   }
