@@ -217,4 +217,15 @@ test("images a model's reply and a tool's result give back show in the thread", 
   await expect(events.getByRole("button", { name: "View image" })).toHaveCount(2);
   // The model reads the image the call gave back.
   await expect(events.getByText("1 image: image/png, 70 bytes;")).toBeVisible();
+
+  // The call's image opens full size, to download under a name by its kind.
+  await events.getByRole("button", { name: "View image" }).nth(1).click();
+  await expect.poll(() => full.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  const download = viewer.getByRole("link", { name: "Download" });
+  await expect(download).toHaveAttribute("href", /\/files\/[^/?]+\?(.*&)?download=/);
+  const downloading = page.waitForEvent("download");
+  await download.click();
+  expect((await downloading).suggestedFilename()).toBe("image.png");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
 });
