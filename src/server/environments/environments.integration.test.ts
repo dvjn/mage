@@ -82,7 +82,9 @@ describe("an org's hosts", () => {
       "messager",
     );
     expect((await add(host("mine"), grace)).status).toBe(403);
-    expect((await api("DELETE", `/environment-hosts/${body.id}`, grace.cookie)).status).toBe(403);
+    expect((await api("DELETE", `/environment-hosts/${body.id}`, grace.cookie, {})).status).toBe(
+      403,
+    );
     expect((await list("/org/environment-hosts", grace)).canManage).toBe(false);
 
     const stranger = await signUp("Alan Turing", "alan@example.com");
@@ -134,7 +136,7 @@ describe("an org's hosts", () => {
   it("are removed", async () => {
     const { add, list, api, ada } = await withHosts();
     const { body } = await add(host("build"));
-    expect((await api("DELETE", `/environment-hosts/${body.id}`, ada.cookie)).status).toBe(200);
+    expect((await api("DELETE", `/environment-hosts/${body.id}`, ada.cookie, {})).status).toBe(200);
     expect((await list("/org/environment-hosts")).own).toEqual([]);
   });
 });

@@ -6,13 +6,13 @@ import { Building2Icon, CopyIcon, KeyRoundIcon, PlugIcon, Trash2Icon } from "luc
 import { useState } from "react";
 
 import type { EnvironmentHost } from "@/shared/environments.ts";
-import { ConfirmDialog } from "@/web/components/confirm-dialog";
 import { useCopy } from "@/web/shell/toaster";
 import { MoreMenu } from "@/web/components/more-menu";
 import { DropdownMenuItem } from "@/web/components/ui/dropdown-menu";
 import { WithTooltip } from "@/web/components/with-tooltip";
 import { HostPasswordDialog } from "@/web/environments/host-password-dialog";
-import { useCheckHost, useRemoveHost } from "@/web/environments/mutations";
+import { HostRemoveDialog } from "@/web/environments/host-remove-dialog";
+import { useCheckHost } from "@/web/environments/mutations";
 import { RowBadge } from "@/web/shell/settings-row";
 
 export function HostStatus({ host, checking }: { host: EnvironmentHost; checking?: boolean }) {
@@ -34,7 +34,6 @@ export function HostRow({
 }) {
   const check = useCheckHost();
   const copy = useCopy();
-  const removal = useRemoveHost();
   const [removing, setRemoving] = useState(false);
   const [installing, setInstalling] = useState(false);
   const error = check.error?.message ?? (host.status === "failed" ? host.error : null);
@@ -91,19 +90,7 @@ export function HostRow({
         </DropdownMenuItem>
       </MoreMenu>
       <HostPasswordDialog host={host} open={installing} onOpenChange={setInstalling} />
-      <ConfirmDialog
-        open={removing}
-        onOpenChange={(open) => {
-          setRemoving(open);
-          if (!open) removal.reset();
-        }}
-        title={`Remove ${host.name}?`}
-        description="Threads lose their workspaces on it."
-        error={removal.error?.message}
-        disabled={removal.isPending}
-        action="Remove"
-        onConfirm={() => removal.mutate(host.id, { onSuccess: () => setRemoving(false) })}
-      />
+      <HostRemoveDialog host={host} open={removing} onOpenChange={setRemoving} />
     </li>
   );
 }

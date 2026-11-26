@@ -54,3 +54,36 @@ test("an owner closes a thread's workspace from the Workspaces settings", async 
     page.getByText("Closing this workspace. Its files are being deleted.").first(),
   ).toBeVisible();
 });
+
+test("removing an environment asks what to do with its workspaces, and keeps their folders when it does not answer", async ({
+  page,
+}) => {
+  const email = await signUp(page);
+  // Nothing listens there, so cleaning up cannot reach it.
+  const host = await addUncheckedHost(email, {
+    name: "build",
+    address: "127.0.0.1",
+    port: 1,
+    login: "admin",
+  });
+  await addWorkspace(email, host.id, "Deploy notes");
+  await addWorkspace(email, host.id, "Release");
+  await page.goto("/org/environments");
+  const row = page.getByRole("listitem", { name: "build" });
+  await row.getByRole("button", { name: "More for build" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove build?" });
+  await expect(dialog).toContainText("2 threads have workspaces on it.");
+  await expect(dialog.getByRole("radio", { name: "Clean up workspaces" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "Keep workspaces" })).not.toBeChecked();
+
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "build didn't answer, so its workspaces weren't cleaned up.",
+  );
+  await dialog.getByRole("button", { name: "Remove and keep folders" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("No environments")).toBeVisible();
+  await page.getByRole("link", { name: "Workspaces" }).click();
+  await expect(page.getByText("No open workspaces")).toBeVisible();
+});

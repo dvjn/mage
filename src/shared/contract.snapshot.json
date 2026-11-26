@@ -1730,6 +1730,9 @@
         },
         "canInstallKey": {
           "type": "boolean"
+        },
+        "workspaces": {
+          "type": "number"
         }
       },
       "required": [
@@ -1746,7 +1749,8 @@
         "error",
         "checkedAt",
         "createdAt",
-        "canInstallKey"
+        "canInstallKey",
+        "workspaces"
       ]
     },
     "environments.ts#environmentHostStatusSchema": {
@@ -1837,6 +1841,20 @@
       "required": [
         "password"
       ]
+    },
+    "environments.ts#hostRemovalSchema": {
+      "$id": "environments.ts#hostRemovalSchema",
+      "type": "object",
+      "properties": {
+        "workspaces": {
+          "default": "clean",
+          "type": "string",
+          "enum": [
+            "clean",
+            "keep"
+          ]
+        }
+      }
     },
     "environments.ts#newEnvironmentHostSchema": {
       "$id": "environments.ts#newEnvironmentHostSchema",

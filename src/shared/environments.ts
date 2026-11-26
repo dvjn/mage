@@ -28,6 +28,8 @@ export const environmentHostSchema = z.object({
   createdAt: z.iso.datetime(),
   // Its key may be installed with the login user's password: it is not ready.
   canInstallKey: z.boolean(),
+  // How many threads have workspaces on it.
+  workspaces: z.number(),
 });
 
 export type EnvironmentHost = z.infer<typeof environmentHostSchema>;
@@ -92,6 +94,14 @@ export type NewEnvironmentHost = z.infer<typeof newEnvironmentHostSchema>;
 export const hostChangesSchema = hostFieldsSchema.pick({ workspaceFolder: true });
 
 export type HostChanges = z.infer<typeof hostChangesSchema>;
+
+// What removing a host does with the workspaces on it: delete their folders on the machine first,
+// or leave them there. Either way Mage closes them.
+export const hostRemovalSchema = z.object({
+  workspaces: z.enum(["clean", "keep"]).default("clean"),
+});
+
+export type HostRemoval = z.input<typeof hostRemovalSchema>;
 
 // The login user's password, used once to install the host's key; kept as typed.
 export const hostPasswordSchema = z.object({ password: z.string().min(1).max(1024) });

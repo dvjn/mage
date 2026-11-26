@@ -34,6 +34,8 @@ export interface HostRow {
   createdAt: Date;
 }
 
+export type ListedHostRow = HostRow & { workspaces: number };
+
 export interface NewHost {
   id: string;
   orgId: string;
@@ -98,6 +100,19 @@ const hostColumns = {
   error: environmentHost.error,
   checkedAt: environmentHost.checkedAt,
   createdAt: environmentHost.createdAt,
+};
+
+// A host's columns with how many threads have workspaces on it, open or being opened.
+// Named in full: in a select from one table, drizzle leaves its columns unqualified, which the
+// subquery would read as its own.
+const listedColumns = {
+  ...hostColumns,
+  workspaces: sql<number>`(
+    select count(*) from thread_workspace w
+    where w.host_id = environment_host.id
+      and w.thread_id is not null
+      and w.status in ('opening', 'open')
+  )`.mapWith(Number),
 };
 
 const workspaceColumns = {
@@ -225,9 +240,9 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       await db.delete(environmentHostDraft).where(eq(environmentHostDraft.id, id));
     },
 
-    async find(id: string): Promise<HostRow | null> {
+    async find(id: string): Promise<ListedHostRow | null> {
       const [row] = await db
-        .select(hostColumns)
+        .select(listedColumns)
         .from(environmentHost)
         .where(eq(environmentHost.id, id))
         .limit(1);
@@ -235,9 +250,9 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
     },
 
     // The org's own hosts, or a space's own.
-    async listed(orgId: string, spaceId: string | null): Promise<HostRow[]> {
+    async listed(orgId: string, spaceId: string | null): Promise<ListedHostRow[]> {
       return db
-        .select(hostColumns)
+        .select(listedColumns)
         .from(environmentHost)
         .where(
           and(
@@ -300,6 +315,14 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
     // Where the host's new workspaces are made.
     async setWorkspaceFolder(id: string, workspaceFolder: string) {
       await db.update(environmentHost).set({ workspaceFolder }).where(eq(environmentHost.id, id));
+    },
+
+    // Every workspace on the host, its thread's or a deleted thread's, in any state.
+    async workspacesOnHost(id: string) {
+      return db
+        .select(workspaceColumns)
+        .from(threadWorkspace)
+        .where(eq(threadWorkspace.hostId, id));
     },
 
     async remove(id: string) {

@@ -640,6 +640,68 @@ describe("open workspaces in settings", () => {
   });
 });
 
+describe("removing an environment with workspaces on it", () => {
+  const CLOSING = "Closing this workspace. Its files are being deleted.";
+  const KEPT = "This workspace was closed. Its files stay on the machine.";
+  const told = async (w: Awaited<ReturnType<typeof openWorld>>, text = CLOSING) =>
+    (await w.detail()).rows.filter((row) => row.kind === "notice" && row.text === text);
+  const listedBuild = async (w: Awaited<ReturnType<typeof openWorld>>) =>
+    (
+      await w.json<EnvironmentHostList>(await w.api("GET", "/org/environment-hosts", w.ada.cookie))
+    ).own.find((listed) => listed.name === "build");
+
+  it("cleans them up: their folders go, the threads are told, and the environment goes", async () => {
+    const w = await openWorld();
+    const other = await w.otherWorkspace(w.build.id);
+    expect(await listedBuild(w)).toMatchObject({ workspaces: 2 });
+    const removed = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "clean",
+    });
+    expect(removed.status).toBe(200);
+    expect(w.fake.state.workspaces.has(w.path)).toBe(false);
+    expect(w.fake.state.workspaces.has(folderOf("admin", other.id))).toBe(false);
+    expect(await workspaceRows(w)).toEqual([]);
+    expect(await told(w)).toHaveLength(1);
+    expect(await listedBuild(w)).toBeUndefined();
+  });
+
+  it("keeps them: their folders stay on the machine, and Mage closes them all the same", async () => {
+    const w = await openWorld();
+    const removed = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "keep",
+    });
+    expect(removed.status).toBe(200);
+    expect(w.fake.state.workspaces.has(w.path)).toBe(true);
+    expect(await workspaceRows(w)).toEqual([]);
+    expect(await told(w, KEPT)).toHaveLength(1);
+    expect(await told(w)).toEqual([]);
+    const listed = await w.json<Listed>(await w.api("GET", "/org/thread-workspaces", w.ada.cookie));
+    expect(listed.items).toEqual([]);
+  });
+
+  it("is refused while the machine does not answer the clean-up, and done keeping the folders", async () => {
+    const w = await openWorld();
+    w.fake.state.down = true;
+    const refused = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "clean",
+    });
+    expect(refused.status).toBe(502);
+    expect(await refused.json()).toEqual({
+      error: "build didn't answer, so its workspaces weren't cleaned up.",
+      field: "workspaces",
+    });
+    expect(await listedBuild(w)).toMatchObject({ workspaces: 1 });
+    expect(await told(w)).toEqual([]);
+    const kept = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "keep",
+    });
+    expect(kept.status).toBe(200);
+    expect(await workspaceRows(w)).toEqual([]);
+    expect(await told(w, KEPT)).toHaveLength(1);
+    expect(await told(w)).toEqual([]);
+  });
+});
+
 describe.skipIf(!process.env.TEST_DATABASE_URL)("the open workspaces list", () => {
   it("makes as many queries for ten workspaces as for one", async () => {
     const w = await openWorld();
@@ -762,7 +824,7 @@ async function sshdWorld(workspaceFolder?: string) {
     }),
   );
   expect(sshd).toMatchObject({ status: "ready", error: null });
-  return w;
+  return { ...w, sshd };
 }
 
 // What a command shows on the local sshd, run in a workspace of its own, deleted once the file's
@@ -816,6 +878,19 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
     });
     expect(await onSshd(path)).toBe(false);
     expect(await onSshdRunning(row!.id)).toBe(false);
+  }, 60_000);
+
+  it("is deleted from the machine when its environment is removed cleaning up", async () => {
+    const w = await sshdWorld();
+    await w.post(w.ada, "Open it");
+    const [opened] = await agentCalls(w, [OPEN_WORKSPACE, { host: "sshd" }]);
+    const { path } = opened!.value as { path: string };
+    expect(await onSshd(path)).toBe(true);
+    const removed = await w.api("DELETE", `/environment-hosts/${w.sshd.id}`, w.ada.cookie, {
+      workspaces: "clean",
+    });
+    expect(removed.status).toBe(200);
+    expect(await onSshd(path)).toBe(false);
   }, 60_000);
 
   it("is checked ready, and the agent opens a workspace there and runs a command in its folder", async () => {

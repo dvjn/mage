@@ -4,6 +4,7 @@ import { type ApiEnv, checkedBody, signedIn } from "@/server/http.ts";
 import {
   hostChangesSchema,
   hostPasswordSchema,
+  hostRemovalSchema,
   newEnvironmentHostSchema,
 } from "@/shared/environments.ts";
 
@@ -12,6 +13,7 @@ import type { Environments } from "./service.ts";
 const newHost = checkedBody(newEnvironmentHostSchema);
 const hostPassword = checkedBody(hostPasswordSchema);
 const hostChanges = checkedBody(hostChangesSchema);
+const hostRemoval = checkedBody(hostRemovalSchema);
 
 export function environmentRoutes(options: { environments: Environments }) {
   const { environments } = options;
@@ -63,8 +65,9 @@ export function environmentRoutes(options: { environments: Environments }) {
       const principal = signedIn(c.var.principal);
       return c.json(await environments.closeWorkspace(principal, c.req.param("id")), 200);
     })
-    .delete("/v1/environment-hosts/:id", async (c) => {
-      await environments.remove(signedIn(c.var.principal), c.req.param("id"));
+    .delete("/v1/environment-hosts/:id", hostRemoval, async (c) => {
+      const principal = signedIn(c.var.principal);
+      await environments.remove(principal, c.req.param("id"), c.req.valid("json"));
       return c.json({ ok: true }, 200);
     });
 }

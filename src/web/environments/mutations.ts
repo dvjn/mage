@@ -72,13 +72,21 @@ export function useCloseWorkspace() {
   });
 }
 
+// Removes a host, deleting the folders of the workspaces on it first or keeping them there.
 export function useRemoveHost() {
+  const queryClient = useQueryClient();
   const changed = useHostsChanged();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiClient.v1["environment-hosts"][":id"].$delete({ param: { id } });
-      if (!res.ok) throw new Error(await errorOf(res));
+    mutationFn: async ({ id, workspaces }: { id: string; workspaces: "clean" | "keep" }) => {
+      const res = await apiClient.v1["environment-hosts"][":id"].$delete({
+        param: { id },
+        json: { workspaces },
+      });
+      if (!res.ok) throw await apiErrorOf(res);
     },
-    onSuccess: changed,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["thread-workspaces"] });
+      return changed();
+    },
   });
 }

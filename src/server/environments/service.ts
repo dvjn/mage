@@ -27,18 +27,28 @@ import {
   type EnvironmentHostList,
   type HostDraft,
   type HostChanges,
+  type HostRemoval,
+  hostRemovalSchema,
   hostChangesSchema,
   newEnvironmentHostSchema,
   type NewEnvironmentHost,
   type ThreadWorkspaceList,
 } from "@/shared/environments.ts";
 
-import type { CheckResult, EnvironmentAdapter, HostTarget } from "./adapter.ts";
+import {
+  type CheckResult,
+  type EnvironmentAdapter,
+  HostError,
+  type HostTarget,
+} from "./adapter.ts";
 import { createCloser } from "./closing.ts";
-import type { EnvironmentStore, HostRow } from "./store.ts";
+import type { EnvironmentStore, ListedHostRow } from "./store.ts";
 import { workspaceToolset } from "./workspaces.ts";
 
 const NOT_FOUND = "Environment not found";
+// What a thread is told when its workspace is closed: with its folder being deleted, or kept.
+const CLOSING = "Closing this workspace. Its files are being deleted.";
+const CLOSED_KEPT = "This workspace was closed. Its files stay on the machine.";
 const ORG_ONLY = "Only the organization's owners can do this";
 const KEY_WORKS = "Its key already works";
 const NO_WORKSPACE = "Workspace not found";
@@ -60,7 +70,7 @@ export interface EnvironmentsOptions {
 
 export type Environments = ReturnType<typeof createEnvironments>;
 
-function summary(row: HostRow): EnvironmentHost {
+function summary(row: ListedHostRow): EnvironmentHost {
   return {
     id: row.id,
     spaceId: row.spaceId,
@@ -76,6 +86,7 @@ function summary(row: HostRow): EnvironmentHost {
     checkedAt: row.checkedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     canInstallKey: row.status !== "ready",
+    workspaces: row.workspaces,
   };
 }
 
@@ -105,6 +116,29 @@ export function createEnvironments(options: EnvironmentsOptions) {
         : { status: "failed", error: result.error, hostKey: result.hostKey },
       now(),
     );
+  }
+
+  // Tells each thread, without waking its agent, that the person closed its workspace.
+  async function tellClosing(principal: Principal, threadIds: string[], text = CLOSING) {
+    if (threadIds.length === 0) return;
+    const found = await store.person(principal.userId);
+    const who = found?.name ?? "Someone";
+    const actor = {
+      kind: "person" as const,
+      userId: principal.userId,
+      name: who,
+      ...(found?.handle && { handle: found.handle }),
+    };
+    for (const threadId of threadIds) {
+      await queue.enqueue(
+        threadId,
+        {
+          kind: "notice",
+          notice: silentChange(threadId, who, text, undefined, actor),
+        },
+        { origin: { kind: "person", id: principal.userId } },
+      );
+    }
   }
 
   // Logs in to the host and checks its workspace folder, pinning its host key the first time.
@@ -316,36 +350,43 @@ export function createEnvironments(options: EnvironmentsOptions) {
       const { threadId } = workspace;
       await transact(async () => {
         if (!(await store.closing(workspace.id)) || !threadId) return;
-        const found = await store.person(principal.userId);
-        const who = found?.name ?? "Someone";
-        await queue.enqueue(
-          threadId,
-          {
-            kind: "notice",
-            notice: silentChange(
-              threadId,
-              who,
-              "Closing this workspace. Its files are being deleted.",
-              undefined,
-              {
-                kind: "person",
-                userId: principal.userId,
-                name: who,
-                ...(found?.handle && { handle: found.handle }),
-              },
-            ),
-          },
-          { origin: { kind: "person", id: principal.userId } },
-        );
+        await tellClosing(principal, [threadId]);
       });
       const closed = await closer.close(workspace);
       return { status: closed === "closed" ? ("closed" as const) : ("closing" as const) };
     },
 
-    // Its workspaces go with it; their folders stay on the machine.
-    async remove(principal: Principal, id: string) {
-      await manageable(principal, id);
-      await store.remove(id);
+    // Removes a host, closing its workspaces: their folders are deleted on the machine first
+    // unless kept there, and a machine that does not answer then leaves the host as it was. Each
+    // thread that had one open is told, as by a close, or that the folder stays when kept.
+    async remove(principal: Principal, id: string, input: HostRemoval = {}) {
+      const host = await manageable(principal, id);
+      const { workspaces } = hostRemovalSchema.parse(input);
+      const rows = await store.workspacesOnHost(id);
+      const target = await store.targetOf(id);
+      if (workspaces === "clean" && target) {
+        for (const row of rows) {
+          try {
+            await adapter.destroyWorkspace(target, { id: row.id, path: row.path });
+          } catch (err) {
+            if (!(err instanceof HostError)) throw err;
+            throw new ServiceError(
+              502,
+              `${host.name} didn't answer, so its workspaces weren't cleaned up.`,
+              { field: "workspaces" },
+            );
+          }
+        }
+      }
+      await transact(async () => {
+        const open = rows.filter((row) => row.status !== "closing");
+        await tellClosing(
+          principal,
+          open.flatMap((row) => (row.threadId ? [row.threadId] : [])),
+          workspaces === "keep" ? CLOSED_KEPT : CLOSING,
+        );
+        await store.remove(id);
+      });
     },
 
     // Closes the workspaces of deleted threads and those a host did not answer for; answers how
