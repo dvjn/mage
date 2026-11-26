@@ -14,6 +14,7 @@ import {
 import {
   TEST_SSH_PRIVATE_KEY,
   TEST_SSH_PUBLIC_KEY,
+  inDefaultFolder,
   testHost,
   testSshAdapter,
 } from "@/server/testing/ssh.ts";
@@ -45,7 +46,7 @@ async function hostsWorld() {
   const w = await world({}, { hosts: { adapter: fake.adapter, keypairs } });
   // Added as the dialog adds it, ready; or saved never checked, as hosts were before.
   async function addHost(
-    fields: ReturnType<typeof host>,
+    fields: ReturnType<typeof host> & { workspaceFolder?: string },
     path = "/org/environment-hosts",
     checked = true,
   ): Promise<{ id: string }> {
@@ -205,6 +206,39 @@ function fakeFiles(fake: ReturnType<typeof fakeHosts>) {
   };
   return files;
 }
+
+describe("the agent's workspace in the host's workspace folder", () => {
+  it("opens there, and keeps its folder when the host's changes, until cleaned up", async () => {
+    const w = await hostsWorld();
+    const { id } = await w.addHost({ ...host("build"), workspaceFolder: "/srv/agents" });
+    await w.post(w.ada, "Open and run");
+    const [opened, ran] = await agentCalls(
+      w,
+      [OPEN_WORKSPACE, { host: "build" }],
+      [SHELL, { command: "pwd" }],
+    );
+    const { path } = opened!.value as { path: string };
+    expect(path).toMatch(/^\/srv\/agents\/[0-9a-z]{26}$/);
+    expect(ran).toMatchObject({ ok: true, value: { output: `${path}\n` } });
+
+    const changed = await w.api("PATCH", `/environment-hosts/${id}`, w.ada.cookie, {
+      workspaceFolder: "~/other",
+    });
+    expect(await changed.json()).toMatchObject({ workspaceFolder: "~/other", status: "ready" });
+    await w.post(w.ada, "Again");
+    const [same, cleaned, fresh] = await agentCalls(
+      w,
+      [OPEN_WORKSPACE, { host: "build" }],
+      [CLEAN_UP, {}],
+      [OPEN_WORKSPACE, { host: "build" }],
+    );
+    expect(same).toEqual({ ok: true, value: { host: "build", path } });
+    expect(cleaned).toEqual({ ok: true, value: { host: "build", path } });
+    const next = (fresh!.value as { path: string }).path;
+    expect(next).toMatch(/^\/home\/admin\/other\/[0-9a-z]{26}$/);
+    expect([...w.fake.state.workspaces]).toEqual([next]);
+  });
+});
 
 describe("files in the agent's workspace", () => {
   it("are read and searched without asking, while writes, edits and commands ask", async () => {
@@ -703,8 +737,9 @@ describe("the agent's workspace on a host that is not ready", () => {
   });
 });
 
-// A world whose org has the local sshd as its host `sshd`, checked ready.
-async function sshdWorld() {
+// A world whose org has the local sshd as its host `sshd`, checked ready, its workspaces made in
+// the folder when one is given.
+async function sshdWorld(workspaceFolder?: string) {
   const url = new URL(process.env.TEST_SSH_URL!);
   const w = await world(
     {},
@@ -721,6 +756,7 @@ async function sshdWorld() {
       address: url.hostname,
       port: Number(url.port || 22),
       login: url.username,
+      ...(workspaceFolder && { workspaceFolder }),
     }),
   );
   expect(sshd).toMatchObject({ status: "ready", error: null });
@@ -735,7 +771,7 @@ let looker: WorkspaceAt | undefined;
 async function lookOnSshd(command: string) {
   if (!looker) {
     const id = ulid();
-    looker = { id, path: (await ssh.ensureWorkspace(testHost(), id)).path };
+    looker = { id, path: (await ssh.ensureWorkspace(testHost(), inDefaultFolder(id))).path };
   }
   return ssh.exec(testHost(), looker, command, { timeoutMs: 10_000 });
 }
@@ -819,4 +855,46 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
     expect(cleaned).toEqual({ ok: true, value: { host: "sshd", path: folder } });
     expect(await onSshd(folder)).toBe(false);
   }, 60_000);
+
+  it("opens a workspace in the host's own workspace folder and deletes it from there", async () => {
+    const w = await sshdWorld("~/work/agents");
+    await w.post(w.ada, "Where are you?");
+    const [opened, ran, cleaned] = await agentCalls(
+      w,
+      [OPEN_WORKSPACE, { host: "sshd" }],
+      [SHELL, { command: "pwd" }],
+      [CLEAN_UP, {}],
+    );
+    const { path } = opened!.value as { path: string };
+    const login = new URL(process.env.TEST_SSH_URL!).username;
+    expect(path).toMatch(new RegExp(`^/home/${login}/work/agents/[0-9a-z]{26}$`));
+    expect(ran).toMatchObject({ ok: true, value: { exit_code: 0, output: `${path}\n` } });
+    expect(cleaned).toEqual({ ok: true, value: { host: "sshd", path } });
+    expect(await onSshd(path)).toBe(false);
+  }, 60_000);
+
+  it("is not added with a workspace folder its login user cannot write", async () => {
+    const url = new URL(process.env.TEST_SSH_URL!);
+    const w = await world(
+      {},
+      {
+        hosts: {
+          keypairs: () => ({ privateKey: TEST_SSH_PRIVATE_KEY, publicKey: TEST_SSH_PUBLIC_KEY }),
+        },
+      },
+    );
+    const draft = await w.json<{ id: string }>(
+      await w.api("POST", "/org/environment-host-drafts", w.ada.cookie, {
+        address: url.hostname,
+        port: Number(url.port || 22),
+        login: url.username,
+        workspaceFolder: "/srv/agents",
+      }),
+    );
+    const checked = await w.api("POST", `/environment-host-drafts/${draft.id}/check`, w.ada.cookie);
+    expect(await checked.json()).toEqual({
+      ok: false,
+      error: `${url.username} cannot create or write /srv/agents`,
+    });
+  });
 });

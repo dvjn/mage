@@ -6,9 +6,10 @@
 // reached for its host key, pinned from then on, and the keypair made; once its key logs in and
 // runs a command, the host is added from the draft, ready. A check of a host logs in, runs a
 // command, and marks it ready or failed with why; a host key that changes fails every check and
-// every use, and the agent meeting it marks the host failed at once. A host is named by its name,
-// unique in the org across the org's and its spaces' hosts. Hosts are not changed: one is removed
-// and added again.
+// every use, and the agent meeting it marks the host failed at once. A check also makes sure the
+// login user can make and write the host's workspace folder. A host is named by its name, unique
+// in the org across the org's and its spaces' hosts. Only a host's workspace folder changes, for
+// new workspaces; otherwise one is removed and added again.
 
 import { createHash } from "node:crypto";
 
@@ -28,6 +29,8 @@ import {
   type EnvironmentHostList,
   type HostDraft,
   type HostDraftInput,
+  type HostChanges,
+  hostChangesSchema,
   hostDraftInputSchema,
   newEnvironmentHostSchema,
   type NewEnvironmentHost,
@@ -76,6 +79,7 @@ function summary(row: HostRow): EnvironmentHost {
     address: row.address,
     port: row.port,
     login: row.login,
+    workspaceFolder: row.workspaceFolder,
     publicKey: row.publicKey,
     status: row.status,
     error: row.error,
@@ -274,6 +278,15 @@ export function createEnvironments(options: EnvironmentsOptions) {
       const result = await adapter.installKey(draft.target, draft.publicKey, password);
       if (!result.ok) throw new ServiceError(502, result.error, { field: "password" });
       return checkDraft(draft.id, draft.target);
+    },
+
+    // Changes where the host's new workspaces are made, then checks the host, as the login user
+    // must be able to write there; open workspaces stay where they are.
+    async update(principal: Principal, id: string, input: HostChanges) {
+      const host = await manageable(principal, id);
+      const { workspaceFolder } = hostChangesSchema.parse(input);
+      await store.setWorkspaceFolder(host.id, workspaceFolder);
+      return checkHost(host.id, (await store.targetOf(host.id))!);
     },
 
     async check(principal: Principal, id: string) {

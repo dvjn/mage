@@ -1,7 +1,7 @@
 // The shell text the server sends to a host, and the output it keeps of what comes back. Every
-// workspace runs as the host's login user, in a folder of its own under that user's home. What a
-// workspace runs carries its id in its environment, inherited by all it starts, so it can be found
-// and ended without ending anything else the user runs.
+// workspace runs as the host's login user, in a folder of its own under the host's workspace
+// folder. What a workspace runs carries its id in its environment, inherited by all it starts, so
+// it can be found and ended without ending anything else the user runs.
 
 // One shell word, whatever the text holds.
 export function shellQuote(text: string): string {
@@ -15,9 +15,6 @@ export function hostCommand(script: string, args: readonly string[] = []): strin
   const encoded = Buffer.from(text).toString("base64");
   return `sh -c 'eval "$(printf %s ${encoded} | base64 -d)"'`;
 }
-
-// Where the workspaces are, under the login user's home.
-export const WORKSPACES_DIR = "agent-workspaces";
 
 // The variable whose value marks what a workspace runs.
 export const WORKSPACE_MARK = "AGENT_WORKSPACE_ID";
@@ -48,33 +45,65 @@ const STOP = [
   `}`,
 ].join("\n");
 
-// Makes the workspace's private folder when missing, then prints its path.
+// A workspace's folder as first kept: the host's workspace folder and its name. `~/` stays for
+// the host to read as the login user's home.
+export function workspacePath(folder: string, id: string): string {
+  return `${folder}/${workspaceName(id)}`;
+}
+
+// `resolve` sets "$d" to the path given, `~/` read as the home; it fails for a path that is then
+// not absolute, or, when a workspace's name is given, does not end in it.
+const RESOLVE = [
+  `resolve() {`,
+  `  case $1 in "~/"*) d=\${1#"~/"}; d="$HOME/$d" ;; *) d=$1 ;; esac`,
+  `  case $d in /*) ;; *) return 1 ;; esac`,
+  `  [ -z "$2" ] || [ "\${d##*/}" = "$2" ]`,
+  `}`,
+].join("\n");
+
+// Makes the workspace's private folder when missing, then prints its absolute path. Arguments:
+// the id and the folder as kept.
 export const OPEN_SCRIPT = [
+  `w=$1`,
+  RESOLVE,
+  `resolve "$2" "$w" || exit 1`,
   `umask 077`,
-  `d="$HOME/${WORKSPACES_DIR}/$1"`,
   `mkdir -p -- "$d" || exit 1`,
   `printf '%s' "$d"`,
 ].join("\n");
 
-export function openArgs(id: string): string[] {
-  return [workspaceName(id)];
+export function openArgs(workspace: { id: string; path: string }): string[] {
+  return [workspaceName(workspace.id), workspace.path];
 }
 
+// Whether the login user can make the host's workspace folder and write in it, as opening a
+// workspace does; ends with 3 when not.
+export const FOLDER_SCRIPT = [
+  RESOLVE,
+  `resolve "$1" || exit 3`,
+  `(umask 077 && mkdir -p -- "$d") 2>/dev/null || exit 3`,
+  `t=$(mktemp -d "$d/.check.XXXXXX" 2>/dev/null) || exit 3`,
+  `rmdir -- "$t"`,
+].join("\n");
+
 // Ends what the workspace runs, then deletes its folder, files it made read-only included. Done
-// for a workspace whose folder is not there.
+// for a workspace whose folder is not there, or was never kept. Arguments: the id and the folder
+// as kept, if it was.
 export const DESTROY_SCRIPT = [
   `w=$1`,
   STOP,
   `stop`,
-  `d="$HOME/${WORKSPACES_DIR}/$w"`,
+  `[ -n "$2" ] || exit 0`,
+  RESOLVE,
+  `resolve "$2" "$w" || exit 1`,
   `[ -e "$d" ] || exit 0`,
   `chmod -R u+rwx -- "$d" 2>/dev/null`,
   `rm -rf -- "$d"`,
   `[ ! -e "$d" ]`,
 ].join("\n");
 
-export function destroyArgs(id: string): string[] {
-  return [workspaceName(id)];
+export function destroyArgs(workspace: { id: string; path: string | null }): string[] {
+  return [workspaceName(workspace.id), workspace.path ?? ""];
 }
 
 // Ends what the workspace runs, as after a call that was cut off.

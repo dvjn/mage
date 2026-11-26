@@ -18,7 +18,7 @@ async function withHosts() {
   const workspace = setup({}, { hosts: { adapter: fake.adapter, keypairs } });
   const ada = await workspace.signUp("Ada Lovelace", "ada@example.com");
   async function add(
-    fields: ReturnType<typeof host>,
+    fields: ReturnType<typeof host> & { workspaceFolder?: string },
     who: { cookie: string } = ada,
     path = "/org/environment-hosts",
   ) {
@@ -151,6 +151,92 @@ describe("an org's hosts", () => {
     const { body } = await add(host("build"));
     expect((await api("DELETE", `/environment-hosts/${body.id}`, ada.cookie)).status).toBe(200);
     expect((await list("/org/environment-hosts")).own).toEqual([]);
+  });
+});
+
+describe("a host's workspace folder", () => {
+  it("is ~/agent-workspaces unless given, and kept as given without a trailing slash", async () => {
+    const { add, db } = await withHosts();
+    expect((await add(host("build"))).body).toMatchObject({
+      status: "ready",
+      workspaceFolder: "~/agent-workspaces",
+    });
+    const custom = await add({ ...host("lab"), workspaceFolder: " /srv/agents/ " });
+    expect(custom.body).toMatchObject({ status: "ready", workspaceFolder: "/srv/agents" });
+    const rows = await db.select().from(schema.environmentHost);
+    expect(rows.map((row) => row.workspaceFolder).sort()).toEqual([
+      "/srv/agents",
+      "~/agent-workspaces",
+    ]);
+  });
+
+  it("refuses a path not from / or ~/, with .., or with characters a shell reads", async () => {
+    const { start, where, api, ada, add } = await withDrafts();
+    const { body: added } = await add(host("build"));
+    for (const workspaceFolder of [
+      "agents",
+      "~agents",
+      "~root/agents",
+      "/",
+      "~/",
+      "/srv/../etc",
+      "~/..",
+      "/srv/a b",
+      "/srv/$(id)",
+      "/srv/a;rm",
+      "/srv/`id`",
+      "/srv/a\nb",
+      "/srv/'a'",
+      `/${"a".repeat(255)}`,
+    ]) {
+      expect(await start({ ...where, workspaceFolder }), workspaceFolder).toMatchObject({
+        status: 400,
+        body: { field: "workspaceFolder" },
+      });
+      const changed = await api("PATCH", `/environment-hosts/${added.id}`, ada.cookie, {
+        workspaceFolder,
+      });
+      expect(changed.status, workspaceFolder).toBe(400);
+    }
+  });
+
+  it("fails the access check by name when the login user cannot make or write it", async () => {
+    const { start, checkDraft, where } = await withDrafts();
+    const draft = (await start({ ...where, workspaceFolder: "/root/agents" })).body;
+    expect((await checkDraft(draft.id)).body).toEqual({
+      ok: false,
+      error: "admin cannot create or write /root/agents",
+    });
+  });
+
+  it("is changed by those who manage the host, which is checked there again", async () => {
+    const { add, api, ada, signUp, join, yourSpace, list } = await withHosts();
+    const { body } = await add(host("build"));
+    const change = (workspaceFolder: string, who: { cookie: string } = ada) =>
+      api("PATCH", `/environment-hosts/${body.id}`, who.cookie, { workspaceFolder });
+    const failed = await change("/root/agents");
+    expect(failed.status).toBe(200);
+    expect(await failed.json()).toMatchObject({
+      workspaceFolder: "/root/agents",
+      status: "failed",
+      error: "admin cannot create or write /root/agents",
+    });
+    const fixed = await change("~/work/agents");
+    expect(await fixed.json()).toMatchObject({
+      workspaceFolder: "~/work/agents",
+      status: "ready",
+      error: null,
+    });
+    expect((await list("/org/environment-hosts")).own[0]).toMatchObject({
+      workspaceFolder: "~/work/agents",
+    });
+
+    const grace = await join(
+      await signUp("Grace Hopper", "grace@example.com"),
+      (await yourSpace(ada.cookie)).id,
+      "messager",
+    );
+    expect((await change("/srv/agents", grace)).status).toBe(403);
   });
 });
 

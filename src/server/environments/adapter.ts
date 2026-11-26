@@ -11,12 +11,20 @@ export interface HostTarget {
   privateKey: string;
   // `<type> <base64>`; null until the first connection pins it.
   hostKey: string | null;
+  // Where new workspaces are made, which a check makes sure the login user can write.
+  workspaceFolder: string;
 }
 
 // A thread's workspace on a host: its id marks what it runs, and its folder is where it works.
 export interface WorkspaceAt {
   id: string;
   path: string;
+}
+
+// A workspace being deleted: its folder as kept, null for one never kept.
+export interface WorkspaceGone {
+  id: string;
+  path: string | null;
 }
 
 export interface ExecResult {
@@ -42,8 +50,9 @@ export interface EnvironmentAdapter {
   // Logs in once with the login user's password and adds the public key to what it authorizes
   // when not there already. The password is used for that login alone.
   installKey(target: HostTarget, publicKey: string, password: string): Promise<CheckResult>;
-  // Idempotent: makes the workspace's private folder when missing.
-  ensureWorkspace(target: HostTarget, id: string): Promise<{ path: string }>;
+  // Idempotent: makes the workspace's private folder at its path when missing, and answers that
+  // path made absolute.
+  ensureWorkspace(target: HostTarget, workspace: WorkspaceAt): Promise<{ path: string }>;
   exec(
     target: HostTarget,
     workspace: WorkspaceAt,
@@ -52,7 +61,7 @@ export interface EnvironmentAdapter {
   ): Promise<ExecResult>;
   // Idempotent: ends what the workspace runs, then deletes its folder. One whose folder is not
   // there is done.
-  destroyWorkspace(target: HostTarget, id: string): Promise<void>;
+  destroyWorkspace(target: HostTarget, workspace: WorkspaceGone): Promise<void>;
   // The server's own fixed script in the workspace's folder: no login shell, its arguments passed
   // as words, stdout kept apart from stderr up to a limit.
   script(

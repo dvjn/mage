@@ -25,6 +25,7 @@ export interface HostRow {
   address: string;
   port: number;
   login: string;
+  workspaceFolder: string;
   publicKey: string;
   hostKey: string | null;
   status: "pending" | "ready" | "failed";
@@ -42,6 +43,8 @@ export interface NewHost {
   address: string;
   port: number;
   login: string;
+  // The default when not given.
+  workspaceFolder?: string;
   // Pinned from the start when the host was reached before it was added.
   hostKey?: string;
   publicKey: string;
@@ -57,6 +60,7 @@ export interface NewDraft {
   address: string;
   port: number;
   login: string;
+  workspaceFolder: string;
   hostKey: string;
   publicKey: string;
   privateKey: string;
@@ -93,6 +97,7 @@ const hostColumns = {
   address: environmentHost.address,
   port: environmentHost.port,
   login: environmentHost.login,
+  workspaceFolder: environmentHost.workspaceFolder,
   publicKey: environmentHost.publicKey,
   hostKey: environmentHost.hostKey,
   status: environmentHost.status,
@@ -119,6 +124,7 @@ const targetColumns = {
   port: environmentHost.port,
   login: environmentHost.login,
   hostKey: environmentHost.hostKey,
+  workspaceFolder: environmentHost.workspaceFolder,
   keyVersion: environmentHost.keyVersion,
   sealedKey: environmentHost.sealedKey,
 };
@@ -191,6 +197,7 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
           port: row.port,
           login: row.login,
           hostKey: row.hostKey,
+          workspaceFolder: row.workspaceFolder,
           privateKey: cipher.open(sealed, draftContextOf(row.id)).toString(),
         },
       };
@@ -279,6 +286,11 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         );
     },
 
+    // Where the host's new workspaces are made.
+    async setWorkspaceFolder(id: string, workspaceFolder: string) {
+      await db.update(environmentHost).set({ workspaceFolder }).where(eq(environmentHost.id, id));
+    },
+
     async remove(id: string) {
       await db.delete(environmentHost).where(eq(environmentHost.id, id));
     },
@@ -299,11 +311,12 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .orderBy(asc(threadWorkspace.createdAt));
     },
 
-    // The thread's workspace on the host, made opening when it has none.
+    // The thread's workspace on the host, made opening at the path when it has none.
     async openingOn(input: {
       id: string;
       threadId: string;
       hostId: string;
+      path: string;
     }): Promise<WorkspaceRow> {
       await db
         .insert(threadWorkspace)
@@ -425,6 +438,7 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .select({
           id: threadWorkspace.id,
           hostId: threadWorkspace.hostId,
+          path: threadWorkspace.path,
           ...targetColumns,
         })
         .from(threadWorkspace)
@@ -437,8 +451,9 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         )
         .orderBy(sql`${threadWorkspace.closeTriedAt} asc nulls first`, asc(threadWorkspace.id))
         .limit(limit);
-      return rows.map(({ id, hostId, ...target }) => ({
+      return rows.map(({ id, hostId, path, ...target }) => ({
         id,
+        path,
         target: opened(hostId, target),
       }));
     },

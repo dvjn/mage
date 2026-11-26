@@ -2,8 +2,10 @@
 // workspaces the tests made there. The key is a test fixture: the container authorizes it for its
 // users, and it opens nothing else.
 
-import type { HostTarget } from "@/server/environments/adapter.ts";
+import type { HostTarget, WorkspaceAt } from "@/server/environments/adapter.ts";
+import { workspacePath } from "@/server/environments/command.ts";
 import { createSshAdapter } from "@/server/environments/ssh.ts";
+import { DEFAULT_WORKSPACE_FOLDER } from "@/shared/environments.ts";
 
 export const TEST_SSH_PUBLIC_KEY =
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHYpXANE2FER5LizpEI0awBrvVGhuFmeQKhP3SnKEyPl mage-test";
@@ -32,22 +34,31 @@ export function testHost(login?: string) {
     login: login ?? decodeURIComponent(url.username),
     privateKey: TEST_SSH_PRIVATE_KEY,
     hostKey: null as string | null,
+    workspaceFolder: DEFAULT_WORKSPACE_FOLDER,
   };
 }
+
+// A workspace with the id, in the default workspace folder, as it is kept before it is made.
+export const inDefaultFolder = (id: string): WorkspaceAt => ({
+  id,
+  path: workspacePath(DEFAULT_WORKSPACE_FOLDER, id),
+});
 
 // The SSH adapter for tests on the local sshd, keeping the workspaces it makes and where, so a
 // test file can delete them when done.
 export function testSshAdapter() {
   const adapter = createSshAdapter();
-  const made = new Map<string, HostTarget>();
+  const made = new Map<string, { target: HostTarget; path: string }>();
   const ensureWorkspace = adapter.ensureWorkspace.bind(adapter);
-  adapter.ensureWorkspace = async (target, id) => {
-    made.set(id, target);
-    return ensureWorkspace(target, id);
+  adapter.ensureWorkspace = async (target, workspace) => {
+    made.set(workspace.id, { target, path: workspace.path });
+    return ensureWorkspace(target, workspace);
   };
   return Object.assign(adapter, {
     async removeMade() {
-      for (const [id, target] of made) await adapter.destroyWorkspace(target, id);
+      for (const [id, { target, path }] of made) {
+        await adapter.destroyWorkspace(target, { id, path });
+      }
       made.clear();
     },
   });

@@ -232,6 +232,13 @@
       "when": 1795639802143,
       "tag": "0032_workspace_folder",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795697473721,
+      "tag": "0033_host_workspace_folder",
+      "breakpoints": true
     }
   ]
 }

@@ -26,12 +26,18 @@ export function createCloser(options: {
   return {
     // Marks the workspace closing and deletes it on the host; a host that does not answer leaves
     // it closing for the sweep.
-    async close(workspace: { id: string; hostId: string }): Promise<CloseResult> {
+    async close(workspace: {
+      id: string;
+      hostId: string;
+      path: string | null;
+    }): Promise<CloseResult> {
       await store.closing(workspace.id);
       const target = await store.targetOf(workspace.hostId);
       try {
         // A host removed meanwhile took the row with it.
-        if (target) await adapter.destroyWorkspace(target, workspace.id);
+        if (target) {
+          await adapter.destroyWorkspace(target, { id: workspace.id, path: workspace.path });
+        }
       } catch (err) {
         if (!(err instanceof HostError)) throw err;
         await store.closeTried([workspace.id], now());
@@ -48,9 +54,9 @@ export function createCloser(options: {
       const due = await store.closable(new Date(now().getTime() - CLOSE_RETRY_MS), SWEEP_LIMIT);
       const closed: string[] = [];
       const tried: string[] = [];
-      for (const { id, target } of due) {
+      for (const { id, path, target } of due) {
         try {
-          await adapter.destroyWorkspace(target, id);
+          await adapter.destroyWorkspace(target, { id, path });
           closed.push(id);
         } catch (err) {
           if (!(err instanceof HostError)) throw err;

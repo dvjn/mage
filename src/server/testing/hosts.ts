@@ -13,12 +13,16 @@ import {
 
 export const HOST_KEY = "ssh-ed25519 AAAAhost";
 
-// Where the stand-in makes a workspace's folder.
+// Where the stand-in makes a workspace's folder in the default workspace folder.
 export const folderOf = (login: string, id: string) =>
   `/home/${login}/agent-workspaces/${id.toLowerCase()}`;
 
+// A workspace's folder as kept, made absolute as the stand-in's host would: `~/` is the login
+// user's home.
+const resolved = (login: string, path: string) => path.replace(/^~\//, `/home/${login}/`);
+
 // A stand-in for the machines: one pinned at another host key refuses everything, `bare` lacks a
-// tool, port 1 answers nothing, Mage's key is refused
+// tool, a workspace folder under /root is not the login user's to write, port 1 answers nothing, Mage's key is refused
 // until installed with `password` while `keyInstalled` is unset, workspace folders are not made
 // while `failWorkspaces` is set, nor deleted while `down` is set, every command echoes the folder
 // it ran in once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or
@@ -77,6 +81,13 @@ export function fakeHosts() {
           hostKey: state.hostKey,
         });
       }
+      if (target.workspaceFolder.startsWith("/root")) {
+        return Promise.resolve({
+          ok: false,
+          error: `${target.login} cannot create or write ${target.workspaceFolder}`,
+          hostKey: state.hostKey,
+        });
+      }
       return Promise.resolve({ ok: true, hostKey: state.hostKey });
     },
     installKey(target, publicKey, password) {
@@ -92,22 +103,24 @@ export function fakeHosts() {
       state.keyInstalled = true;
       return Promise.resolve({ ok: true, hostKey: state.hostKey });
     },
-    async ensureWorkspace(target, id) {
+    async ensureWorkspace(target, workspace) {
       await connect(target);
       if (state.failWorkspaces) {
         throw new HostError("The workspace could not be made");
       }
-      const path = folderOf(target.login, id);
+      const path = resolved(target.login, workspace.path);
       if (!state.workspaces.has(path)) state.made += 1;
       state.workspaces.add(path);
       return { path };
     },
-    async destroyWorkspace(target, id) {
+    async destroyWorkspace(target, workspace) {
       await connect(target);
       state.deleting += 1;
       await state.deletesWait;
       if (state.down) throw new HostError("The host did not answer");
-      if (state.workspaces.delete(folderOf(target.login, id))) state.destroyed += 1;
+      if (workspace.path && state.workspaces.delete(resolved(target.login, workspace.path))) {
+        state.destroyed += 1;
+      }
     },
     async exec(target, workspace, command, opts): Promise<ExecResult> {
       await connect(target);
@@ -160,7 +173,7 @@ type Api = (method: string, path: string, cookie: string, body?: object) => Prom
 export async function addHost(
   api: Api,
   cookie: string,
-  fields: ReturnType<typeof host>,
+  fields: ReturnType<typeof host> & { workspaceFolder?: string },
   path = "/org/environment-hosts",
 ) {
   const { name, description, ...where } = fields;

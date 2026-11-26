@@ -15,6 +15,7 @@ import { HostError, HostKeyChanged } from "./adapter.ts";
 import {
   CHECK_COMMAND,
   DESTROY_SCRIPT,
+  FOLDER_SCRIPT,
   INSTALL_KEY_SCRIPT,
   OPEN_SCRIPT,
   OUTPUT_LIMIT,
@@ -292,6 +293,18 @@ export function createSshAdapter(): EnvironmentAdapter {
           if (ran.exitCode !== 0) {
             return { ok: false, error: "The host could not run a command", hostKey };
           }
+          const folder = await run(
+            connection.client,
+            hostCommand(FOLDER_SCRIPT, [target.workspaceFolder]),
+            { timeoutMs: 10_000 },
+          );
+          if (folder.exitCode !== 0) {
+            return {
+              ok: false,
+              error: `${target.login} cannot create or write ${target.workspaceFolder}`,
+              hostKey,
+            };
+          }
           return { ok: true, hostKey: connection.hostKey };
         });
       } catch (error) {
@@ -324,9 +337,9 @@ export function createSshAdapter(): EnvironmentAdapter {
       }
     },
 
-    async ensureWorkspace(target, id) {
+    async ensureWorkspace(target, workspace) {
       return withConnection(target, async ({ client }) => {
-        const made = await run(client, hostCommand(OPEN_SCRIPT, openArgs(id)), {
+        const made = await run(client, hostCommand(OPEN_SCRIPT, openArgs(workspace)), {
           timeoutMs: 30_000,
         });
         const path = made.stdout.toString();
@@ -337,8 +350,8 @@ export function createSshAdapter(): EnvironmentAdapter {
       });
     },
 
-    async destroyWorkspace(target, id) {
-      const command = hostCommand(DESTROY_SCRIPT, destroyArgs(id));
+    async destroyWorkspace(target, workspace) {
+      const command = hostCommand(DESTROY_SCRIPT, destroyArgs(workspace));
       await withConnection(target, async ({ client }) => {
         const removed = await run(client, command, { timeoutMs: 30_000 });
         if (removed.exitCode !== 0) {

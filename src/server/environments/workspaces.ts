@@ -1,11 +1,11 @@
 // The agent's tools for working on a host: listing the hosts its space may use, opening the
-// thread's workspace on one (a private folder of the thread's own in the login user's home),
-// running a command there as that user, and reading, writing, editing and searching files. The
-// agent is told to work in the folder; nothing stops it going further, as it works with the login
-// user's own tools, repos and keys. A thread has one workspace, on one host, until it is cleaned
-// up. Commands, writes, edits and cleaning up ask for approval until the org sets a policy;
-// listing, opening, reading and searching do not. What a call does on the host waits for the
-// workspace's calls before it, since a call ends whatever the workspace still runs.
+// thread's workspace on one (a private folder of the thread's own under the host's workspace
+// folder), running a command there as that user, and reading, writing, editing and searching
+// files. The agent is told to work in the folder; nothing stops it going further, as it works with
+// the login user's own tools, repos and keys. A thread has one workspace, on one host, until it is
+// cleaned up. Commands, writes, edits and cleaning up ask for approval until the org sets a
+// policy; listing, opening, reading and searching do not. What a call does on the host waits for
+// the workspace's calls before it, since a call ends whatever the workspace still runs.
 
 import { ulid } from "ulid";
 import * as z from "zod";
@@ -21,6 +21,7 @@ import {
   type WorkspaceAt,
 } from "./adapter.ts";
 import type { Closer } from "./closing.ts";
+import { workspacePath } from "./command.ts";
 import {
   FILE_LIMIT,
   READ_LINES,
@@ -198,7 +199,7 @@ export function workspaceToolset(options: {
     title: "Open workspace",
     annotations: { readOnlyHint: false, idempotentHint: true },
     description:
-      "Open this thread's workspace on a host: a private folder of the thread's own in the home of the host's login user. Commands and file tools run as that user and start in the folder; work inside it. Opening it again gives the same one. A thread has one workspace. Returns the host and the folder's path.",
+      "Open this thread's workspace on a host: a private folder of the thread's own in the host's workspace folder. Commands and file tools run as the host's login user and start in the folder; work inside it. Opening it again gives the same one. A thread has one workspace. Returns the host and the folder's path.",
     input: z.object({
       host: z.string().trim().min(1).meta({ title: "Host", description: "The host's name" }),
     }),
@@ -234,13 +235,22 @@ export function workspaceToolset(options: {
           );
         }
         const id = ulid();
-        const workspace = await store.openingOn({ id, threadId: ctx.threadId, hostId: host.id });
+        // One left opening is made where it was first meant to be.
+        const workspace = await store.openingOn({
+          id,
+          threadId: ctx.threadId,
+          hostId: host.id,
+          path: workspacePath(host.workspaceFolder, id),
+        });
         let path = workspace.path;
         if (workspace.status !== "open" || !path) {
           const target = (await store.targetOf(host.id))!;
+          const at = {
+            id: workspace.id,
+            path: path ?? workspacePath(host.workspaceFolder, workspace.id),
+          };
           try {
-            path = (await onHost(host.id, () => adapter.ensureWorkspace(target, workspace.id)))
-              .path;
+            path = (await onHost(host.id, () => adapter.ensureWorkspace(target, at))).path;
           } catch (err) {
             await store.abandon(workspace.id);
             throw err;

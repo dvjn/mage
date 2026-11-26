@@ -114,6 +114,7 @@
     "PATCH /api/v1/connections/:id",
     "PATCH /api/v1/connections/:id/models",
     "PATCH /api/v1/connections/:id/proxy",
+    "PATCH /api/v1/environment-hosts/:id",
     "PATCH /api/v1/mcp-servers/:id",
     "PATCH /api/v1/org",
     "PATCH /api/v1/org/agent",
@@ -1716,6 +1717,9 @@
         "login": {
           "type": "string"
         },
+        "workspaceFolder": {
+          "type": "string"
+        },
         "publicKey": {
           "type": "string"
         },
@@ -1757,6 +1761,7 @@
         "address",
         "port",
         "login",
+        "workspaceFolder",
         "publicKey",
         "status",
         "error",
@@ -1773,6 +1778,17 @@
         "ready",
         "failed"
       ]
+    },
+    "environments.ts#hostChangesSchema": {
+      "$id": "environments.ts#hostChangesSchema",
+      "type": "object",
+      "properties": {
+        "workspaceFolder": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(\\/|~\\/)"
+        }
+      }
     },
     "environments.ts#hostDraftInputSchema": {
       "$id": "environments.ts#hostDraftInputSchema",
@@ -1791,6 +1807,11 @@
         "login": {
           "type": "string",
           "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
+        },
+        "workspaceFolder": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(\\/|~\\/)"
         }
       },
       "required": [
@@ -1852,6 +1873,11 @@
         "login": {
           "type": "string",
           "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
+        },
+        "workspaceFolder": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(\\/|~\\/)"
         }
       },
       "required": [

@@ -1,5 +1,5 @@
 // Machines an org or a space added for agents to work on, and each thread's place on one: a folder
-// of its own in the login user's home.
+// of its own under the host's workspace folder.
 
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
@@ -7,6 +7,7 @@ import { boolean, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm
 import { at, bytes, NOW } from "@/server/db/columns.ts";
 import { organization, user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
+import { DEFAULT_WORKSPACE_FOLDER } from "@/shared/environments.ts";
 import { machine } from "@/server/sync/machine.ts";
 import { thread } from "@/server/threads/schema.ts";
 
@@ -28,6 +29,9 @@ export const environmentHost = pgTable(
     port: integer("port").notNull(),
     // The user Mage logs in as, whom every workspace on the host runs as.
     login: text("login").notNull(),
+    // Where its workspaces' folders are made: an absolute path, or one under the login user's
+    // home as `~/...`. Workspaces already open keep the path they were opened at.
+    workspaceFolder: text("workspace_folder").default(DEFAULT_WORKSPACE_FOLDER).notNull(),
     publicKey: text("public_key").notNull(),
     // The private key, sealed by the cipher.
     keyVersion: integer("key_version").notNull(),
@@ -68,6 +72,7 @@ export const environmentHostDraft = pgTable(
     address: text("address").notNull(),
     port: integer("port").notNull(),
     login: text("login").notNull(),
+    workspaceFolder: text("workspace_folder").default(DEFAULT_WORKSPACE_FOLDER).notNull(),
     hostKey: text("host_key").notNull(),
     publicKey: text("public_key").notNull(),
     keyVersion: integer("key_version").notNull(),
@@ -93,9 +98,10 @@ export const workspaceMachine = machine({
   },
 });
 
-// A thread's place on a host: a private folder of its own in the login user's home, where its
-// commands start. A row left opening is finished by the next open. A deleted thread leaves its row
-// behind, threadless, for the sweep to close: the row stays until its folder is gone from the host.
+// A thread's place on a host: a private folder of its own under the host's workspace folder, where
+// its commands start. A row left opening is finished by the next open. A deleted thread leaves its
+// row behind, threadless, for the sweep to close: the row stays until its folder is gone from the
+// host.
 export const threadWorkspace = pgTable(
   "thread_workspace",
   {
@@ -104,7 +110,8 @@ export const threadWorkspace = pgTable(
     hostId: text("host_id")
       .notNull()
       .references(() => environmentHost.id, { onDelete: "cascade" }),
-    // Null until the folder is made.
+    // Its folder: the host's workspace folder and its id, `~/...` as it may be, from when it is
+    // opening; then the absolute path the host made. Null only for a row made before it was kept.
     path: text("path"),
     status: text("status", { enum: WORKSPACE_STATES }).notNull(),
     createdAt: at("created_at").default(NOW).notNull(),

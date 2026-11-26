@@ -3,6 +3,9 @@
 
 import * as z from "zod";
 
+// Where a host's workspaces are made when none is given.
+export const DEFAULT_WORKSPACE_FOLDER = "~/agent-workspaces";
+
 export const environmentHostStatusSchema = z.enum(["pending", "ready", "failed"]);
 
 export type EnvironmentHostStatus = z.infer<typeof environmentHostStatusSchema>;
@@ -16,6 +19,7 @@ export const environmentHostSchema = z.object({
   address: z.string(),
   port: z.number(),
   login: z.string(),
+  workspaceFolder: z.string(),
   // What the host's login user authorizes.
   publicKey: z.string(),
   status: environmentHostStatusSchema,
@@ -54,6 +58,21 @@ export const hostFieldsSchema = z.object({
     .string()
     .trim()
     .regex(/^[a-z_][a-z0-9_.-]{0,31}$/, "Use a Unix user name"),
+  // An absolute path or one under the login user's home, of plain characters only, as it reaches
+  // shell scripts on the host; without a trailing slash.
+  workspaceFolder: z
+    .string()
+    .trim()
+    .max(255, "Up to 255 characters")
+    .regex(/^(\/|~\/)/, "Start with / or ~/")
+    .refine(
+      (path) => /^[A-Za-z0-9._@+/-]*$/.test(path.replace(/^~\//, "")),
+      "Use letters, digits and . _ - @ + /",
+    )
+    .refine((path) => !/(^|\/)\.\.(\/|$)/.test(path), "No .. in the path")
+    .transform((path) => path.replace(/\/+$/, ""))
+    .refine((path) => path !== "" && path !== "~", "Name a folder, not / or ~/")
+    .default(DEFAULT_WORKSPACE_FOLDER),
 });
 
 export type HostFields = z.infer<typeof hostFieldsSchema>;
@@ -63,6 +82,7 @@ export const hostDraftInputSchema = hostFieldsSchema.pick({
   address: true,
   port: true,
   login: true,
+  workspaceFolder: true,
 });
 
 export type HostDraftInput = z.infer<typeof hostDraftInputSchema>;
@@ -90,6 +110,11 @@ export const newEnvironmentHostSchema = hostFieldsSchema
   .extend({ draftId: z.string().min(1) });
 
 export type NewEnvironmentHost = z.infer<typeof newEnvironmentHostSchema>;
+
+// What may change on a host once added: where new workspaces are made.
+export const hostChangesSchema = hostFieldsSchema.pick({ workspaceFolder: true });
+
+export type HostChanges = z.infer<typeof hostChangesSchema>;
 
 // The login user's password, used once to install the host's key; kept as typed.
 export const hostPasswordSchema = z.object({ password: z.string().min(1).max(1024) });

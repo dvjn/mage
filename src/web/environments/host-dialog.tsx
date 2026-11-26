@@ -10,6 +10,7 @@ import { type ComponentProps, type FormEvent, useId, useState } from "react";
 
 import {
   authorizeCommand,
+  DEFAULT_WORKSPACE_FOLDER,
   type DraftAccess,
   type EnvironmentHost,
   type HostDraft,
@@ -71,6 +72,7 @@ const STEP_OF: Record<FieldKey, Step> = {
   address: "connect",
   port: "connect",
   login: "connect",
+  workspaceFolder: "connect",
 };
 
 // The first problem with each of the given fields, by the rules the server holds them to.
@@ -246,7 +248,7 @@ export function HostDialog({
     if (!valid(FIELDS.connect)) return;
     const asked = where;
     start.mutate(
-      { address, port: Number(port), login },
+      { address, port: Number(port), login, workspaceFolder: DEFAULT_WORKSPACE_FOLDER },
       {
         onSuccess: (started) => {
           setDraft({ ...started, where: asked });

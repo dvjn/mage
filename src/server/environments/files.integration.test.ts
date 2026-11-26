@@ -1,7 +1,7 @@
 import { ulid } from "ulid";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 
-import { testHost, testSshAdapter } from "@/server/testing/ssh.ts";
+import { inDefaultFolder, testHost, testSshAdapter } from "@/server/testing/ssh.ts";
 
 import type { WorkspaceAt } from "./adapter.ts";
 import {
@@ -24,7 +24,7 @@ const host = testHost("plain");
 // A new workspace, and its folder.
 async function workspace() {
   const id = ulid();
-  const { path } = await ssh.ensureWorkspace(host, id);
+  const { path } = await ssh.ensureWorkspace(host, inDefaultFolder(id));
   return { at: { id, path }, path };
 }
 

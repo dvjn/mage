@@ -4,12 +4,13 @@ import { afterAll, describe, expect, test } from "vite-plus/test";
 import {
   TEST_SSH_PASSWORD,
   TEST_SSH_PASSWORD_LOGIN,
+  inDefaultFolder,
   testHost,
   testSshAdapter,
 } from "@/server/testing/ssh.ts";
 
 import type { WorkspaceAt } from "./adapter.ts";
-import { WORKSPACE_MARK } from "./command.ts";
+import { WORKSPACE_MARK, workspacePath } from "./command.ts";
 import { generateKeypair } from "./ssh.ts";
 
 const ssh = testSshAdapter();
@@ -21,7 +22,7 @@ const host = () => testHost("plain");
 // A new workspace on the host.
 async function workspace(): Promise<WorkspaceAt> {
   const id = ulid();
-  return { id, path: (await ssh.ensureWorkspace(host(), id)).path };
+  return { id, path: (await ssh.ensureWorkspace(host(), inDefaultFolder(id))).path };
 }
 
 // A workspace of its own that looks at the others, as a call in one ends only what it runs.
@@ -57,6 +58,27 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
   test("a user without sudo passes the check", async () => {
     const result = await ssh.check(testHost("plain"));
     expect(result).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-/) });
+  });
+
+  test("a workspace folder the login user cannot make or write fails the check by name", async () => {
+    const result = await ssh.check({ ...testHost("plain"), workspaceFolder: "/srv/agents" });
+    expect(result).toEqual({
+      ok: false,
+      error: "plain cannot create or write /srv/agents",
+      hostKey: expect.stringMatching(/^ssh-/),
+    });
+  });
+
+  test("a workspace folder under the home or elsewhere passes the check, made private", async () => {
+    const elsewhere = `/tmp/agents-${ulid().toLowerCase()}`;
+    for (const workspaceFolder of ["~/work/agents", elsewhere]) {
+      const result = await ssh.check({ ...host(), workspaceFolder });
+      expect(result).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-/) });
+    }
+    expect(await look(`stat -c %a ~/work/agents ${elsewhere} && ls -A ${elsewhere} | wc -l`)).toBe(
+      "700\n700\n0",
+    );
+    await look(`rm -rf ${elsewhere}`);
   });
 
   test("another key is refused", async () => {
@@ -126,8 +148,8 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
 
   test("a workspace's folder is made once, private, in the login user's home, where commands start", async () => {
     const id = ulid();
-    const made = await ssh.ensureWorkspace(host(), id);
-    expect(await ssh.ensureWorkspace(host(), id)).toEqual(made);
+    const made = await ssh.ensureWorkspace(host(), inDefaultFolder(id));
+    expect(await ssh.ensureWorkspace(host(), inDefaultFolder(id))).toEqual(made);
     expect(made.path).toBe(`/home/plain/agent-workspaces/${id.toLowerCase()}`);
     const at = { id, path: made.path };
     const me = await ssh.exec(host(), at, "whoami && pwd && stat -c %a .", { timeoutMs: 10_000 });
@@ -214,6 +236,22 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
     expect(await markedOf(at)).toBe("0");
   });
 
+  test("a workspace in another folder is made, run in and deleted there", async () => {
+    const id = ulid();
+    const made = await ssh.ensureWorkspace(host(), {
+      id,
+      path: workspacePath("~/work/agents", id),
+    });
+    expect(made.path).toBe(`/home/plain/work/agents/${id.toLowerCase()}`);
+    const at = { id, path: made.path };
+    expect(await ssh.exec(host(), at, "pwd && stat -c %a .", { timeoutMs: 10_000 })).toMatchObject({
+      exitCode: 0,
+      output: `${made.path}\n700\n`,
+    });
+    await ssh.destroyWorkspace(host(), at);
+    expect(await look(`test -e ${made.path} && echo there || echo gone`)).toBe("gone");
+  });
+
   test("a deleted workspace is gone with its folder and what it ran, leaving others running", async () => {
     const [at, other] = [await workspace(), await workspace()];
     const running = ssh.exec(host(), at, "echo started; sleep 600", { timeoutMs: 700_000 });
@@ -222,18 +260,18 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
       if (tries > 100) throw new Error("the command never started");
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    await ssh.destroyWorkspace(host(), at.id);
+    await ssh.destroyWorkspace(host(), at);
     expect((await running).exitCode).not.toBe(0);
     expect(await markedOf(at)).toBe("0");
     expect(await look(`test -e ${at.path} && echo there || echo gone`)).toBe("gone");
     expect(await elsewhere).toMatchObject({ exitCode: 0, output: "still\n" });
     // Twice is fine.
-    await ssh.destroyWorkspace(host(), at.id);
+    await ssh.destroyWorkspace(host(), at);
   });
 
   test("a call in a deleted workspace's folder says it is gone", async () => {
     const at = await workspace();
-    await ssh.destroyWorkspace(host(), at.id);
+    await ssh.destroyWorkspace(host(), at);
     const result = await ssh.exec(host(), at, "echo ran", { timeoutMs: 10_000 });
     expect(result).toMatchObject({ exitCode: 1, output: expect.stringMatching(/folder is gone/) });
   });
@@ -241,11 +279,22 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
   test("two deletes of one workspace at once both succeed", async () => {
     const at = await workspace();
     await ssh.exec(host(), at, "touch a b c", { timeoutMs: 10_000 });
-    await Promise.all([ssh.destroyWorkspace(host(), at.id), ssh.destroyWorkspace(host(), at.id)]);
+    await Promise.all([ssh.destroyWorkspace(host(), at), ssh.destroyWorkspace(host(), at)]);
     expect(await look(`test -e ${at.path} && echo there || echo gone`)).toBe("gone");
   });
 
   test("an id that could name another folder is refused", async () => {
-    await expect(ssh.destroyWorkspace(host(), "..")).rejects.toThrow(/not a workspace id/);
+    await expect(ssh.destroyWorkspace(host(), { id: "..", path: "/tmp" })).rejects.toThrow(
+      /not a workspace id/,
+    );
+  });
+
+  test("a folder that does not end in the workspace's name is not deleted", async () => {
+    const at = await workspace();
+    const other = await workspace();
+    await expect(ssh.destroyWorkspace(host(), { id: at.id, path: other.path })).rejects.toThrow(
+      /could not be deleted/,
+    );
+    expect(await look(`test -e ${other.path} && echo there || echo gone`)).toBe("there");
   });
 });

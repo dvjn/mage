@@ -16,6 +16,7 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 
 import {
   DESTROY_SCRIPT,
+  FOLDER_SCRIPT,
   INSTALL_KEY_SCRIPT,
   OPEN_SCRIPT,
   RUN_SCRIPT,
@@ -28,6 +29,7 @@ import {
   outputBuffer,
   scriptArgs,
   shellQuote,
+  workspacePath,
 } from "./command.ts";
 
 function throughShell(word: string): string {
@@ -96,10 +98,13 @@ describe("host commands", () => {
 });
 
 describe("a workspace's folder", () => {
+  const ID = "01KAZ8Y5T3X9V2QH7M4N6P8R0S";
+  const opening = (folder: string, id = ID) => ({ id, path: workspacePath(folder, id) });
+
   test("is made private under the home, once, and its path printed", () => {
     const home = newHome();
     const open = () =>
-      onHost(hostCommand(OPEN_SCRIPT, openArgs("01KAZ8Y5T3X9V2QH7M4N6P8R0S")), home);
+      onHost(hostCommand(OPEN_SCRIPT, openArgs(opening("~/agent-workspaces"))), home);
     const made = open();
     expect(made).toMatchObject({
       code: 0,
@@ -110,10 +115,50 @@ describe("a workspace's folder", () => {
     expect(open()).toEqual(made);
   });
 
+  test("is made at an absolute folder as given", () => {
+    const home = newHome();
+    const folder = join(newHome(), "srv", "agents");
+    const made = onHost(hostCommand(OPEN_SCRIPT, openArgs(opening(folder))), home);
+    expect(made).toMatchObject({ code: 0, stdout: `${folder}/01kaz8y5t3x9v2qh7m4n6p8r0s` });
+    expect(statSync(made.stdout).mode & 0o777).toBe(0o700);
+  });
+
+  test("is not made at a path that is not absolute or does not end in its name", () => {
+    const home = newHome();
+    for (const path of ["agents/ws1", "~root/ws1", `${home}/agents/other`]) {
+      const made = onHost(hostCommand(OPEN_SCRIPT, openArgs({ id: "ws1", path })), home);
+      expect(made.code, path).not.toBe(0);
+    }
+    expect(spawnSync("ls", ["-A", home]).stdout.toString()).toBe("");
+  });
+
   test("is named by an id that can be nothing else", () => {
-    expect(() => openArgs("../x")).toThrow(/not a workspace id/);
-    expect(() => destroyArgs("")).toThrow(/not a workspace id/);
+    expect(() => openArgs({ id: "../x", path: "/x" })).toThrow(/not a workspace id/);
+    expect(() => destroyArgs({ id: "", path: null })).toThrow(/not a workspace id/);
+    expect(() => workspacePath("/srv", "a/b")).toThrow(/not a workspace id/);
     expect(() => commandArgs({ id: "a b", path: "/x" }, "true", 1)).toThrow();
+  });
+});
+
+describe("checking a workspace folder", () => {
+  const check = (folder: string, home: string) =>
+    onHost(hostCommand(FOLDER_SCRIPT, [folder]), home).code;
+
+  test("makes it private and leaves nothing in it", () => {
+    const home = newHome();
+    expect(check("~/work/agents", home)).toBe(0);
+    expect(statSync(`${home}/work/agents`).mode & 0o777).toBe(0o700);
+    expect(spawnSync("ls", ["-A", `${home}/work/agents`]).stdout.toString()).toBe("");
+  });
+
+  test("fails with 3 where the user cannot make it or write in it", () => {
+    const home = newHome();
+    mkdirSync(join(home, "locked"));
+    chmodSync(join(home, "locked"), 0o500);
+    const unwritable = process.getuid?.() === 0 ? [] : ["~/locked/agents", "~/locked"];
+    for (const folder of [...unwritable, "agents", "~root/agents"]) {
+      expect(check(folder, home), folder).toBe(3);
+    }
   });
 });
 
@@ -203,7 +248,7 @@ describe("running in a workspace", () => {
     );
     expect(left.status).toBe(0);
     expect(marked("ws5")).toBe(true);
-    const destroy = () => onHost(hostCommand(DESTROY_SCRIPT, destroyArgs("ws5")), home);
+    const destroy = () => onHost(hostCommand(DESTROY_SCRIPT, destroyArgs(at)), home);
     expect(destroy().code).toBe(0);
     expect(marked("ws5")).toBe(false);
     expect(existsSync(at.path)).toBe(false);
@@ -216,9 +261,9 @@ describe("running in a workspace", () => {
       env: { PATH: process.env.PATH },
     });
     onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "true", 5)), home);
-    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs("ws6")), home);
+    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs(at)), home);
     expect(marked("ws7")).toBe(true);
-    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs("ws7")), home);
+    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs({ id: "ws7", path: null })), home);
     expect(marked("ws7")).toBe(false);
   });
 });
