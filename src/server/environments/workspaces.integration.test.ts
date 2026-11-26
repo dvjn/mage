@@ -657,8 +657,14 @@ describe("open workspaces in settings", () => {
 describe("removing an environment with workspaces on it", () => {
   const CLOSING = "Closing this workspace. Its files are being deleted.";
   const KEPT = "This workspace was closed. Its files stay on the machine.";
-  const told = async (w: Awaited<ReturnType<typeof openWorld>>, text = CLOSING) =>
-    (await w.detail()).rows.filter((row) => row.kind === "notice" && row.text === text);
+  const told = async (
+    w: Awaited<ReturnType<typeof openWorld>>,
+    text = CLOSING,
+    threadId?: string,
+  ) =>
+    (await w.detail(w.ada, threadId)).rows.filter(
+      (row) => row.kind === "notice" && row.text === text,
+    );
   const listedBuild = async (w: Awaited<ReturnType<typeof openWorld>>) =>
     (
       await w.json<EnvironmentHostList>(await w.api("GET", "/org/environment-hosts", w.ada.cookie))
@@ -713,6 +719,61 @@ describe("removing an environment with workspaces on it", () => {
     expect(await workspaceRows(w)).toEqual([]);
     expect(await told(w, KEPT)).toHaveLength(1);
     expect(await told(w)).toEqual([]);
+  });
+
+  it("cleans up a workspace opened while the others were being deleted, and tells its thread", async () => {
+    const w = await openWorld();
+    let release!: () => void;
+    w.fake.state.deletesWait = new Promise((resolve) => (release = resolve));
+    const removing = w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "clean",
+    });
+    await eventually(
+      () => w.fake.state.deleting,
+      (deleting) => deleting === 1,
+    );
+    const other = await w.otherWorkspace(w.build.id);
+    release();
+    expect((await removing).status).toBe(200);
+    expect(w.fake.state.workspaces.has(folderOf("admin", other.id))).toBe(false);
+    expect(await told(w, CLOSING, other.threadId)).toHaveLength(1);
+    expect(await told(w)).toHaveLength(1);
+    expect(await listedBuild(w)).toBeUndefined();
+  });
+
+  it("cut short, then kept, tells each thread whether its folder was deleted or stays", async () => {
+    const w = await openWorld();
+    const other = await w.otherWorkspace(w.build.id);
+    w.fake.state.downFor.add(other.id);
+    const refused = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "clean",
+    });
+    expect(refused.status).toBe(502);
+    expect(w.fake.state.workspaces.has(w.path)).toBe(false);
+    expect(await told(w)).toHaveLength(1);
+    expect(await listedBuild(w)).toMatchObject({ workspaces: 1 });
+    const kept = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "keep",
+    });
+    expect(kept.status).toBe(200);
+    expect(await told(w, KEPT)).toEqual([]);
+    expect(await told(w, KEPT, other.threadId)).toHaveLength(1);
+    expect(await told(w, CLOSING, other.threadId)).toEqual([]);
+    expect(w.fake.state.workspaces.has(folderOf("admin", other.id))).toBe(true);
+  });
+
+  it("kept, tells a thread whose workspace was still closing that its folder stays", async () => {
+    const w = await openWorld();
+    w.fake.state.down = true;
+    const closed = await w.api("POST", `/thread-workspaces/${w.workspaceId}/close`, w.ada.cookie);
+    expect(await w.json(closed)).toEqual({ status: "closing" });
+    const kept = await w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+      workspaces: "keep",
+    });
+    expect(kept.status).toBe(200);
+    expect(await told(w)).toHaveLength(1);
+    expect(await told(w, KEPT)).toHaveLength(1);
+    expect(await workspaceRows(w)).toEqual([]);
   });
 });
 

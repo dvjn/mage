@@ -47,7 +47,7 @@ import {
   type HostTarget,
 } from "./adapter.ts";
 import { createCloser } from "./closing.ts";
-import type { EnvironmentStore, ListedHostRow } from "./store.ts";
+import type { EnvironmentStore, ListedHostRow, WorkspaceRow } from "./store.ts";
 import { workspaceToolset } from "./workspaces.ts";
 
 const NOT_FOUND = "Environment not found";
@@ -171,7 +171,8 @@ export function createEnvironments(options: EnvironmentsOptions) {
       name: who,
       ...(found?.handle && { handle: found.handle }),
     };
-    for (const threadId of threadIds) {
+    // In id order, as the threads' rows are locked.
+    for (const threadId of [...threadIds].sort()) {
       await queue.enqueue(
         threadId,
         {
@@ -414,36 +415,50 @@ export function createEnvironments(options: EnvironmentsOptions) {
     },
 
     // Removes a host, closing its workspaces: their folders are deleted on the machine first
-    // unless kept there, and a machine that does not answer then leaves the host as it was. Each
-    // thread that had one open is told, as by a close, or that the folder stays when kept.
+    // unless kept there. A machine that stops answering leaves the host, with the workspaces whose
+    // folders it deleted closed and the rest as they were. Each thread is told, as by a close, that
+    // its folder was deleted, or that it stays, even one whose workspace was closing. The host is
+    // locked as it is removed, so a workspace opened on it meanwhile is cleaned up or kept with
+    // the rest.
     async remove(principal: Principal, id: string, input: HostRemoval = {}) {
       const host = await manageable(principal, id);
       const { workspaces } = hostRemovalSchema.parse(input);
-      const rows = await store.workspacesOnHost(id);
-      const target = await store.targetOf(id);
-      if (workspaces === "clean" && target) {
-        for (const row of rows) {
-          try {
+      const target = workspaces === "clean" ? await store.targetOf(id) : null;
+      const threadsOf = (rows: WorkspaceRow[]) =>
+        rows.flatMap((row) => (row.threadId ? [row.threadId] : []));
+      // The workspaces whose folders this deleted.
+      const deleted = new Set<string>();
+      for (;;) {
+        const left = await transact(async () => {
+          const rows = await store.lockedWorkspaces(id);
+          if (!rows) return [];
+          const kept = rows.filter((row) => !deleted.has(row.id));
+          if (target && kept.length > 0) return kept;
+          const cleaned = rows.filter((row) => deleted.has(row.id) && row.status !== "closing");
+          await tellClosing(principal, threadsOf(cleaned));
+          await tellClosing(principal, threadsOf(kept), CLOSED_KEPT);
+          await store.remove(id);
+          return [];
+        });
+        if (left.length === 0 || !target) return;
+        try {
+          for (const row of left) {
             await adapter.destroyWorkspace(target, { id: row.id, path: row.path });
-          } catch (err) {
-            if (!(err instanceof HostError)) throw err;
-            throw new ServiceError(
-              502,
-              `${host.name} didn't answer, so its workspaces weren't cleaned up.`,
-              { field: "workspaces" },
-            );
+            deleted.add(row.id);
           }
+        } catch (err) {
+          if (!(err instanceof HostError)) throw err;
+          await transact(async () => {
+            await tellClosing(principal, threadsOf(await store.closingAll([...deleted])));
+            await store.closed([...deleted]);
+          });
+          throw new ServiceError(
+            502,
+            `${host.name} didn't answer, so its workspaces weren't cleaned up.`,
+            { field: "workspaces" },
+          );
         }
       }
-      await transact(async () => {
-        const open = rows.filter((row) => row.status !== "closing");
-        await tellClosing(
-          principal,
-          open.flatMap((row) => (row.threadId ? [row.threadId] : [])),
-          workspaces === "keep" ? CLOSED_KEPT : CLOSING,
-        );
-        await store.remove(id);
-      });
     },
 
     // Closes the workspaces of deleted threads and those a host did not answer for; answers how

@@ -355,12 +355,21 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       await db.update(environmentHost).set({ workspaceFolder }).where(eq(environmentHost.id, id));
     },
 
-    // Every workspace on the host, its thread's or a deleted thread's, in any state.
-    async workspacesOnHost(id: string) {
+    // Locks the host until the transaction ends, so no workspace is opened on it meanwhile; then
+    // every workspace on it, its thread's or a deleted thread's, in any state. Null when the host
+    // is gone.
+    async lockedWorkspaces(id: string): Promise<WorkspaceRow[] | null> {
+      const [host] = await db
+        .select({ id: environmentHost.id })
+        .from(environmentHost)
+        .where(eq(environmentHost.id, id))
+        .for("update");
+      if (!host) return null;
       return db
         .select(workspaceColumns)
         .from(threadWorkspace)
-        .where(eq(threadWorkspace.hostId, id));
+        .where(eq(threadWorkspace.hostId, id))
+        .orderBy(asc(threadWorkspace.id));
     },
 
     async remove(id: string) {
@@ -383,27 +392,36 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .orderBy(asc(threadWorkspace.createdAt));
     },
 
-    // The thread's workspace on the host, made opening at the path when it has none.
+    // The thread's workspace on the host, made opening at the path when it has none; null when
+    // the host is gone. It waits for a removal of the host under way, which then sees it.
     async openingOn(input: {
       id: string;
       threadId: string;
       hostId: string;
       path: string;
-    }): Promise<WorkspaceRow> {
-      await db
-        .insert(threadWorkspace)
-        .values({ ...input, status: "opening" })
-        .onConflictDoNothing();
-      const [row] = await db
-        .select(workspaceColumns)
-        .from(threadWorkspace)
-        .where(
-          and(
-            eq(threadWorkspace.threadId, input.threadId),
-            eq(threadWorkspace.hostId, input.hostId),
-          ),
-        );
-      return row!;
+    }): Promise<WorkspaceRow | null> {
+      return db.transaction(async (tx) => {
+        const [host] = await tx
+          .select({ id: environmentHost.id })
+          .from(environmentHost)
+          .where(eq(environmentHost.id, input.hostId))
+          .for("key share");
+        if (!host) return null;
+        await tx
+          .insert(threadWorkspace)
+          .values({ ...input, status: "opening" })
+          .onConflictDoNothing();
+        const [row] = await tx
+          .select(workspaceColumns)
+          .from(threadWorkspace)
+          .where(
+            and(
+              eq(threadWorkspace.threadId, input.threadId),
+              eq(threadWorkspace.hostId, input.hostId),
+            ),
+          );
+        return row!;
+      });
     },
 
     async opened(id: string, path: string, at: Date) {
@@ -489,6 +507,21 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         )
         .returning({ id: threadWorkspace.id });
       return moved.length > 0;
+    },
+
+    // Marks the workspaces to be closed, answering those this did; those closing already stay so.
+    async closingAll(ids: string[]): Promise<WorkspaceRow[]> {
+      if (ids.length === 0) return [];
+      return db
+        .update(threadWorkspace)
+        .set(workspaceMachine.to("close"))
+        .where(
+          and(
+            inArray(threadWorkspace.id, ids),
+            workspaceMachine.from("close", threadWorkspace.status),
+          ),
+        )
+        .returning(workspaceColumns);
     },
 
     // Marks every workspace whose thread is gone to be closed.

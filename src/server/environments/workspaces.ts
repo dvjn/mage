@@ -242,9 +242,14 @@ export function workspaceToolset(options: {
           hostId: host.id,
           path: workspacePath(host.workspaceFolder, id),
         });
+        const removed = () =>
+          new ToolRefusal(`${host.name} was removed; see ${ctx.named(LIST_HOSTS)}.`);
+        if (!workspace) throw removed();
         let path = workspace.path;
         if (workspace.status !== "open" || !path) {
-          const target = (await store.targetOf(host.id))!;
+          // A host removed since took the workspace with it.
+          const target = await store.targetOf(host.id);
+          if (!target) throw removed();
           const at = {
             id: workspace.id,
             path: path ?? workspacePath(host.workspaceFolder, workspace.id),
