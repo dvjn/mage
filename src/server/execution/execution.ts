@@ -309,6 +309,12 @@ export function createExecution(options: ExecutionOptions) {
       return anythingToCompact((await options.transcripts.of(threadId)).transcript().rows);
     },
 
+    // Whether the thread's last run failed for a request too long for its model, with no
+    // compaction or reply since.
+    async full(threadId: string) {
+      return !!(await options.transcripts.of(threadId)).transcript().context?.full;
+    },
+
     // A person's stop: the thread's run under way, and silently those of the subagents its agent
     // started; the agent keeps what it has written. Refused when nothing was under way.
     async stopBy(reader: Reader) {

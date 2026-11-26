@@ -192,7 +192,7 @@ describe("a thread too long for its model", () => {
     );
 
   it("fails as full, and recovers through compact, the plain summary taking over", async () => {
-    const { ada, alan, api, thread, model, worker, post, events, detail, replied } =
+    const { ada, grace, alan, api, thread, model, worker, post, events, detail, replied } =
       await windowed();
     await replied("One", 100_000);
     await post(ada, "Two");
@@ -204,10 +204,13 @@ describe("a thread too long for its model", () => {
     expect((await detail()).context).toMatchObject({ full: true, free: 0, compact: true });
     expect((await detail(alan)).context).toMatchObject({ full: true, compact: false });
 
-    const res = await api("POST", `/threads/${thread.id}/messages`, ada.cookie, {
-      text: "/compact",
-      command: { name: "compact", args: "" },
-    });
+    // Nothing but a compaction is taken, from anyone who may post.
+    const again = await api("POST", `/threads/${thread.id}/messages`, ada.cookie, { text: "Hi" });
+    expect(again.status).toBe(409);
+    const compact = { text: "/compact", command: { name: "compact", args: "" } };
+    const viewer = await api("POST", `/threads/${thread.id}/messages`, alan.cookie, compact);
+    expect(viewer.status).toBe(403);
+    const res = await api("POST", `/threads/${thread.id}/messages`, grace.cookie, compact);
     expect(res.status).toBe(202);
     // The thread's own request is too long as well; the summary is asked for on its own.
     const own = await model.next();

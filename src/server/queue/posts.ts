@@ -2,8 +2,9 @@
 // the thread's commands, kept with what the agent reads for it. A message that is not quiet starts
 // the agent when it is idle; while a run is under way it waits to steer that run or to start the
 // next one, and an interrupt also asks the run under way to stop. A retired subagent's thread takes
-// no posts, the first post names an untitled thread and brings the notices that open it ahead of
-// it, and whoever hears of posts does so in the write that stores them.
+// no posts, and a thread too long for its model none but a compaction. The first post names an
+// untitled thread and brings the notices that open it ahead of it, and whoever hears of posts does
+// so in the write that stores them.
 
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
 import type { Files } from "@/server/files/service.ts";
@@ -27,6 +28,9 @@ export interface PostsOptions {
   threads: Pick<ThreadStore, "find" | "hasMessage" | "person">;
   // Whether compacting the thread, asked for now, has something to do.
   compactable: (threadId: string) => Promise<boolean>;
+  // Whether the thread's last run failed for a request too long for its model, so it takes no
+  // messages until it is compacted.
+  full: (threadId: string) => Promise<boolean>;
   // Whether the thread is a retired subagent's, which nobody posts in.
   retired: (thread: Thread) => Promise<boolean>;
   // What the agent reads for a command of the space's, sent with the text typed; null for one the
@@ -45,6 +49,9 @@ export interface PostsOptions {
   takesImages?: (thread: Thread) => Promise<boolean>;
 }
 
+// Why a message is refused in a thread too long for its model.
+export const CONTEXT_FULL = "The context is full. Compact the thread to continue";
+
 // Why a message with files is refused in a thread whose model takes no images.
 export const NO_IMAGES = "This model does not take images";
 
@@ -58,8 +65,19 @@ export type Opening = (thread: Thread) => Promise<Notice | null>;
 export type Posts = ReturnType<typeof createPosts>;
 
 export function createPosts(options: PostsOptions) {
-  const { queue, access, log, threads, compactable, retired, expand, titles, attach, takesImages } =
-    options;
+  const {
+    queue,
+    access,
+    log,
+    threads,
+    compactable,
+    full,
+    retired,
+    expand,
+    titles,
+    attach,
+    takesImages,
+  } = options;
   const listeners: PostListener[] = [];
   const openings: Opening[] = [];
 
@@ -73,6 +91,9 @@ export function createPosts(options: PostsOptions) {
     fileIds: readonly string[] = [],
   ) {
     if (await retired(thread)) throw new ServiceError(409, "This subagent is archived");
+    if (command?.name !== COMPACT && (await full(thread.id))) {
+      throw new ServiceError(409, CONTEXT_FULL);
+    }
     if (fileIds.length > 0 && !attach) throw new ServiceError(404, "Attaching files is off");
     if (fileIds.length > 0 && takesImages && !(await takesImages(thread))) {
       throw new ServiceError(400, NO_IMAGES);

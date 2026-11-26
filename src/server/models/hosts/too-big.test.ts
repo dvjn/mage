@@ -176,6 +176,24 @@ describe("a request too long for the model", () => {
       new Error("Input is too long for requested model."),
     ],
     [
+      "GPT on Bedrock",
+      refusal(400, {
+        message:
+          "The model returned the following errors: Your input exceeds the context window of this model. Please adjust your input and try again.",
+      }),
+    ],
+    [
+      "GPT on Bedrock, over Converse's stream",
+      new StreamProviderError({
+        message:
+          "The model returned the following errors: Your input exceeds the context window of this model. Please adjust your input and try again.",
+        type: "validationException",
+        statusCode: 400,
+        isRetryable: false,
+        data: {},
+      }),
+    ],
+    [
       "Claude on Bedrock",
       refusal(400, { message: "prompt is too long: 210000 tokens > 200000 maximum" }),
     ],

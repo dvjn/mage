@@ -691,6 +691,7 @@ export function compose(deps: ComposeDeps) {
     log,
     threads: threadStore,
     compactable: async (threadId) => execution.compactable(threadId),
+    full: async (threadId) => execution.full(threadId),
     retired,
     expand: async (space, userId, command, text) => commands.expand(space, userId, command, text),
     ...(files.enabled && { attach: files }),
