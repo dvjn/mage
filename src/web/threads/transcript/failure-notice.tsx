@@ -3,6 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 
+import { STEP_LIMIT_SENTENCE } from "@/shared/threads/events.ts";
 import type { FailureRow } from "@/shared/threads/rows.ts";
 import { Button } from "@/web/components/ui/button";
 import { useMinute } from "@/web/hooks/use-minute";
@@ -57,7 +58,7 @@ export function FailureNotice({ row, actions }: { row: FailureRow; actions: RowA
       summary = "The agent stopped repeatedly on this message and gave up.";
       break;
     case "step_limit":
-      summary = "The agent reached its step limit.";
+      summary = STEP_LIMIT_SENTENCE;
       break;
     case "model_error":
       summary = "The model failed.";

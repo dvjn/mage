@@ -2,7 +2,7 @@
 // people read as the UI's own wording instead.
 
 import { parseModelRef } from "@/shared/model-ref.ts";
-import type { FailureKind } from "@/shared/threads/events.ts";
+import { type FailureKind, STEP_LIMIT_SENTENCE } from "@/shared/threads/events.ts";
 
 export const CONNECTION_LABELS = { codex: "Codex", claude: "Claude" } as const;
 
@@ -43,7 +43,7 @@ export function failureSentence(failure: {
     case "gave_up":
       return "The agent stopped too many times on this input and gave up.";
     case "step_limit":
-      return "The agent reached its step limit before finishing.";
+      return STEP_LIMIT_SENTENCE;
     case "model_error":
       return `The model failed: ${error}`;
     case undefined:

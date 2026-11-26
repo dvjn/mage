@@ -38,6 +38,7 @@ describe("agent runs", () => {
     expect(call.texts).toEqual(["user: [Ada Lovelace] How do engines compute?"]);
     expect(call.request.instructions).toContain("You are the agent in a thread");
     expect(call.request.sessionId).toBe(thread.id);
+    expect(call.request.maxSteps).toBe(100);
   });
 
   it("names tools in the prompt and in tools' descriptions only as the model calls them", async () => {

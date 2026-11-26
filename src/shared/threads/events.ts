@@ -101,6 +101,9 @@ export const failureKindSchema = z.enum([
 
 export type FailureKind = z.infer<typeof failureKindSchema>;
 
+// What the thread and the model are both told when a run used all its steps.
+export const STEP_LIMIT_SENTENCE = "The agent reached its step limit.";
+
 // How much a tool call can do: run when everyone the agent read may run it, or ask a person who may
 // every time. Reviews by someone outside the thread come later.
 export const toolRiskSchema = z.enum(["normal", "ask", "review"]);
