@@ -4044,7 +4044,7 @@
       "reasoning": true
     },
     "global.openai.gpt-6-luna": {
-      "contextWindow": 745000,
+      "contextWindow": 600000,
       "images": true,
       "pricing": {
         "cacheRead": 1e-8,
@@ -4084,7 +4084,7 @@
       "reasoning": true
     },
     "global.openai.gpt-6.1-sol": {
-      "contextWindow": 1000000,
+      "contextWindow": 922000,
       "images": true,
       "pricing": {
         "cacheRead": 1e-7,
@@ -4703,7 +4703,7 @@
       "reasoning": true
     },
     "openai.gpt-6-luna": {
-      "contextWindow": 745000,
+      "contextWindow": 600000,
       "images": true,
       "pricing": {
         "cacheRead": 1e-8,
@@ -5669,7 +5669,7 @@
       "reasoning": true
     },
     "us.openai.gpt-6-luna": {
-      "contextWindow": 745000,
+      "contextWindow": 600000,
       "images": true,
       "pricing": {
         "cacheRead": 1.1e-8,
@@ -5709,7 +5709,7 @@
       "reasoning": true
     },
     "us.openai.gpt-6.1-sol": {
-      "contextWindow": 1000000,
+      "contextWindow": 922000,
       "images": true,
       "pricing": {
         "cacheRead": 1.1e-7,

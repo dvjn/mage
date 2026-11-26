@@ -80,14 +80,19 @@ export function hostModelId(key: string, provider: string) {
   return id;
 }
 
-// Context windows measured on a host smaller than the map gives, by host and id: past them the host
-// refuses in words that do not say the request is too long, so only the window keeps it in.
+// Context windows measured on a host smaller than the map gives, by host and id, so that requests
+// are kept within what the host takes.
 const MEASURED_WINDOWS: Partial<Record<HostId, Record<string, number>>> = {
-  // Bedrock's Converse refuses GPT-6 Luna past about 745k input tokens, not the map's 922k.
   bedrock: {
-    "openai.gpt-6-luna": 745_000,
-    "us.openai.gpt-6-luna": 745_000,
-    "global.openai.gpt-6-luna": 745_000,
+    // Converse refuses GPT-6 Luna past about 618k tokens of prose (more of code), in words that
+    // do not say the request is too long; 600k stays under that, and the map gives 922k.
+    "openai.gpt-6-luna": 600_000,
+    "us.openai.gpt-6-luna": 600_000,
+    "global.openai.gpt-6-luna": 600_000,
+    // GPT-6.1 Sol takes 922k input tokens, as its siblings do, not the map's 1M.
+    "openai.gpt-6.1-sol": 922_000,
+    "us.openai.gpt-6.1-sol": 922_000,
+    "global.openai.gpt-6.1-sol": 922_000,
   },
 };
 

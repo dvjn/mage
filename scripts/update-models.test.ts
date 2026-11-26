@@ -97,7 +97,7 @@ describe("the model data", () => {
       modelData({ "global.openai.gpt-6-luna": luna, "global.openai.gpt-6-sol": luna }, "2026-11-26")
         .bedrock,
     ).toEqual({
-      "global.openai.gpt-6-luna": { contextWindow: 745000 },
+      "global.openai.gpt-6-luna": { contextWindow: 600000 },
       "global.openai.gpt-6-sol": { contextWindow: 922000 },
     });
   });
