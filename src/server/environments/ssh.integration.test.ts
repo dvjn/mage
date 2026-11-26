@@ -39,20 +39,9 @@ const markedOf = (at: WorkspaceAt) =>
   );
 
 describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () => {
-  test("logs in with the key, pins nothing it was not given, and finds the tools it needs", async () => {
+  test("logs in with the key and answers the host key it found", async () => {
     const result = await ssh.check(testHost());
     expect(result).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-\S+ \S+$/) });
-  });
-
-  test("reaches the host for the key the check then sees, and says when nothing answers", async () => {
-    const { address, port } = testHost();
-    const reached = await ssh.reach(address, port);
-    const checked = await ssh.check(testHost());
-    expect(reached).toEqual({ ok: true, hostKey: checked.hostKey });
-    expect(await ssh.reach("127.0.0.1", 1)).toEqual({
-      ok: false,
-      error: expect.stringMatching(/^The host is unreachable: /),
-    });
   });
 
   test("a user without sudo passes the check", async () => {
@@ -66,6 +55,7 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
       ok: false,
       error: "plain cannot create or write /srv/agents",
       hostKey: expect.stringMatching(/^ssh-/),
+      failure: "folder",
     });
   });
 
@@ -83,7 +73,11 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
 
   test("another key is refused", async () => {
     const other = { ...testHost(), privateKey: generateKeypair().privateKey };
-    expect(await ssh.check(other)).toEqual({ ok: false, error: "The host refused the key" });
+    expect(await ssh.check(other)).toEqual({
+      ok: false,
+      error: "The host refused the key",
+      failure: "refused",
+    });
   });
 
   test("a pinned host key that differs is refused", async () => {
@@ -100,7 +94,11 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
   test("a closed port is unreachable", async () => {
     const closed = { ...testHost(), port: 1 };
     const result = await ssh.check(closed);
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/unreachable/) });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/unreachable/),
+      failure: "unreachable",
+    });
   });
 
   describe("installing the key with a password", () => {
@@ -113,7 +111,11 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
 
     test("authorizes the key, which then logs in, and again is fine", async () => {
       const { target, publicKey } = keyless();
-      expect(await ssh.check(target)).toEqual({ ok: false, error: "The host refused the key" });
+      expect(await ssh.check(target)).toEqual({
+        ok: false,
+        error: "The host refused the key",
+        failure: "refused",
+      });
       const installed = await ssh.installKey(target, publicKey, TEST_SSH_PASSWORD);
       expect(installed).toEqual({ ok: true, hostKey: expect.stringMatching(/^ssh-\S+ \S+$/) });
       expect(await ssh.check(target)).toEqual(installed);

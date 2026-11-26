@@ -163,14 +163,6 @@ export function scriptArgs(
   ]);
 }
 
-// What the tools need of a host besides a POSIX sh; prints those missing, and /proc when the host
-// has none, as ending a workspace's processes reads it. Sent as it is, so it reads the same to any
-// login shell, and needs nothing it checks for.
-export const CHECK_COMMAND =
-  `sh -c 'for t in base64 bash timeout grep awk find mktemp readlink; do ` +
-  `command -v "$t" >/dev/null 2>&1 || printf "%s " "$t"; done; ` +
-  `[ -r /proc/self/environ ] || printf "/proc "'`;
-
 // Adds the key line it reads on stdin to the login user's authorized_keys when no line there is
 // already it, making the directory and file private when missing.
 export const INSTALL_KEY_SCRIPT = [

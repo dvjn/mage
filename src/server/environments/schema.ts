@@ -2,7 +2,7 @@
 // of its own under the host's workspace folder.
 
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { at, bytes, NOW } from "@/server/db/columns.ts";
 import { organization, user } from "@/server/orgs/schema.ts";
@@ -55,8 +55,8 @@ export const environmentHost = pgTable(
   ],
 );
 
-// A host being added: where it was reached, the host key it answered with, and the keypair Mage
-// made for it, held for the person adding it until access works and it is added, or it expires.
+// A host being added: the keypair Mage made for it, held for the person adding it until the host
+// is added with it, or it expires.
 export const environmentHostDraft = pgTable(
   "environment_host_draft",
   {
@@ -69,16 +69,9 @@ export const environmentHostDraft = pgTable(
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    address: text("address").notNull(),
-    port: integer("port").notNull(),
-    login: text("login").notNull(),
-    workspaceFolder: text("workspace_folder").default(DEFAULT_WORKSPACE_FOLDER).notNull(),
-    hostKey: text("host_key").notNull(),
     publicKey: text("public_key").notNull(),
     keyVersion: integer("key_version").notNull(),
     sealedKey: bytes("sealed_key").notNull(),
-    // Mage logged in with its key and ran a command.
-    accessWorks: boolean("access_works").default(false).notNull(),
     expiresAt: at("expires_at").notNull(),
   },
   (table) => [index("environment_host_draft_expires_idx").on(table.expiresAt)],

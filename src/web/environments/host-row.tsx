@@ -11,6 +11,7 @@ import { useCopy } from "@/web/shell/toaster";
 import { MoreMenu } from "@/web/components/more-menu";
 import { DropdownMenuItem } from "@/web/components/ui/dropdown-menu";
 import { WithTooltip } from "@/web/components/with-tooltip";
+import { HostPasswordDialog } from "@/web/environments/host-password-dialog";
 import { useCheckHost, useRemoveHost } from "@/web/environments/mutations";
 import { RowBadge } from "@/web/shell/settings-row";
 
@@ -25,19 +26,17 @@ export function HostRow({
   host,
   org,
   canManage,
-  onOpen,
 }: {
   host: EnvironmentHost;
   // One of the org's, on a space's page.
   org: boolean;
   canManage: boolean;
-  // Opens the host dialog on it.
-  onOpen: (host: EnvironmentHost) => void;
 }) {
   const check = useCheckHost();
   const copy = useCopy();
   const removal = useRemoveHost();
   const [removing, setRemoving] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const error = check.error?.message ?? (host.status === "failed" ? host.error : null);
   return (
     <li aria-label={host.name} className="group flex min-h-8 items-start gap-3 py-2">
@@ -81,7 +80,7 @@ export function HostRow({
           Check connection
         </DropdownMenuItem>
         {host.canInstallKey && (
-          <DropdownMenuItem onClick={() => onOpen(host)}>
+          <DropdownMenuItem onClick={() => setInstalling(true)}>
             <KeyRoundIcon />
             Enter password
           </DropdownMenuItem>
@@ -91,6 +90,7 @@ export function HostRow({
           Copy public key
         </DropdownMenuItem>
       </MoreMenu>
+      <HostPasswordDialog host={host} open={installing} onOpenChange={setInstalling} />
       <ConfirmDialog
         open={removing}
         onOpenChange={(open) => {
@@ -98,7 +98,7 @@ export function HostRow({
           if (!open) removal.reset();
         }}
         title={`Remove ${host.name}?`}
-        description="Threads lose their workspaces on it. Users made on the machine stay."
+        description="Threads lose their workspaces on it."
         error={removal.error?.message}
         disabled={removal.isPending}
         action="Remove"

@@ -24,44 +24,38 @@ async function signUp(page: Page) {
   return email;
 }
 
-test("an owner starts adding a host, and installs a saved host's key from its row", async ({
+test("an owner tries adding a host, and checks, installs and removes a saved one from its row", async ({
   page,
 }) => {
   const email = await signUp(page);
   await page.goto("/org/general");
-  await page.getByRole("link", { name: "Hosts" }).click();
-  await expect(page).toHaveURL(/\/org\/hosts$/);
-  await expect(page.getByText("No hosts")).toBeVisible();
+  await page.getByRole("link", { name: "Environments" }).click();
+  await expect(page).toHaveURL(/\/org\/environments$/);
+  await expect(page.getByText("No environments")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add host" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add host" });
-  await expect(dialog).toHaveAccessibleDescription(/^Step 1 of 3\./);
-  await dialog.getByLabel("Name").fill("build box");
-  await expect(dialog.getByLabel("Description")).toHaveAccessibleDescription(
-    "The agent reads this to decide when to use the host.",
+  await page.getByRole("button", { name: "Add environment" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add environment" });
+  const add = dialog.getByRole("button", { name: "Add environment" });
+  await expect(dialog.getByRole("textbox", { name: "Public key" })).toHaveValue(
+    /authorized_keys.*'ssh-ed25519 /,
   );
-  await dialog.getByRole("button", { name: "Next" }).click();
-  // A problem shows at its field.
-  await expect(dialog.getByLabel("Name")).toHaveAccessibleDescription(/^Use letters/);
-  await expect(dialog.getByLabel("Name")).toBeFocused();
-  await dialog.getByLabel("Name").fill("build");
-  await dialog.getByRole("button", { name: "Next" }).click();
-
-  await expect(dialog).toHaveAccessibleDescription(/^Step 2 of 3\./);
-  await dialog.getByLabel("Address").fill("127.0.0.1");
-  // Nothing listens there.
-  await dialog.getByLabel("Port").fill("1");
+  // Adding waits for the user, host and name.
+  await expect(add).toBeDisabled();
   await dialog.getByLabel("User").fill("admin");
-  // Next waits for the host to be reached.
-  await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Connect" }).click();
-  await expect(dialog.getByLabel("Address")).toHaveAccessibleDescription(/unreachable/);
-  await expect(dialog.getByLabel("Address")).toBeFocused();
-  await dialog.getByRole("button", { name: "Back" }).click();
-  await expect(dialog.getByLabel("Name")).toHaveValue("build");
+  await dialog.getByLabel("Host", { exact: true }).fill("127.0.0.1");
+  await expect(add).toBeDisabled();
+  await dialog.getByLabel("Name").fill("build");
+  // Nothing listens there: the error stands under the row, at the host and port.
+  await dialog.getByLabel("Port").fill("1");
+  await add.click();
+  await expect(dialog.getByLabel("Host", { exact: true })).toHaveAccessibleDescription(
+    "No answer from 127.0.0.1 on port 1",
+  );
+  await expect(dialog.getByLabel("Port")).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByLabel("Host", { exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  // Nothing is saved before access works.
-  await expect(page.getByText("No hosts")).toBeVisible();
+  // Nothing is saved before the check passes.
+  await expect(page.getByText("No environments")).toBeVisible();
 
   await addUncheckedHost(email, { name: "build", address: "127.0.0.1", port: 1, login: "admin" });
   await page.reload();
@@ -74,22 +68,14 @@ test("an owner starts adding a host, and installs a saved host's key from its ro
   await row.getByRole("button", { name: "More for build" }).click();
   await page.getByRole("menuitem", { name: "Enter password" }).click();
   const opened = page.getByRole("dialog", { name: "build" });
-  await expect(opened).toHaveAccessibleDescription(/^Step 3 of 3\. Let Mage sign in as admin\./);
   await expect(opened.getByLabel("Password for admin")).toBeFocused();
   await opened.getByLabel("Password for admin").fill("secret");
   await opened.getByRole("button", { name: "Install key" }).click();
   await expect(opened.getByLabel("Password for admin")).toHaveAccessibleDescription(/unreachable/);
-  await opened.getByRole("button", { name: "Use the key" }).click();
-  await expect(opened.getByRole("textbox", { name: "Command" })).toHaveValue(
-    /authorized_keys.*'ssh-ed25519 /,
-  );
-  await opened.getByRole("button", { name: "Check access" }).click();
-  await expect(opened.getByRole("status")).toContainText("Failed · The host is unreachable");
-  await expect(opened.getByRole("button", { name: "Done" })).toBeDisabled();
-  await opened.getByRole("button", { name: "Close" }).click();
+  await opened.getByRole("button", { name: "Cancel" }).click();
 
   await row.getByRole("button", { name: "More for build" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText("No hosts")).toBeVisible();
+  await expect(page.getByText("No environments")).toBeVisible();
 });

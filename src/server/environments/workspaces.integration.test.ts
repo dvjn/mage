@@ -883,18 +883,18 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a workspace on a real sshd", () => {
         },
       },
     );
-    const draft = await w.json<{ id: string }>(
-      await w.api("POST", "/org/environment-host-drafts", w.ada.cookie, {
-        address: url.hostname,
-        port: Number(url.port || 22),
-        login: url.username,
-        workspaceFolder: "/srv/agents",
-      }),
-    );
-    const checked = await w.api("POST", `/environment-host-drafts/${draft.id}/check`, w.ada.cookie);
-    expect(await checked.json()).toEqual({
-      ok: false,
+    const res = await added(w.api, w.ada.cookie, {
+      name: "sshd",
+      description: "",
+      address: url.hostname,
+      port: Number(url.port || 22),
+      login: url.username,
+      workspaceFolder: "/srv/agents",
+    });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
       error: `${url.username} cannot create or write /srv/agents`,
+      field: "workspaceFolder",
     });
   });
 });

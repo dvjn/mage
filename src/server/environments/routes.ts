@@ -3,7 +3,6 @@ import { Hono } from "hono";
 import { type ApiEnv, checkedBody, signedIn } from "@/server/http.ts";
 import {
   hostChangesSchema,
-  hostDraftInputSchema,
   hostPasswordSchema,
   newEnvironmentHostSchema,
 } from "@/shared/environments.ts";
@@ -12,7 +11,6 @@ import type { Environments } from "./service.ts";
 
 const newHost = checkedBody(newEnvironmentHostSchema);
 const hostPassword = checkedBody(hostPasswordSchema);
-const draftInput = checkedBody(hostDraftInputSchema);
 const hostChanges = checkedBody(hostChangesSchema);
 
 export function environmentRoutes(options: { environments: Environments }) {
@@ -34,26 +32,12 @@ export function environmentRoutes(options: { environments: Environments }) {
       const host = await environments.addToSpace(principal, c.req.param("id"), c.req.valid("json"));
       return c.json(host, 200);
     })
-    .post("/v1/org/environment-host-drafts", draftInput, async (c) => {
-      const principal = signedIn(c.var.principal);
-      return c.json(await environments.draftForOrg(principal, c.req.valid("json")), 200);
+    .post("/v1/org/environment-host-drafts", async (c) => {
+      return c.json(await environments.draftForOrg(signedIn(c.var.principal)), 200);
     })
-    .post("/v1/spaces/:id/environment-host-drafts", draftInput, async (c) => {
+    .post("/v1/spaces/:id/environment-host-drafts", async (c) => {
       const principal = signedIn(c.var.principal);
-      const id = c.req.param("id");
-      return c.json(await environments.draftForSpace(principal, id, c.req.valid("json")), 200);
-    })
-    .post("/v1/environment-host-drafts/:id/check", async (c) => {
-      const principal = signedIn(c.var.principal);
-      return c.json(await environments.checkDraft(principal, c.req.param("id")), 200);
-    })
-    .post("/v1/environment-host-drafts/:id/install-key", hostPassword, async (c) => {
-      const principal = signedIn(c.var.principal);
-      const { password } = c.req.valid("json");
-      return c.json(
-        await environments.installDraftKey(principal, c.req.param("id"), password),
-        200,
-      );
+      return c.json(await environments.draftForSpace(principal, c.req.param("id")), 200);
     })
     .patch("/v1/environment-hosts/:id", hostChanges, async (c) => {
       const principal = signedIn(c.var.principal);

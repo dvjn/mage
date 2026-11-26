@@ -1,5 +1,5 @@
-// How the server works on a machine an org or a space added: reaching it, checking it can log
-// in and run what the tools need, making a thread's workspace folder and deleting it with what it
+// How the server works on a machine an org or a space added: checking it can log in and write
+// its workspace folder, making a thread's workspace folder and deleting it with what it
 // runs, and running a command or one of the server's own scripts there, as the login user. One
 // adapter per kind of machine.
 
@@ -36,16 +36,16 @@ export interface ExecResult {
   timedOut: boolean;
 }
 
+// What a failed check was about, when known: the machine did not answer, it refused the login,
+// or the login user cannot make or write the workspace folder.
+export type CheckFailure = "unreachable" | "refused" | "folder";
+
 export type CheckResult =
   | { ok: true; hostKey: string }
-  | { ok: false; error: string; hostKey?: string };
-
-// The host key a machine answered with, before any login.
-export type ReachResult = { ok: true; hostKey: string } | { ok: false; error: string };
+  | { ok: false; error: string; hostKey?: string; failure?: CheckFailure };
 
 export interface EnvironmentAdapter {
-  // Reaches the machine and reads its host key without logging in.
-  reach(address: string, port: number): Promise<ReachResult>;
+  // Logs in with the target's key, pinning the host key it answers with when none is pinned yet.
   check(target: HostTarget): Promise<CheckResult>;
   // Logs in once with the login user's password and adds the public key to what it authorizes
   // when not there already. The password is used for that login alone.
@@ -88,8 +88,15 @@ export interface ScriptResult {
   timedOut: boolean;
 }
 
-// A machine the adapter could not work on, with a short reason to show.
-export class HostError extends Error {}
+// A machine the adapter could not work on, with a short reason to show and what it was about.
+export class HostError extends Error {
+  readonly failure?: CheckFailure;
+
+  constructor(message: string, options?: ErrorOptions & { failure?: CheckFailure }) {
+    super(message, options);
+    if (options?.failure) this.failure = options.failure;
+  }
+}
 
 // A machine that answered with a host key other than the one pinned for it.
 export class HostKeyChanged extends HostError {

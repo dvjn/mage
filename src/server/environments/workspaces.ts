@@ -179,7 +179,7 @@ export function workspaceToolset(options: {
 
   const listHosts: ToolSpec<Record<string, never>> = {
     name: LIST_HOSTS,
-    title: "List hosts",
+    title: "List environments",
     annotations: { readOnlyHint: true },
     description:
       "List the hosts this space can open a workspace on, with what each is for. Returns their names and descriptions.",

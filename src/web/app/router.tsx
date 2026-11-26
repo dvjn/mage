@@ -220,7 +220,7 @@ const spaceSkillsRoute = createRoute({
 
 const spaceHostsRoute = createRoute({
   getParentRoute: () => spaceSettingsRoute,
-  path: "/hosts",
+  path: "/environments",
   component: SpaceHostsPage,
 });
 
@@ -342,7 +342,7 @@ const orgSkillsRoute = createRoute({
 
 const orgHostsRoute = createRoute({
   getParentRoute: () => orgRoute,
-  path: "/hosts",
+  path: "/environments",
   component: () => <HostsPage scope={{ kind: "org" }} />,
 });
 

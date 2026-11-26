@@ -224,9 +224,13 @@ export function SpaceSettingsShell() {
             </PressLink>
           </li>
           <li className="shrink-0">
-            <PressLink to="/s/$spaceId/settings/hosts" params={params} className={settingsNavLink}>
+            <PressLink
+              to="/s/$spaceId/settings/environments"
+              params={params}
+              className={settingsNavLink}
+            >
               <HardDriveIcon className="size-4" />
-              Hosts
+              Environments
             </PressLink>
           </li>
           <li className="shrink-0">

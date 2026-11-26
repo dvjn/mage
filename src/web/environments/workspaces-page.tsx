@@ -18,8 +18,8 @@ export function WorkspacesPage({ scope }: { scope: Scope }) {
         title="Workspaces"
         description={
           scope.kind === "org"
-            ? "Open workspaces on the organization's hosts."
-            : "Open workspaces on this space's hosts."
+            ? "Open workspaces on the organization's environments."
+            : "Open workspaces on this space's environments."
         }
       />
       <SettingsCard state={workspaces}>

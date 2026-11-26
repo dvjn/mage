@@ -396,7 +396,6 @@ export function compose(deps: ComposeDeps) {
     transact: sync.transact,
     // Each call to a host goes across the network.
     adapter: {
-      reach: sync.outside("host reach", hostAdapter.reach.bind(hostAdapter)),
       check: sync.outside("host check", hostAdapter.check.bind(hostAdapter)),
       installKey: sync.outside("host key", hostAdapter.installKey.bind(hostAdapter)),
       ensureWorkspace: sync.outside(

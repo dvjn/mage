@@ -137,8 +137,6 @@
     "POST /api/v1/connections/claude/authorization",
     "POST /api/v1/connections/codex/attempts/:id/cancel",
     "POST /api/v1/connections/codex/device",
-    "POST /api/v1/environment-host-drafts/:id/check",
-    "POST /api/v1/environment-host-drafts/:id/install-key",
     "POST /api/v1/environment-hosts/:id/check",
     "POST /api/v1/environment-hosts/:id/install-key",
     "POST /api/v1/files",
@@ -1644,25 +1642,6 @@
         "headerNames"
       ]
     },
-    "environments.ts#draftAccessSchema": {
-      "$id": "environments.ts#draftAccessSchema",
-      "type": "object",
-      "properties": {
-        "ok": {
-          "type": "boolean"
-        },
-        "error": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "ok",
-        "error"
-      ]
-    },
     "environments.ts#environmentHostListSchema": {
       "$id": "environments.ts#environmentHostListSchema",
       "type": "object",
@@ -1790,35 +1769,6 @@
         }
       }
     },
-    "environments.ts#hostDraftInputSchema": {
-      "$id": "environments.ts#hostDraftInputSchema",
-      "type": "object",
-      "properties": {
-        "address": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9.:[\\]_-]{1,253}$"
-        },
-        "port": {
-          "default": 22,
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 65535
-        },
-        "login": {
-          "type": "string",
-          "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
-        },
-        "workspaceFolder": {
-          "type": "string",
-          "maxLength": 255,
-          "pattern": "^(\\/|~\\/)"
-        }
-      },
-      "required": [
-        "address",
-        "login"
-      ]
-    },
     "environments.ts#hostDraftSchema": {
       "$id": "environments.ts#hostDraftSchema",
       "type": "object",
@@ -1826,25 +1776,13 @@
         "id": {
           "type": "string"
         },
-        "hostKey": {
-          "type": "string"
-        },
-        "fingerprint": {
-          "type": "string"
-        },
         "publicKey": {
           "type": "string"
-        },
-        "canInstallKey": {
-          "type": "boolean"
         }
       },
       "required": [
         "id",
-        "hostKey",
-        "fingerprint",
-        "publicKey",
-        "canInstallKey"
+        "publicKey"
       ]
     },
     "environments.ts#hostFieldsSchema": {
@@ -1913,6 +1851,25 @@
           "type": "string",
           "maxLength": 200
         },
+        "address": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.:[\\]_-]{1,253}$"
+        },
+        "port": {
+          "default": 22,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "login": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
+        },
+        "workspaceFolder": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(\\/|~\\/)"
+        },
         "draftId": {
           "type": "string",
           "minLength": 1
@@ -1920,6 +1877,8 @@
       },
       "required": [
         "name",
+        "address",
+        "login",
         "draftId"
       ]
     },

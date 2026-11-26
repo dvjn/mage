@@ -21,8 +21,8 @@ export const folderOf = (login: string, id: string) =>
 // user's home.
 const resolved = (login: string, path: string) => path.replace(/^~\//, `/home/${login}/`);
 
-// A stand-in for the machines: one pinned at another host key refuses everything, `bare` lacks a
-// tool, a workspace folder under /root is not the login user's to write, port 1 answers nothing, Mage's key is refused
+// A stand-in for the machines: one pinned at another host key refuses everything, a workspace
+// folder under /root is not the login user's to write, port 1 answers nothing, Mage's key is refused
 // until installed with `password` while `keyInstalled` is unset, workspace folders are not made
 // while `failWorkspaces` is set, nor deleted while `down` is set, every command echoes the folder
 // it ran in once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or
@@ -61,24 +61,22 @@ export function fakeHosts() {
       ? Promise.reject(new HostKeyChanged())
       : Promise.resolve();
   const adapter: EnvironmentAdapter = {
-    reach(_address, port) {
-      if (port === 1) return Promise.resolve({ ok: false, error: "The host is unreachable" });
-      return Promise.resolve({ ok: true, hostKey: state.hostKey });
-    },
     check(target) {
-      if (target.port === 1)
-        return Promise.resolve({ ok: false, error: "The host is unreachable" });
+      if (target.port === 1) {
+        return Promise.resolve({
+          ok: false,
+          error: "The host is unreachable",
+          failure: "unreachable",
+        });
+      }
       if (target.hostKey && target.hostKey !== state.hostKey) {
         return Promise.resolve({ ok: false, error: "The host key changed" });
       }
       if (!state.keyInstalled) {
-        return Promise.resolve({ ok: false, error: "The host refused the key" });
-      }
-      if (target.login === "bare") {
         return Promise.resolve({
           ok: false,
-          error: "The host has no timeout",
-          hostKey: state.hostKey,
+          error: "The host refused the key",
+          failure: "refused",
         });
       }
       if (target.workspaceFolder.startsWith("/root")) {
@@ -86,6 +84,7 @@ export function fakeHosts() {
           ok: false,
           error: `${target.login} cannot create or write ${target.workspaceFolder}`,
           hostKey: state.hostKey,
+          failure: "folder",
         });
       }
       return Promise.resolve({ ok: true, hostKey: state.hostKey });
@@ -168,26 +167,22 @@ export const host = (name: string, login = "admin", port = 22) => ({
 
 type Api = (method: string, path: string, cookie: string, body?: object) => Promise<Response>;
 
-// Adds a host as the dialog does: starts its draft where hosts are added, checks access, then
-// adds it. The answer is the first refusal, or the added host.
+// Adds a host as the dialog does: takes a key where hosts are added, then adds the host with it.
+// The answer is the first refusal, or the added host.
 export async function addHost(
   api: Api,
   cookie: string,
   fields: ReturnType<typeof host> & { workspaceFolder?: string },
   path = "/org/environment-hosts",
 ) {
-  const { name, description, ...where } = fields;
   const started = await api(
     "POST",
     path.replace(/environment-hosts$/, "environment-host-drafts"),
     cookie,
-    where,
   );
   if (!started.ok) return started;
   const { id } = (await started.json()) as { id: string };
-  const checked = await api("POST", `/environment-host-drafts/${id}/check`, cookie);
-  if (!checked.ok) return checked;
-  return api("POST", path, cookie, { draftId: id, name, description });
+  return api("POST", path, cookie, { ...fields, draftId: id });
 }
 
 // A host of the person's org, or of a space when given, that was never checked: one added

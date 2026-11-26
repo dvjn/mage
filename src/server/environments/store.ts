@@ -1,7 +1,7 @@
 // Hosts and workspaces in their tables. A host's private key is sealed here, bound to the host,
 // and opened only to reach it.
 
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
@@ -57,11 +57,6 @@ export interface NewDraft {
   orgId: string;
   spaceId: string | null;
   createdBy: string;
-  address: string;
-  port: number;
-  login: string;
-  workspaceFolder: string;
-  hostKey: string;
   publicKey: string;
   privateKey: string;
   expiresAt: Date;
@@ -74,8 +69,7 @@ export interface DraftRow {
   spaceId: string | null;
   createdBy: string;
   publicKey: string;
-  accessWorks: boolean;
-  target: HostTarget & { hostKey: string };
+  privateKey: string;
 }
 
 export interface WorkspaceRow {
@@ -176,6 +170,38 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       });
     },
 
+    // The person's latest draft where they add hosts, held until the given time; null when none
+    // is left.
+    async heldDraft(
+      orgId: string,
+      spaceId: string | null,
+      createdBy: string,
+      now: Date,
+      expiresAt: Date,
+    ): Promise<{ id: string; publicKey: string } | null> {
+      const [row] = await db
+        .select({ id: environmentHostDraft.id, publicKey: environmentHostDraft.publicKey })
+        .from(environmentHostDraft)
+        .where(
+          and(
+            eq(environmentHostDraft.organizationId, orgId),
+            spaceId
+              ? eq(environmentHostDraft.spaceId, spaceId)
+              : isNull(environmentHostDraft.spaceId),
+            eq(environmentHostDraft.createdBy, createdBy),
+            gt(environmentHostDraft.expiresAt, now),
+          ),
+        )
+        .orderBy(desc(environmentHostDraft.expiresAt))
+        .limit(1);
+      if (!row) return null;
+      await db
+        .update(environmentHostDraft)
+        .set({ expiresAt })
+        .where(eq(environmentHostDraft.id, row.id));
+      return row;
+    },
+
     // The draft while it has not expired.
     async draft(id: string, now: Date): Promise<DraftRow | null> {
       const [row] = await db
@@ -191,23 +217,8 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         spaceId: row.spaceId,
         createdBy: row.createdBy,
         publicKey: row.publicKey,
-        accessWorks: row.accessWorks,
-        target: {
-          address: row.address,
-          port: row.port,
-          login: row.login,
-          hostKey: row.hostKey,
-          workspaceFolder: row.workspaceFolder,
-          privateKey: cipher.open(sealed, draftContextOf(row.id)).toString(),
-        },
+        privateKey: cipher.open(sealed, draftContextOf(row.id)).toString(),
       };
-    },
-
-    async draftChecked(id: string, accessWorks: boolean) {
-      await db
-        .update(environmentHostDraft)
-        .set({ accessWorks })
-        .where(eq(environmentHostDraft.id, id));
     },
 
     async dropDraft(id: string) {

@@ -6,12 +6,7 @@ import * as schema from "@/server/schema.ts";
 import { addHost, fakeHosts, HOST_KEY, host, keypairs, seedHost } from "@/server/testing/hosts.ts";
 import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY, testHost } from "@/server/testing/ssh.ts";
 import { setup } from "@/server/testing/workspace.ts";
-import type {
-  DraftAccess,
-  EnvironmentHost,
-  EnvironmentHostList,
-  HostDraft,
-} from "@/shared/environments.ts";
+import type { EnvironmentHost, EnvironmentHostList, HostDraft } from "@/shared/environments.ts";
 
 async function withHosts() {
   const fake = fakeHosts();
@@ -42,20 +37,15 @@ async function withHosts() {
 
 async function withDrafts() {
   const hosts = await withHosts();
-  async function start(body: object, who: { cookie: string } = hosts.ada, at = "/org") {
-    const res = await hosts.api("POST", `${at}/environment-host-drafts`, who.cookie, body);
+  async function start(who: { cookie: string } = hosts.ada, at = "/org") {
+    const res = await hosts.api("POST", `${at}/environment-host-drafts`, who.cookie);
     return { status: res.status, body: (await res.json()) as HostDraft & { error: string } };
-  }
-  async function checkDraft(id: string, who: { cookie: string } = hosts.ada) {
-    const res = await hosts.api("POST", `/environment-host-drafts/${id}/check`, who.cookie);
-    return { status: res.status, body: (await res.json()) as DraftAccess };
   }
   async function commit(body: object, who: { cookie: string } = hosts.ada, at = "/org") {
     const res = await hosts.api("POST", `${at}/environment-hosts`, who.cookie, body);
     return { status: res.status, body: (await res.json()) as EnvironmentHost & { error: string } };
   }
-  const where = { address: "box.internal", port: 22, login: "admin" };
-  return { ...hosts, start, checkDraft, commit, where };
+  return { ...hosts, start, commit };
 }
 
 describe("an org's hosts", () => {
@@ -106,7 +96,7 @@ describe("an org's hosts", () => {
     expect((await add(host("build"))).status).toBe(200);
     expect(await add(host("Build"))).toMatchObject({
       status: 409,
-      body: { error: "A host named Build is already here", field: "name" },
+      body: { error: "An environment named Build is already here", field: "name" },
     });
     const lab = await createSpace(ada.cookie, "Lab");
     expect((await add(host("BUILD"), ada, `/spaces/${lab.id}/environment-hosts`)).status).toBe(409);
@@ -133,11 +123,6 @@ describe("an org's hosts", () => {
     });
     expect(await pinned()).toBe(HOST_KEY);
 
-    const bare = await seeded(host("bare", "bare"));
-    expect((await check(bare.id)).body).toMatchObject({
-      status: "failed",
-      error: "The host has no timeout",
-    });
     const closed = await seeded(host("closed", "admin", 1));
     expect((await check(closed.id)).body).toMatchObject({
       status: "failed",
@@ -171,7 +156,7 @@ describe("a host's workspace folder", () => {
   });
 
   it("refuses a path not from / or ~/, with .., or with characters a shell reads", async () => {
-    const { start, where, api, ada, add } = await withDrafts();
+    const { api, ada, add } = await withHosts();
     const { body: added } = await add(host("build"));
     for (const workspaceFolder of [
       "agents",
@@ -189,7 +174,7 @@ describe("a host's workspace folder", () => {
       "/srv/'a'",
       `/${"a".repeat(255)}`,
     ]) {
-      expect(await start({ ...where, workspaceFolder }), workspaceFolder).toMatchObject({
+      expect(await add({ ...host("lab"), workspaceFolder }), workspaceFolder).toMatchObject({
         status: 400,
         body: { field: "workspaceFolder" },
       });
@@ -200,13 +185,13 @@ describe("a host's workspace folder", () => {
     }
   });
 
-  it("fails the access check by name when the login user cannot make or write it", async () => {
-    const { start, checkDraft, where } = await withDrafts();
-    const draft = (await start({ ...where, workspaceFolder: "/root/agents" })).body;
-    expect((await checkDraft(draft.id)).body).toEqual({
-      ok: false,
-      error: "admin cannot create or write /root/agents",
+  it("keeps the host from being added, at the folder, when the login user cannot make or write it", async () => {
+    const { add, db } = await withHosts();
+    expect(await add({ ...host("build"), workspaceFolder: "/root/agents" })).toMatchObject({
+      status: 502,
+      body: { error: "admin cannot create or write /root/agents", field: "workspaceFolder" },
     });
+    expect(await db.select().from(schema.environmentHost)).toEqual([]);
   });
 
   it("is changed by those who manage the host, which is checked there again", async () => {
@@ -241,89 +226,57 @@ describe("a host's workspace folder", () => {
 });
 
 describe("a host being added", () => {
-  it("is reached for its host key, an address that does not answer refused at the address", async () => {
-    const { start, where } = await withDrafts();
-    expect(await start({ ...where, port: 1 })).toMatchObject({
+  it("is not added when the machine does not answer, refused at where it is", async () => {
+    const { add, db } = await withDrafts();
+    expect(await add(host("build", "admin", 1))).toMatchObject({
       status: 502,
-      body: { error: "The host is unreachable", field: "address" },
+      body: { error: "No answer from box.internal on port 1", field: "connection" },
     });
-    expect(await start(where)).toMatchObject({
-      status: 200,
-      body: {
-        id: expect.any(String),
-        hostKey: HOST_KEY,
-        fingerprint: expect.stringMatching(/^SHA256:[A-Za-z0-9+/]+$/),
-        publicKey: expect.stringMatching(/^ssh-ed25519 public-/),
-        canInstallKey: true,
-      },
-    });
+    expect(await db.select().from(schema.environmentHost)).toEqual([]);
   });
 
-  it("is added only once access works, at the host key it was reached with", async () => {
-    const { start, checkDraft, commit, where, fake, db } = await withDrafts();
-    const bare = (await start({ ...where, login: "bare" })).body;
-    expect((await checkDraft(bare.id)).body).toEqual({
-      ok: false,
-      error: "The host has no timeout",
+  it("is added with its key once the machine takes it, at the host key it answered with", async () => {
+    const { start, commit, fake, db } = await withDrafts();
+    fake.state.keyInstalled = false;
+    const draft = (await start()).body;
+    expect(draft).toEqual({
+      id: expect.any(String),
+      publicKey: expect.stringMatching(/^ssh-ed25519 public-/),
     });
-    expect(await commit({ draftId: bare.id, name: "bare" })).toMatchObject({
-      status: 409,
-      body: { error: "Check access first" },
+    expect(await commit({ ...host("build"), draftId: draft.id })).toMatchObject({
+      status: 502,
+      body: { error: "box.internal refused this key for admin", field: "key" },
     });
+    expect(await db.select().from(schema.environmentHost)).toEqual([]);
 
-    const draft = (await start(where)).body;
-    fake.state.hostKey = "ssh-ed25519 AAAAother";
-    expect((await checkDraft(draft.id)).body).toEqual({ ok: false, error: "The host key changed" });
-    fake.state.hostKey = HOST_KEY;
-    expect((await checkDraft(draft.id)).body).toEqual({ ok: true, error: null });
-    const added = await commit({ draftId: draft.id, name: "build" });
+    fake.state.keyInstalled = true;
+    const added = await commit({ ...host("build"), draftId: draft.id });
     expect(added.body).toMatchObject({ status: "ready", publicKey: draft.publicKey });
     expect((await db.select().from(schema.environmentHost))[0]!.hostKey).toBe(HOST_KEY);
-    expect((await commit({ draftId: draft.id, name: "again" })).status).toBe(404);
+    expect(await commit({ ...host("again"), draftId: draft.id })).toMatchObject({
+      status: 404,
+      body: { field: "key" },
+    });
   });
 
-  it("is held for the one adding it, where they add it, until it expires", async () => {
-    const { start, checkDraft, commit, where, ada, signUp, createSpace, db } = await withDrafts();
-    const draft = (await start(where)).body;
-    const alan = await signUp("Alan Turing", "alan@example.com");
-    expect((await checkDraft(draft.id, alan)).status).toBe(404);
-
-    await checkDraft(draft.id);
+  it("keeps one key for the one adding it, where they add it, until it expires", async () => {
+    const { start, commit, ada, signUp, createSpace, db } = await withDrafts();
+    const draft = (await start()).body;
+    expect((await start()).body).toEqual(draft);
     const lab = await createSpace(ada.cookie, "Lab");
-    expect((await commit({ draftId: draft.id, name: "b" }, ada, `/spaces/${lab.id}`)).status).toBe(
-      404,
-    );
+    expect((await start(ada, `/spaces/${lab.id}`)).body.id).not.toBe(draft.id);
+    expect(
+      (await commit({ ...host("b"), draftId: draft.id }, ada, `/spaces/${lab.id}`)).status,
+    ).toBe(404);
+
+    const alan = await signUp("Alan Turing", "alan@example.com");
+    expect((await commit({ ...host("b"), draftId: draft.id }, alan)).status).toBe(404);
 
     await db.update(schema.environmentHostDraft).set({ expiresAt: new Date(0) });
-    expect((await checkDraft(draft.id)).status).toBe(404);
-    // Starting another clears the expired.
-    await start(where);
+    expect((await commit({ ...host("b"), draftId: draft.id })).status).toBe(404);
+    // Taking another clears the expired.
+    expect((await start()).body.id).not.toBe(draft.id);
     expect(await db.select().from(schema.environmentHostDraft)).toHaveLength(1);
-  });
-
-  it("has its key installed with the password, refused at the password, which is kept nowhere", async () => {
-    const { start, checkDraft, commit, where, fake, api, ada, db } = await withDrafts();
-    fake.state.keyInstalled = false;
-    const draft = (await start(where)).body;
-    expect((await checkDraft(draft.id)).body).toEqual({
-      ok: false,
-      error: "The host refused the key",
-    });
-    const install = (password: string) =>
-      api("POST", `/environment-host-drafts/${draft.id}/install-key`, ada.cookie, { password });
-    const refused = await install("wrong-password");
-    expect(refused.status).toBe(502);
-    expect(await refused.json()).toEqual({
-      error: "The host refused the password",
-      field: "password",
-    });
-    const installed = await install("right-password");
-    expect(await installed.json()).toEqual({ ok: true, error: null });
-    expect(fake.state.installs).toEqual([{ login: "admin", publicKey: draft.publicKey }]);
-    expect(JSON.stringify(await db.select().from(schema.environmentHostDraft))).not.toContain(
-      "right-password",
-    );
-    expect((await commit({ draftId: draft.id, name: "build" })).body.status).toBe("ready");
   });
 });
 
@@ -369,16 +322,6 @@ describe("installing a saved host's key with a password", () => {
     expect(JSON.parse(text)).toEqual({ error: "The host refused the password" });
     expect(text).not.toContain("wrong-password");
     expect(await row(db)).toEqual(before);
-  });
-
-  it("a key installed on a host without a tool the tools need fails the check that follows", async () => {
-    const { seeded, install } = await withKeyless();
-    const bare = await seeded(host("bare", "bare"));
-    expect((await install(bare.id, { password: "right-password" })).body).toMatchObject({
-      status: "failed",
-      error: "The host has no timeout",
-      canInstallKey: true,
-    });
   });
 
   it("is for those who manage the host, with a password", async () => {

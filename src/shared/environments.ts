@@ -77,37 +77,14 @@ export const hostFieldsSchema = z.object({
 
 export type HostFields = z.infer<typeof hostFieldsSchema>;
 
-// Where a host is reached and who Mage signs in as, to start adding it.
-export const hostDraftInputSchema = hostFieldsSchema.pick({
-  address: true,
-  port: true,
-  login: true,
-  workspaceFolder: true,
-});
-
-export type HostDraftInput = z.infer<typeof hostDraftInputSchema>;
-
-// A host being added: the host key it answered with, its SHA256 fingerprint as OpenSSH shows it,
-// the public key Mage made for it, and whether its key may be installed with a password.
-export const hostDraftSchema = z.object({
-  id: z.string(),
-  hostKey: z.string(),
-  fingerprint: z.string(),
-  publicKey: z.string(),
-  canInstallKey: z.boolean(),
-});
+// A host being added: the keypair Mage made for it, held for the person adding it, of which the
+// public key is shown to be authorized on the machine before the host is added.
+export const hostDraftSchema = z.object({ id: z.string(), publicKey: z.string() });
 
 export type HostDraft = z.infer<typeof hostDraftSchema>;
 
-// How checking access to a host being added went.
-export const draftAccessSchema = z.object({ ok: z.boolean(), error: z.string().nullable() });
-
-export type DraftAccess = z.infer<typeof draftAccessSchema>;
-
-// Adding a host whose draft's access works.
-export const newEnvironmentHostSchema = hostFieldsSchema
-  .pick({ name: true, description: true })
-  .extend({ draftId: z.string().min(1) });
+// Adding a host with its draft's keypair: added only once Mage logs in there with it.
+export const newEnvironmentHostSchema = hostFieldsSchema.extend({ draftId: z.string().min(1) });
 
 export type NewEnvironmentHost = z.infer<typeof newEnvironmentHostSchema>;
 

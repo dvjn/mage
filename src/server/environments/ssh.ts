@@ -13,7 +13,6 @@ const { Client: SshClient, utils } = ssh2;
 import type { EnvironmentAdapter, ExecResult, HostTarget } from "./adapter.ts";
 import { HostError, HostKeyChanged } from "./adapter.ts";
 import {
-  CHECK_COMMAND,
   DESTROY_SCRIPT,
   FOLDER_SCRIPT,
   INSTALL_KEY_SCRIPT,
@@ -68,7 +67,10 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
         reject(
           changed
             ? new HostKeyChanged({ cause: error })
-            : new HostError(reason(error, password !== undefined), { cause: error }),
+            : new HostError(reason(error, password !== undefined), {
+                cause: error,
+                failure: error.level === "client-authentication" ? "refused" : "unreachable",
+              }),
         );
       });
     if (password !== undefined) {
@@ -254,45 +256,11 @@ async function withConnection<T>(
 
 export function createSshAdapter(): EnvironmentAdapter {
   return {
-    // Refusing the host key ends the handshake once it is read, before any login is tried.
-    reach(address, port) {
-      return new Promise((resolve) => {
-        const client = new SshClient();
-        let seen: string | null = null;
-        client.on("error", (error: Error & { level?: string; code?: string }) => {
-          client.end();
-          resolve(seen ? { ok: true, hostKey: seen } : { ok: false, error: reason(error, false) });
-        });
-        try {
-          client.connect({
-            host: address,
-            port,
-            username: "mage",
-            readyTimeout: READY_TIMEOUT_MS,
-            hostVerifier: (key: Buffer) => {
-              seen = hostKeyText(key);
-              return false;
-            },
-          });
-        } catch (error) {
-          resolve({ ok: false, error: `The host is unreachable: ${(error as Error).message}` });
-        }
-      });
-    },
-
     async check(target) {
       let hostKey: string | undefined;
       try {
         return await withConnection(target, async (connection) => {
           hostKey = connection.hostKey;
-          const ran = await run(connection.client, CHECK_COMMAND, { timeoutMs: 10_000 });
-          const missing = ran.stdout.toString().trim().split(" ").filter(Boolean);
-          if (missing.length > 0) {
-            return { ok: false, error: `The host has no ${missing.join(", ")}`, hostKey };
-          }
-          if (ran.exitCode !== 0) {
-            return { ok: false, error: "The host could not run a command", hostKey };
-          }
           const folder = await run(
             connection.client,
             hostCommand(FOLDER_SCRIPT, [target.workspaceFolder]),
@@ -303,13 +271,19 @@ export function createSshAdapter(): EnvironmentAdapter {
               ok: false,
               error: `${target.login} cannot create or write ${target.workspaceFolder}`,
               hostKey,
+              failure: "folder" as const,
             };
           }
           return { ok: true, hostKey: connection.hostKey };
         });
       } catch (error) {
         if (!(error instanceof HostError)) throw error;
-        return { ok: false, error: error.message, ...(hostKey ? { hostKey } : {}) };
+        return {
+          ok: false,
+          error: error.message,
+          ...(hostKey ? { hostKey } : {}),
+          ...(error.failure ? { failure: error.failure } : {}),
+        };
       }
     },
 
