@@ -504,6 +504,10 @@ export async function world(
             run: detail.run ? (detail.run.waiting ?? "running") : null,
           };
         },
+        // Has Grace follow the thread, or with `following` false, stop following it.
+        async follow(following = true) {
+          return (await as(member, "PUT", `/threads/${threadId}/follow`, { following })).status;
+        },
         // The thread's status for Grace, as its page asks for it.
         async status() {
           return (await as(member, "GET", `/threads/${threadId}`)).status;

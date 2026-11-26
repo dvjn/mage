@@ -2,6 +2,7 @@
 // to them. They follow or stop following it themselves, and sending a message there follows it. A
 // subagent's thread goes by the thread whose agent started it.
 
+import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Signals } from "@/server/sync/signals.ts";
 import type { Reader as AccessReader } from "@/server/access/access.ts";
 
@@ -22,9 +23,11 @@ export function createFollows(options: FollowsOptions) {
     of: async (userId: string, threadIds: string[], unlevelled: readonly string[] = []) =>
       store.of(userId, threadIds, unlevelled),
 
-    // Records whether the reader follows the thread, and tells their feeds when that changed.
-    async set(reader: Pick<AccessReader, "principal" | "thread">, following: boolean) {
+    // Records whether the reader follows the thread, outside an archived space, and tells their
+    // feeds when that changed.
+    async set(reader: Pick<AccessReader, "principal" | "thread" | "space">, following: boolean) {
       const { principal, thread } = reader;
+      if (reader.space?.archived) throw new ServiceError(403, "This space is archived");
       if (await store.set(principal.userId, thread.id, following)) {
         signals.changed({ threadId: thread.id, follow: { userId: principal.userId } });
       }

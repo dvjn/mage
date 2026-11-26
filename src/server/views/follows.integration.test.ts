@@ -112,6 +112,14 @@ describe("following a thread", () => {
     expect(await w.act(w.alan, "PUT", "/follow", {})).toBe(400);
   });
 
+  it("is refused in an archived space", async () => {
+    const w = await world();
+    const team = await w.teamThread();
+    expect(await team.follow()).toBe(200);
+    expect(await team.archive()).toBe(200);
+    expect(await team.follow(false)).toBe(403);
+  });
+
   it("decides whether a decision the reader may make needs them", async () => {
     const w = await world();
     await w.post(w.ada, "Do the guarded thing");
