@@ -31,11 +31,15 @@ function waitingRun(item: ThreadListItem) {
   return subagent?.standing.run ?? item.standing.run;
 }
 
-// Since when the thread's agent, or one of its subagents', waits; empty while none does.
+// Since when the newest wait began, of the thread's agent or its subagents'; empty while none
+// waits. The newest, so a subagent's wait that needs the reader is marked while the thread's own
+// run waits on someone else.
 function waitingSince(item: ThreadListItem) {
-  if (item.standing.run?.status === "waiting") return item.standing.run.since;
-  const subagent = item.subagents?.find((one) => one.standing.run?.status === "waiting");
-  return subagent?.standing.run?.since ?? "";
+  const runs = [item.standing.run, ...(item.subagents ?? []).map((one) => one.standing.run)];
+  return runs.reduce(
+    (newest, run) => (run?.status === "waiting" && run.since > newest ? run.since : newest),
+    "",
+  );
 }
 
 export function marksOf(item: ThreadListItem): PopupMarks {
@@ -90,6 +94,9 @@ export function popupLine(item: ThreadListItem, lastText: string | null): string
   if (item.status === "waiting") {
     return waitingRun(item)?.toolId === ASK_TOOL ? "Has a question for you" : "Needs your approval";
   }
-  if (item.status === "failed") return `Failed: ${oneLine(item.standing.failed?.error ?? "")}`;
+  if (item.status === "failed") {
+    const error = oneLine(item.standing.failed?.error ?? "");
+    return error ? `Failed: ${error}` : "Failed";
+  }
   return oneLine(lastText ?? "");
 }

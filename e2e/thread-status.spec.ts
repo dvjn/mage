@@ -285,7 +285,7 @@ test("the space's level brings new threads to unread, and mute takes them away",
   const unread = grace.getByRole("list", { name: "Unread" });
   const dialog = grace.getByRole("dialog", { name: "Notifications" });
 
-  await grace.getByRole("button", { name: "Notifications" }).click();
+  await grace.getByRole("button", { name: "Notifications", exact: true }).click();
   await dialog.getByRole("radio", { name: "All" }).click();
   await expect(dialog.getByRole("radio", { name: "All" })).toBeChecked();
   await grace.keyboard.press("Escape");
@@ -295,7 +295,7 @@ test("the space's level brings new threads to unread, and mute takes them away",
   // A thread from before stays as it was.
   await expect(sidebarRow(grace, "Levers")).toHaveAttribute("data-status", "read");
 
-  await grace.getByRole("button", { name: "Notifications" }).click();
+  await grace.getByRole("button", { name: "Notifications", exact: true }).click();
   await dialog.getByRole("radio", { name: "Mute" }).click();
   await expect(dialog.getByRole("radio", { name: "Mute" })).toBeChecked();
   await grace.keyboard.press("Escape");

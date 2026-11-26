@@ -69,10 +69,12 @@ export async function showPopup(
   if (await shownElsewhere(thread.id)) return;
   let shown: Notification;
   try {
-    shown = new Notification(thread.title, {
+    // Named and marked as the app's, since the browser shows it beside every other site's.
+    shown = new Notification(`Mage · ${thread.title}`, {
       body: popup.line,
       tag: popup.tag,
-      icon: "/favicon.svg",
+      // A raster icon: some systems drop an SVG one.
+      icon: "/app-icon.png",
     });
   } catch {
     // Some browsers, as Chrome on Android, show them only from a service worker.

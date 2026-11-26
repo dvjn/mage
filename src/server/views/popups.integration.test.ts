@@ -5,7 +5,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { expect, type Person, type World, world } from "@/server/testing/contract.ts";
+import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
 
 type Feed = Awaited<ReturnType<World["feed"]>>;
 type Told = Awaited<ReturnType<Feed["next"]>>;
@@ -195,6 +195,51 @@ describe("a pop-up", () => {
     );
     expect(await poppedAfter(again)).toEqual([]);
     await again.close();
+  });
+
+  it("marks the reply to the person's own message", async () => {
+    const w = await world();
+    const ada = await opened(w, w.ada);
+    await w.post(w.ada, "Hello");
+    await w.answers(w.threadId, "Hi there.");
+    await w.settled();
+    expect((await popped(ada, w.threadId)).line).toBe("Hi there.");
+    await ada.close();
+  });
+
+  it("marks a reply in a thread the person started, once", async () => {
+    const w = await world();
+    const ada = await opened(w, w.ada);
+    const fresh = await w.start(w.ada, "Fresh");
+    await w.answers(fresh, "Answered.");
+    await w.settled();
+    expect((await popped(ada, fresh)).line).toBe("Answered.");
+    expect(await poppedAfter(ada)).toEqual([]);
+    await ada.close();
+  });
+
+  it("marks a reply that ends after steps told while the agent worked", async () => {
+    const w = await world();
+    const ada = await opened(w, w.ada);
+    await w.post(w.ada, "Hello");
+    const call = await w.next(w.threadId);
+    call.startStep();
+    call.delta("Looking.");
+    call.toolCall("c1", "probe.wait", { label: "a" });
+    call.endStep();
+    call.end();
+    await eventually(
+      () => w.tool.running("a"),
+      (running) => running,
+    );
+    await ada.nextThat(
+      (item) => ofThread(w.threadId)(item) && item.data.thread.status === "working",
+    );
+    w.tool.finish("a", "ok");
+    await w.answers(w.threadId, "Found it.");
+    await w.settled();
+    expect((await popped(ada, w.threadId)).line).toBe("Found it.");
+    await ada.close();
   });
 
   it("leaves the person's own message", async () => {

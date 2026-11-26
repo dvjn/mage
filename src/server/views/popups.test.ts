@@ -69,6 +69,18 @@ describe("a pop-up", () => {
     expect(popupLine(thread, null)).toBe("Needs your approval");
   });
 
+  it("marks a subagent's wait that needs the reader while the thread's own waits on another", () => {
+    const later = "2026-11-02T00:00:00.000Z";
+    const subagent = {
+      status: "waiting",
+      standing: { ...item("waiting").standing, run: { ...guarded, since: later }, needsYou: true },
+    } as ListedSubagent;
+    const thread = item("waiting", { run: guarded }, [subagent]);
+    const event = reached(thread)!;
+    expect(event).toEqual({ kind: "waiting", mark: later });
+    expect(isNewer(event, marksOf(thread))).toBe(false);
+  });
+
   it("marks what a thread names whether or not it reaches the reader", () => {
     const read = item("read", { failed: { seq: 3, error: "No" }, run: guarded });
     expect(marksOf(read)).toEqual({ unread: 7, failed: 3, waiting: since });
@@ -97,6 +109,12 @@ describe("a pop-up", () => {
       item("failed", { failed: { seq: 8, error: "The provider said no.\nDetails" } }),
       null,
       "Failed: The provider said no.",
+    ],
+    [
+      "a failure without an error",
+      item("failed", { failed: { seq: 8, error: "" } }),
+      null,
+      "Failed",
     ],
     ["a message, its first line", item("unread"), "  Hello there\nmore", "Hello there"],
     ["a message without text", item("unread"), null, ""],

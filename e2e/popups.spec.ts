@@ -1,4 +1,11 @@
-import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  devices,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 
 import { joinSpaceOf } from "./seed.ts";
 
@@ -30,7 +37,9 @@ async function stubPopups(context: BrowserContext, permission: "granted" | "defa
 
 async function shownPopups(page: Page) {
   return page.evaluate(
-    () => (window as unknown as { shownPopups: { title: string; tag?: string }[] }).shownPopups,
+    () =>
+      (window as unknown as { shownPopups: { title: string; body?: string; tag?: string }[] })
+        .shownPopups,
   );
 }
 
@@ -89,7 +98,7 @@ test("a reply in a followed thread pops up once, unless the thread is open", asy
   await expect(sidebarRow(grace, "Gears")).toHaveAttribute("data-status", "unread");
   await expect.poll(async () => shownPopups(grace)).toHaveLength(1);
   const [popup] = await shownPopups(grace);
-  expect(popup!.title).toContain("Gears");
+  expect(popup!.title).toBe("Mage · // Gears");
   expect(popup!.tag).toContain(new URL(threadUrl).pathname.split("/")[2]);
 
   // With the thread open in front, nothing pops up.
@@ -100,16 +109,61 @@ test("a reply in a followed thread pops up once, unless the thread is open", asy
   expect(await shownPopups(grace)).toHaveLength(1);
 });
 
-test("the banner offers pop-ups until closed, and stays closed", async ({ page }, testInfo) => {
+test("the shell offers pop-ups until closed, and stays closed", async ({ page }, testInfo) => {
   await page.context().setExtraHTTPHeaders(nextClient(testInfo.parallelIndex));
   await stubPopups(page.context(), "default");
   await signUp(page, "Ada Lovelace");
-  const banner = page.getByRole("region", { name: "Notifications" });
-  await expect(banner).toContainText("Get notified when a thread needs you");
-  await expect(banner.getByRole("button", { name: "Enable notifications" })).toBeVisible();
-  await banner.getByRole("button", { name: "Close" }).click();
-  await expect(banner).toHaveCount(0);
+  const offer = page.getByRole("region", { name: "Notifications" });
+  await expect(offer.getByRole("button", { name: "Enable notifications" })).toBeVisible();
+  await offer.getByRole("button", { name: "Close" }).click();
+  await expect(offer).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Notifications" })).toBeVisible();
-  await expect(banner).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+});
+
+test("in a narrow window the offer wraps rather than being cut off", async ({ page }, testInfo) => {
+  await page.context().setExtraHTTPHeaders(nextClient(testInfo.parallelIndex));
+  await page.setViewportSize({ width: 390, height: 800 });
+  await stubPopups(page.context(), "default");
+  await signUp(page, "Ada Lovelace");
+  const offer = page
+    .getByRole("region", { name: "Notifications" })
+    .getByText("Get notified when a thread needs you");
+  await expect(offer).toBeVisible();
+  const cut = await offer.evaluate((text) => text.scrollWidth > text.clientWidth);
+  expect(cut).toBe(false);
+  expect((await offer.boundingBox())!.height).toBeGreaterThan(24);
+});
+
+test("a phone is never offered pop-ups", async ({ browser }, testInfo) => {
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    extraHTTPHeaders: nextClient(testInfo.parallelIndex),
+  });
+  await stubPopups(context, "default");
+  const page = await context.newPage();
+  await signUp(page, "Ada Lovelace");
+  await expect(page.getByLabel("Message", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Notifications" })).toHaveCount(0);
+  await context.close();
+});
+
+test("the reply to a thread its starter left pops up for them once", async ({
+  browser,
+}, testInfo) => {
+  const ada = await someoneElse(browser, testInfo.parallelIndex);
+  await signUp(ada, "Ada Lovelace");
+  await write(ada, "Tell me slowly");
+  await expect(ada).toHaveURL(/\/t\/[^/]+$/);
+  const threadId = new URL(ada.url()).pathname.split("/")[2]!;
+  await ada.getByRole("link", { name: "Artifacts" }).click();
+  await expect(ada).not.toHaveURL(/\/t\//);
+
+  await expect.poll(async () => shownPopups(ada), { timeout: 15_000 }).toHaveLength(1);
+  const [popup] = await shownPopups(ada);
+  expect(popup!.tag).toContain(threadId);
+  expect(popup!.body).toContain("I have read 1 message");
+  await expect(sidebarRow(ada, "Tell me slowly")).toHaveAttribute("data-status", "unread");
+  expect(await shownPopups(ada)).toHaveLength(1);
 });
