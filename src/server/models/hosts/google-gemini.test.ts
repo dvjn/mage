@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { sendable } from "@/server/models/attachments.ts";
-import type { ModelMessage } from "@/server/models/gateway.ts";
+import type { ModelGateway, ModelMessage } from "@/server/models/gateway.ts";
 
 import { createGeminiGateway } from "./google-gemini.ts";
+import { createVertexGateway } from "./google-vertex.ts";
 
 // Records each request's body and refuses it, so that only what was asked for is seen.
 function refusingFetch() {
@@ -18,12 +19,16 @@ function refusingFetch() {
 const data = new Uint8Array([137, 80, 78, 71]);
 
 // The contents of the request sent for these messages, their images made ready as for any host.
-async function sent(messages: ModelMessage[], tools: string[]) {
+async function sent(
+  messages: ModelMessage[],
+  tools: string[],
+  gateway: (fetchFn: typeof fetch) => ModelGateway = createGeminiGateway,
+) {
   const { fetchFn, bodies } = refusingFetch();
-  const events = createGeminiGateway(fetchFn).stream(
+  const events = gateway(fetchFn).stream(
     { access: "AIza-key", accountId: null },
     {
-      model: "gemini-x",
+      model: "gemini-3-flash",
       instructions: "You are the agent.",
       messages: await sendable(messages, true, async () => data),
       maxSteps: 1,
@@ -43,34 +48,54 @@ async function sent(messages: ModelMessage[], tools: string[]) {
 const image = (id: string) => ({ id, mediaType: "image/png", size: 4 });
 const inline = { inlineData: { mimeType: "image/png", data: "iVBORw==" } };
 
+const drawn: ModelMessage[] = [
+  { role: "user", text: "[Ada Lovelace] Draw" },
+  {
+    role: "assistant",
+    text: "",
+    toolCalls: [{ callId: "call_0", toolId: "pics.draw", input: {} }],
+  },
+  {
+    role: "tool",
+    results: [
+      {
+        callId: "call_0",
+        toolId: "pics.draw",
+        output: { ok: true, value: "[image image/png]" },
+        files: [image("f1")],
+      },
+    ],
+  },
+];
+
 describe("Gemini gateway", () => {
   it("sends the images a call gave back inside its response, in one user turn", async () => {
-    const contents = await sent(
-      [
-        { role: "user", text: "[Ada Lovelace] Draw" },
-        {
-          role: "assistant",
-          text: "",
-          toolCalls: [{ callId: "call_0", toolId: "pics.draw", input: {} }],
-        },
-        {
-          role: "tool",
-          results: [
-            {
-              callId: "call_0",
-              toolId: "pics.draw",
-              output: { ok: true, value: "[image image/png]" },
-              files: [image("f1")],
-            },
-          ],
-        },
-      ],
-      ["pics.draw"],
-    );
+    const contents = await sent(drawn, ["pics.draw"]);
     expect(contents.map((content) => content.role)).toEqual(["user", "model", "user"]);
     expect(contents.at(-1)!.parts).toEqual([
       {
         functionResponse: expect.objectContaining({ name: "pics__draw", parts: [inline] }),
+      },
+    ]);
+  });
+
+  it("on Vertex sends them inside the response too", async () => {
+    const contents = await sent(drawn, ["pics.draw"], createVertexGateway);
+    expect(contents.map((content) => content.role)).toEqual(["user", "model", "user"]);
+    expect(contents.at(-1)!.parts).toEqual([
+      {
+        functionResponse: expect.objectContaining({ name: "pics__draw", parts: [inline] }),
+      },
+    ]);
+  });
+
+  it("keeps the result's text beside its images", async () => {
+    const contents = await sent(drawn, ["pics.draw"]);
+    expect(contents.at(-1)!.parts).toEqual([
+      {
+        functionResponse: expect.objectContaining({
+          response: { name: "pics__draw", content: "[image image/png]" },
+        }),
       },
     ]);
   });

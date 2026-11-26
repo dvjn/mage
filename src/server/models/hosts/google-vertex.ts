@@ -20,7 +20,7 @@ import { listOf } from "@/shared/hosts.ts";
 
 import { anthropicErrors, anthropicReply } from "./anthropic-api.ts";
 import { streamReply } from "./ai-sdk-stream.ts";
-import { forGemini, geminiTurns, googleErrors } from "./google-gemini.ts";
+import { forGemini, googleErrors, oneTurnPerRole } from "./google-gemini.ts";
 
 const SCOPE = "https://www.googleapis.com/auth/cloud-platform";
 
@@ -200,7 +200,7 @@ function modelOf(token: ModelToken, modelId: string, fetchFn: typeof fetch) {
     // Without a key the provider falls back to one from the environment.
     if (!token.access) throw new Error("the connection has no API key");
     return {
-      model: createVertex({ apiKey: token.access, ...common, fetch: geminiTurns(fetchFn) })(
+      model: createVertex({ apiKey: token.access, ...common, fetch: oneTurnPerRole(fetchFn) })(
         modelId,
       ),
       errors: googleErrors,
@@ -225,7 +225,7 @@ function modelOf(token: ModelToken, modelId: string, fetchFn: typeof fetch) {
   }
   if (GEMINI.test(modelId)) {
     return {
-      model: createVertex({ ...options, fetch: geminiTurns(fetchFn) })(modelId),
+      model: createVertex({ ...options, fetch: oneTurnPerRole(fetchFn) })(modelId),
       errors: googleErrors,
       gemini: true,
     };

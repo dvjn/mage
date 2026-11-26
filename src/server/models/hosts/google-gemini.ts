@@ -7,7 +7,7 @@ import * as z from "zod";
 
 import { described } from "@/server/models/model-data.ts";
 import type { Catalog, CatalogModel } from "@/server/models/catalog.ts";
-import { REPLY_IMAGES, returnedBy } from "@/server/models/attachments.ts";
+import { REPLY_IMAGES } from "@/server/models/attachments.ts";
 import type {
   ModelFile,
   ModelGateway,
@@ -15,7 +15,6 @@ import type {
   ModelRequest,
 } from "@/server/models/gateway.ts";
 import { HOSTS } from "@/shared/hosts.ts";
-import { wireToolName } from "@/shared/tools.ts";
 
 import { type ProviderErrors, streamReply } from "./ai-sdk-stream.ts";
 
@@ -36,82 +35,62 @@ const modelsSchema = z.object({
   nextPageToken: z.string().optional(),
 });
 
-type Part = {
-  text?: string;
-  inlineData?: unknown;
-  functionResponse?: { name?: string; parts?: unknown[] };
-};
-type Content = { role?: string; parts?: Part[] };
-
 // Sends Gemini's requests with each run of contents of one role as one content, as a call's result
-// followed by the images it gave back would otherwise be two turns of the user's in a row. Gemini
-// takes a call's images only inside its response, so those that follow under the call's label go
-// there, without the label.
-export function geminiTurns(fetchFn: typeof fetch): typeof fetch {
+// followed by the images a reply gave back would otherwise be two turns of the user's in a row.
+export function oneTurnPerRole(fetchFn: typeof fetch): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
     if (typeof init?.body !== "string") return fetchFn(input, init);
-    const body = JSON.parse(init.body) as { contents?: Content[] };
+    const body = JSON.parse(init.body) as { contents?: { role?: string; parts?: unknown[] }[] };
     if (!Array.isArray(body.contents)) return fetchFn(input, init);
-    const contents: Content[] = [];
+    const contents: { role?: string; parts?: unknown[] }[] = [];
     for (const content of body.contents) {
       const last = contents.at(-1);
-      if (!last || last.role !== content.role) {
-        contents.push({ ...content });
-        continue;
-      }
-      const [label, ...images] = content.parts ?? [];
-      const response =
-        label?.text !== undefined &&
-        images.length > 0 &&
-        images.every((part) => part.inlineData) &&
-        last.parts?.find(
-          (part) =>
-            part.functionResponse &&
-            !part.functionResponse.parts &&
-            label.text === returnedBy(part.functionResponse.name ?? ""),
-        )?.functionResponse;
-      if (response) response.parts = images;
-      else last.parts = [...(last.parts ?? []), ...(content.parts ?? [])];
+      if (last && last.role === content.role) {
+        last.parts = [...(last.parts ?? []), ...(content.parts ?? [])];
+      } else contents.push({ ...content });
     }
     return fetchFn(input, { ...init, body: JSON.stringify({ ...body, contents }) });
   }) as typeof fetch;
 }
 
-// The messages with what a turn's calls gave back as one message per call under its own label,
-// the reply's images after them, so that each call's images can go inside its response.
-function imagesPerCall(messages: ModelMessage[]): ModelMessage[] {
-  return messages.flatMap((message, at) => {
-    const before = messages[at - 1];
+// The messages with each call's images back in its result, taken from the message after the turn
+// that carries them for every host, since Gemini takes a call's images only inside its function
+// response, where the provider puts a result's images. A reply's images stay in a message after.
+function imagesInResults(messages: ModelMessage[]): ModelMessage[] {
+  const out: ModelMessage[] = [];
+  for (const message of messages) {
+    const before = out.at(-1);
     if (message.role !== "user" || before?.role !== "tool" || !message.files?.length) {
-      return [message];
+      out.push(message);
+      continue;
     }
-    const tools = new Map(before.results.map((result) => [result.callId, result.toolId]));
-    if (!message.files.some((file) => file.call && tools.has(file.call))) return [message];
-    const byCall = new Map<string, ModelFile[]>();
-    const reply: ModelFile[] = [];
-    for (const file of message.files) {
-      if (file.call && tools.has(file.call)) {
-        byCall.set(file.call, [...(byCall.get(file.call) ?? []), file]);
-      } else reply.push(file);
+    const calls = new Set(before.results.map((result) => result.callId));
+    const ofCall = (file: ModelFile) => file.call !== undefined && calls.has(file.call);
+    const byCall = Map.groupBy(message.files.filter(ofCall), (file) => file.call!);
+    if (byCall.size === 0) {
+      out.push(message);
+      continue;
     }
-    return [
-      ...[...byCall].map(([call, files]) => ({
-        role: "user" as const,
-        text: returnedBy(wireToolName(tools.get(call)!)),
-        files,
-      })),
-      ...(reply.length > 0 ? [{ role: "user" as const, text: REPLY_IMAGES, files: reply }] : []),
-    ];
-  });
+    out[out.length - 1] = {
+      ...before,
+      results: before.results.map((result) => {
+        const files = byCall.get(result.callId);
+        return files ? { ...result, files } : result;
+      }),
+    };
+    const reply = message.files.filter((file) => !ofCall(file));
+    if (reply.length > 0) out.push({ role: "user", text: REPLY_IMAGES, files: reply });
+  }
+  return out;
 }
 
-// The request with each call's images ready to go inside its response, in what each step adds too.
+// The request with each call's images in its result, in what each step adds too.
 export function forGemini(request: ModelRequest): ModelRequest {
   const { beforeStep } = request;
   return {
     ...request,
-    messages: imagesPerCall(request.messages),
-    ...(beforeStep && { beforeStep: async () => imagesPerCall(await beforeStep()) }),
+    messages: imagesInResults(request.messages),
+    ...(beforeStep && { beforeStep: async () => imagesInResults(await beforeStep()) }),
   };
 }
 
@@ -173,7 +152,7 @@ export function createGeminiGateway(fetchFn: typeof fetch = fetch): ModelGateway
         baseURL: token.proxy?.baseUrl ?? API_URL,
         apiKey: token.access,
         headers: { ...token.proxy?.headers },
-        fetch: geminiTurns(fetchFn),
+        fetch: oneTurnPerRole(fetchFn),
       });
       yield* streamReply(provider(request.model), forGemini(request), signal, {
         system: request.instructions,

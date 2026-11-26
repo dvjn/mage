@@ -136,6 +136,26 @@ export function toolOutput(output: ModelToolResult["output"]): ToolOutput {
     : { type: "error-text", value: output.error };
 }
 
+// What a call gave back with the images it carries inside it, for a host whose adapter puts them
+// there; the provider sends them as the result's own parts.
+function resultOutput(result: ModelToolResult): ToolOutput {
+  const files = (result.files ?? []).flatMap((file) =>
+    file.data
+      ? [
+          {
+            type: "file" as const,
+            data: { type: "data" as const, data: file.data },
+            mediaType: file.mediaType,
+          },
+        ]
+      : [],
+  );
+  if (files.length === 0) return toolOutput(result.output);
+  const value = result.output.ok ? result.output.value : result.output.error;
+  const text = typeof value === "string" ? value : JSON.stringify(value ?? null);
+  return { type: "content", value: [{ type: "text", text }, ...files] };
+}
+
 // Changes next to each other, told as one.
 function joined(messages: ModelMessage[]) {
   const out: ModelMessage[] = [];
@@ -209,7 +229,7 @@ function sdkMessages(
           output:
             searched && result.toolId === searched.toolId
               ? searchOutput(searched, result)
-              : toolOutput(result.output),
+              : resultOutput(result),
         }));
         return [{ role: "tool", content: results }];
       }

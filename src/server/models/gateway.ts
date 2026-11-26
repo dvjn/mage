@@ -41,8 +41,8 @@ export interface ModelToolResult {
   output: { ok: true; value: unknown } | { ok: false; error: string };
   // For a tool search's result, the searchable tools it found, which are on from it, new or not.
   tools?: string[];
-  // The images it gave back; hosts never see them, as they go to the model in a message of their
-  // own after the turn.
+  // The images it gave back. They go to the model in a message of their own after the turn, unless
+  // a host's adapter puts them back here, with their bytes, for a host that takes them only here.
   files?: ModelFile[];
 }
 
@@ -55,7 +55,7 @@ export interface ModelChange {
 }
 
 // A file a person's message, a reply or a call's result carries. Hosts are sent only files with
-// their bytes, and only in people's messages.
+// their bytes, in people's messages, or in a call's result where a host's adapter puts them.
 export interface ModelFile {
   id: string;
   mediaType: string;
