@@ -1,8 +1,15 @@
 // One host in the Hosts card: its name, where Mage logs in, and how its last check went, with its
-// error; for one the reader manages, a menu to check it again, install its key with a password,
-// copy its public key, or remove it.
+// error; for one the reader manages, a menu to accept its new host key, check it again, install its
+// key with a password, copy its public key, or remove it.
 
-import { Building2Icon, CopyIcon, KeyRoundIcon, PlugIcon, Trash2Icon } from "lucide-react";
+import {
+  Building2Icon,
+  CopyIcon,
+  FingerprintIcon,
+  KeyRoundIcon,
+  PlugIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 
 import type { EnvironmentHost } from "@/shared/environments.ts";
@@ -10,6 +17,7 @@ import { useCopy } from "@/web/shell/toaster";
 import { MoreMenu } from "@/web/components/more-menu";
 import { DropdownMenuItem } from "@/web/components/ui/dropdown-menu";
 import { WithTooltip } from "@/web/components/with-tooltip";
+import { HostKeyDialog } from "@/web/environments/host-key-dialog";
 import { HostPasswordDialog } from "@/web/environments/host-password-dialog";
 import { HostRemoveDialog } from "@/web/environments/host-remove-dialog";
 import { useCheckHost } from "@/web/environments/mutations";
@@ -36,6 +44,7 @@ export function HostRow({
   const copy = useCopy();
   const [removing, setRemoving] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const error = check.error?.message ?? (host.status === "failed" ? host.error : null);
   return (
     <li aria-label={host.name} className="group flex min-h-8 items-start gap-3 py-2">
@@ -74,6 +83,12 @@ export function HostRow({
           </DropdownMenuItem>
         }
       >
+        {host.canAcceptHostKey && (
+          <DropdownMenuItem onClick={() => setAccepting(true)}>
+            <FingerprintIcon />
+            Accept new host key
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => check.mutate(host.id)}>
           <PlugIcon />
           Check connection
@@ -89,6 +104,7 @@ export function HostRow({
           Copy public key
         </DropdownMenuItem>
       </MoreMenu>
+      <HostKeyDialog host={host} open={accepting} onOpenChange={setAccepting} />
       <HostPasswordDialog host={host} open={installing} onOpenChange={setInstalling} />
       <HostRemoveDialog host={host} open={removing} onOpenChange={setRemoving} />
     </li>

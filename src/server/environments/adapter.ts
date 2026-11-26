@@ -42,7 +42,14 @@ export type CheckFailure = "unreachable" | "refused" | "folder";
 
 export type CheckResult =
   | { ok: true; hostKey: string }
-  | { ok: false; error: string; hostKey?: string; failure?: CheckFailure };
+  | {
+      ok: false;
+      error: string;
+      hostKey?: string;
+      failure?: CheckFailure;
+      // The host key it answered with in place of the pinned one.
+      presentedKey?: string;
+    };
 
 export interface EnvironmentAdapter {
   // Logs in with the target's key, pinning the host key it answers with when none is pinned yet.
@@ -98,9 +105,12 @@ export class HostError extends Error {
   }
 }
 
-// A machine that answered with a host key other than the one pinned for it.
+// A machine that answered with a host key other than the one pinned for it: the one it presented.
 export class HostKeyChanged extends HostError {
-  constructor(options?: ErrorOptions) {
+  readonly presented: string;
+
+  constructor(presented: string, options?: ErrorOptions) {
     super("The host key changed", options);
+    this.presented = presented;
   }
 }

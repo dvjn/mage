@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { addUncheckedHost } from "./seed.ts";
+import { addRekeyedHost, addUncheckedHost } from "./seed.ts";
 
 // Sign-ups are rate limited per client address; each person counts as their own client, in every
 // worker running this file.
@@ -78,4 +78,34 @@ test("an owner tries adding a host, and checks, installs and removes a saved one
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("No environments")).toBeVisible();
+});
+
+test("an owner accepts a host's new host key after comparing it", async ({ page }) => {
+  const email = await signUp(page);
+  await addRekeyedHost(email, { name: "build", address: "127.0.0.1", port: 1, login: "admin" }, [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOldOldOldOldOldOldOldOldOldOldOldOldOldOld",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINewNewNewNewNewNewNewNewNewNewNewNewNewNew",
+  ]);
+  await page.goto("/org/environments");
+  const row = page.getByRole("listitem", { name: "build" });
+  await expect(row.getByRole("alert")).toHaveText("The host key changed");
+
+  await row.getByRole("button", { name: "More for build" }).click();
+  await expect(page.getByRole("menuitem", { name: "Enter password" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Accept new host key" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Accept new host key?" });
+  await expect(dialog.getByText("Old key · ED25519")).toBeVisible();
+  await expect(dialog.getByText("New key · ED25519")).toBeVisible();
+  await expect(dialog.getByText(/^SHA256:/)).toHaveCount(2);
+
+  // The new key is pinned, and the check after it finds nothing listening.
+  await dialog.getByRole("button", { name: "Accept" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Host key accepted, access failed" }),
+  ).toBeVisible();
+  await expect(row.getByRole("alert")).toContainText("unreachable");
+  await row.getByRole("button", { name: "More for build" }).click();
+  await expect(page.getByRole("menuitem", { name: "Check connection" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Accept new host key" })).toHaveCount(0);
 });

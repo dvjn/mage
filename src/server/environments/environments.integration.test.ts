@@ -8,6 +8,8 @@ import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY, testHost } from "@/server/te
 import { setup } from "@/server/testing/workspace.ts";
 import type { EnvironmentHost, EnvironmentHostList, HostDraft } from "@/shared/environments.ts";
 
+import { createEnvironmentStore } from "./store.ts";
+
 async function withHosts() {
   const fake = fakeHosts();
   const workspace = setup({}, { hosts: { adapter: fake.adapter, keypairs } });
@@ -350,6 +352,92 @@ describe("installing a saved host's key with a password", () => {
   });
 });
 
+describe("accepting a host's new host key", () => {
+  async function withRekeyed() {
+    const hosts = await withHosts();
+    const { body: added } = await hosts.add(host("build"));
+    hosts.fake.state.hostKey = "ssh-ed25519 AAAAnew";
+    const failed = (await hosts.check(added.id)).body;
+    async function accept(fingerprint: string, who: { cookie: string } = hosts.ada) {
+      const res = await hosts.api(
+        "POST",
+        `/environment-hosts/${added.id}/accept-host-key`,
+        who.cookie,
+        { fingerprint },
+      );
+      return {
+        status: res.status,
+        body: (await res.json()) as EnvironmentHost & { error: string },
+      };
+    }
+    return { ...hosts, failed, accept };
+  }
+
+  it("is offered for a changed host key, and pins the one compared, then checks", async () => {
+    const { failed, accept, db } = await withRekeyed();
+    expect(failed).toMatchObject({
+      status: "failed",
+      canAcceptHostKey: true,
+      hostKeyChange: {
+        old: { type: "ED25519", fingerprint: expect.stringMatching(/^SHA256:[^=]+$/) },
+        new: { type: "ED25519", fingerprint: expect.stringMatching(/^SHA256:/) },
+      },
+    });
+    const { status, body } = await accept(failed.hostKeyChange!.new.fingerprint);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ status: "ready", canAcceptHostKey: false, hostKeyChange: null });
+    const [row] = await db.select().from(schema.environmentHost);
+    expect(row).toMatchObject({ hostKey: "ssh-ed25519 AAAAnew", presentedHostKey: null });
+    expect((await accept(failed.hostKeyChange!.new.fingerprint)).status).toBe(409);
+  });
+
+  it("is not undone by a use that met the old pin and failed after it", async () => {
+    const { failed, accept, db } = await withRekeyed();
+    await accept(failed.hostKeyChange!.new.fingerprint);
+    const store = createEnvironmentStore(
+      db,
+      createCipher({ version: 1, key: Buffer.alloc(32, 7) }),
+    );
+    await store.checked(
+      failed.id,
+      { status: "failed", error: "The host key changed", presentedKey: "ssh-ed25519 AAAAnew" },
+      new Date(),
+    );
+    const [row] = await db.select().from(schema.environmentHost);
+    expect(row).toMatchObject({ status: "ready", presentedHostKey: null });
+  });
+
+  it("refuses a fingerprint other than the one presented now", async () => {
+    const { failed, accept, check, fake } = await withRekeyed();
+    fake.state.hostKey = "ssh-ed25519 AAAAagain";
+    expect((await check(failed.id)).body.hostKeyChange!.new).not.toEqual(failed.hostKeyChange!.new);
+    expect(await accept(failed.hostKeyChange!.new.fingerprint)).toEqual({
+      status: 409,
+      body: { error: "The host key changed again. Compare the new one." },
+    });
+  });
+
+  it("is not offered for other failures, and is for those who manage the host", async () => {
+    const { failed, accept, check, fake, ada, signUp, join, yourSpace } = await withRekeyed();
+    const space = await yourSpace(ada.cookie);
+    const grace = await join(
+      await signUp("Grace Hopper", "grace@example.com"),
+      space.id,
+      "messager",
+    );
+    expect((await accept(failed.hostKeyChange!.new.fingerprint, grace)).status).toBe(403);
+
+    fake.state.hostKey = HOST_KEY;
+    fake.state.keyInstalled = false;
+    expect((await check(failed.id)).body).toMatchObject({
+      status: "failed",
+      canAcceptHostKey: false,
+      hostKeyChange: null,
+    });
+    expect((await accept(failed.hostKeyChange!.new.fingerprint)).status).toBe(409);
+  });
+});
+
 describe("a space's hosts", () => {
   it("are added by its managers and listed after the org's, which they cannot change", async () => {
     const { add, list, check, ada, signUp, join, createSpace } = await withHosts();
@@ -395,5 +483,46 @@ describe.skipIf(!process.env.TEST_SSH_URL)("a host on a real sshd", () => {
       login: target.login,
     });
     expect(await added.json()).toMatchObject({ status: "ready", error: null });
+  });
+
+  it("accepts the host key it presents in place of a stale one, and is ready again", async () => {
+    const target = testHost();
+    const workspace = setup(
+      {},
+      {
+        hosts: {
+          keypairs: () => ({ privateKey: TEST_SSH_PRIVATE_KEY, publicKey: TEST_SSH_PUBLIC_KEY }),
+        },
+      },
+    );
+    const ada = await workspace.signUp("Ada Lovelace", "ada@example.com");
+    const added = (await (
+      await addHost(workspace.api, ada.cookie, {
+        name: "sshd",
+        description: "",
+        address: target.address,
+        port: target.port,
+        login: target.login,
+      })
+    ).json()) as EnvironmentHost;
+    const [row] = await workspace.db.select().from(schema.environmentHost);
+    // The machine as it was before it was rebuilt.
+    await workspace.db
+      .update(schema.environmentHost)
+      .set({ hostKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIStale" })
+      .where(eq(schema.environmentHost.id, added.id));
+    const checked = await workspace.api("POST", `/environment-hosts/${added.id}/check`, ada.cookie);
+    const failed = (await checked.json()) as EnvironmentHost;
+    expect(failed).toMatchObject({ status: "failed", canAcceptHostKey: true });
+
+    const accepted = await workspace.api(
+      "POST",
+      `/environment-hosts/${added.id}/accept-host-key`,
+      ada.cookie,
+      { fingerprint: failed.hostKeyChange!.new.fingerprint },
+    );
+    expect(await accepted.json()).toMatchObject({ status: "ready", error: null });
+    const [after] = await workspace.db.select().from(schema.environmentHost);
+    expect(after!.hostKey).toBe(row!.hostKey);
   });
 });

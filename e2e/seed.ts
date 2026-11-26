@@ -70,3 +70,13 @@ export async function addUncheckedHost(
 ) {
   return seed<{ id: string }>({ host: { email, ...host } });
 }
+
+// Adds a host to the org of the user with `email`, pinned at one host key and failed on another,
+// as a machine that was rebuilt.
+export async function addRekeyedHost(
+  email: string,
+  host: { name: string; address: string; port: number; login: string },
+  hostKeys: [string, string],
+) {
+  return seed<{ id: string }>({ host: { email, ...host, hostKeys } });
+}

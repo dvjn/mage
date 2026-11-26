@@ -10,6 +10,11 @@ export const environmentHostStatusSchema = z.enum(["pending", "ready", "failed"]
 
 export type EnvironmentHostStatus = z.infer<typeof environmentHostStatusSchema>;
 
+// A host key as a person compares it: its type, as ED25519, and its SHA256 fingerprint.
+export const hostKeyPrintSchema = z.object({ type: z.string(), fingerprint: z.string() });
+
+export type HostKeyPrint = z.infer<typeof hostKeyPrintSchema>;
+
 export const environmentHostSchema = z.object({
   id: z.string(),
   // The space it was added for; null for the whole org.
@@ -28,6 +33,12 @@ export const environmentHostSchema = z.object({
   createdAt: z.iso.datetime(),
   // Its key may be installed with the login user's password: it is not ready.
   canInstallKey: z.boolean(),
+  // It failed on a host key other than the pinned one, which may be accepted in its place.
+  canAcceptHostKey: z.boolean(),
+  // The pinned key and the one presented in its place, while that may be accepted.
+  hostKeyChange: z
+    .object({ old: hostKeyPrintSchema.nullable(), new: hostKeyPrintSchema })
+    .nullable(),
   // How many threads have workspaces on it.
   workspaces: z.number(),
 });
@@ -105,6 +116,10 @@ export type HostRemoval = z.input<typeof hostRemovalSchema>;
 
 // The login user's password, used once to install the host's key; kept as typed.
 export const hostPasswordSchema = z.object({ password: z.string().min(1).max(1024) });
+
+// Accepting a host's new host key: the fingerprint the person confirmed, which must still be the
+// one the host presented.
+export const hostKeyAcceptSchema = z.object({ fingerprint: z.string().min(1).max(200) });
 
 // One shell line that authorizes a public key for the user who runs it: ~/.ssh and its
 // authorized_keys made private when missing, and the key added once. Run by sh, whatever shell it

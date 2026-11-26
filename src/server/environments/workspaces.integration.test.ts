@@ -763,6 +763,7 @@ describe("the agent's workspace on a host that is not ready", () => {
     expect(hosts.own.find((listed) => listed.id === build.id)).toMatchObject({
       status: "failed",
       error: "The host key changed",
+      canAcceptHostKey: true,
     });
   });
 

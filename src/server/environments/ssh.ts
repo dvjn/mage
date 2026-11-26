@@ -66,7 +66,7 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
         client.end();
         reject(
           changed
-            ? new HostKeyChanged({ cause: error })
+            ? new HostKeyChanged(seen!, { cause: error })
             : new HostError(reason(error, password !== undefined), {
                 cause: error,
                 failure: error.level === "client-authentication" ? "refused" : "unreachable",
@@ -283,6 +283,7 @@ export function createSshAdapter(): EnvironmentAdapter {
           error: error.message,
           ...(hostKey ? { hostKey } : {}),
           ...(error.failure ? { failure: error.failure } : {}),
+          ...(error instanceof HostKeyChanged ? { presentedKey: error.presented } : {}),
         };
       }
     },

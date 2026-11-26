@@ -137,6 +137,7 @@
     "POST /api/v1/connections/claude/authorization",
     "POST /api/v1/connections/codex/attempts/:id/cancel",
     "POST /api/v1/connections/codex/device",
+    "POST /api/v1/environment-hosts/:id/accept-host-key",
     "POST /api/v1/environment-hosts/:id/check",
     "POST /api/v1/environment-hosts/:id/install-key",
     "POST /api/v1/files",
@@ -1731,6 +1732,38 @@
         "canInstallKey": {
           "type": "boolean"
         },
+        "canAcceptHostKey": {
+          "type": "boolean"
+        },
+        "hostKeyChange": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "old": {
+                  "anyOf": [
+                    {
+                      "$ref": "environments.ts#hostKeyPrintSchema"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "new": {
+                  "$ref": "environments.ts#hostKeyPrintSchema"
+                }
+              },
+              "required": [
+                "old",
+                "new"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "workspaces": {
           "type": "number"
         }
@@ -1750,6 +1783,8 @@
         "checkedAt",
         "createdAt",
         "canInstallKey",
+        "canAcceptHostKey",
+        "hostKeyChange",
         "workspaces"
       ]
     },
@@ -1826,6 +1861,36 @@
         "name",
         "address",
         "login"
+      ]
+    },
+    "environments.ts#hostKeyAcceptSchema": {
+      "$id": "environments.ts#hostKeyAcceptSchema",
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "fingerprint"
+      ]
+    },
+    "environments.ts#hostKeyPrintSchema": {
+      "$id": "environments.ts#hostKeyPrintSchema",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "fingerprint"
       ]
     },
     "environments.ts#hostPasswordSchema": {

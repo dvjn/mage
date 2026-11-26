@@ -1,7 +1,7 @@
 // Hosts and workspaces in their tables. A host's private key is sealed here, bound to the host,
 // and opened only to reach it.
 
-import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
@@ -28,6 +28,8 @@ export interface HostRow {
   workspaceFolder: string;
   publicKey: string;
   hostKey: string | null;
+  // The host key it failed on in place of the pinned one, when its last answer was that.
+  presentedHostKey: string | null;
   status: "pending" | "ready" | "failed";
   error: string | null;
   checkedAt: Date | null;
@@ -96,6 +98,7 @@ const hostColumns = {
   workspaceFolder: environmentHost.workspaceFolder,
   publicKey: environmentHost.publicKey,
   hostKey: environmentHost.hostKey,
+  presentedHostKey: environmentHost.presentedHostKey,
   status: environmentHost.status,
   error: environmentHost.error,
   checkedAt: environmentHost.checkedAt,
@@ -287,11 +290,18 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       return row ? opened(id, row) : null;
     },
 
-    // Keeps what a check found, pinning the host key it saw where none was. A check that saw a key
-    // other than the one pinned meanwhile, as by a check that raced it, changes nothing.
+    // Keeps what a check found, pinning the host key it saw where none was, and the key presented
+    // in place of the pinned one when it failed on that. A check that saw a key other than the one
+    // pinned meanwhile, as by a check that raced it, changes nothing; nor does a failure on a key
+    // that was accepted meanwhile.
     async checked(
       id: string,
-      result: { status: "ready" | "failed"; error: string | null; hostKey?: string },
+      result: {
+        status: "ready" | "failed";
+        error: string | null;
+        hostKey?: string;
+        presentedKey?: string;
+      },
       at: Date,
     ) {
       await db
@@ -300,6 +310,7 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
           status: result.status,
           error: result.error,
           checkedAt: at,
+          presentedHostKey: result.presentedKey ?? null,
           ...(result.hostKey && { hostKey: result.hostKey }),
         })
         .where(
@@ -308,8 +319,20 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
             result.hostKey
               ? or(isNull(environmentHost.hostKey), eq(environmentHost.hostKey, result.hostKey))
               : undefined,
+            result.presentedKey ? ne(environmentHost.hostKey, result.presentedKey) : undefined,
           ),
         );
+    },
+
+    // Pins the key the host presented in place of its pinned one, answering whether it was still
+    // the one presented.
+    async acceptHostKey(id: string, presented: string): Promise<boolean> {
+      const moved = await db
+        .update(environmentHost)
+        .set({ hostKey: presented, presentedHostKey: null })
+        .where(and(eq(environmentHost.id, id), eq(environmentHost.presentedHostKey, presented)))
+        .returning({ id: environmentHost.id });
+      return moved.length > 0;
     },
 
     // Where the host's new workspaces are made.

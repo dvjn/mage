@@ -58,7 +58,7 @@ export function fakeHosts() {
   // Connecting as the SSH adapter does: refused at a host key other than the pinned one.
   const connect = (target: HostTarget) =>
     target.hostKey && target.hostKey !== state.hostKey
-      ? Promise.reject(new HostKeyChanged())
+      ? Promise.reject(new HostKeyChanged(state.hostKey))
       : Promise.resolve();
   const adapter: EnvironmentAdapter = {
     check(target) {
@@ -70,7 +70,11 @@ export function fakeHosts() {
         });
       }
       if (target.hostKey && target.hostKey !== state.hostKey) {
-        return Promise.resolve({ ok: false, error: "The host key changed" });
+        return Promise.resolve({
+          ok: false,
+          error: "The host key changed",
+          presentedKey: state.hostKey,
+        });
       }
       if (!state.keyInstalled) {
         return Promise.resolve({

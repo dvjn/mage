@@ -143,7 +143,7 @@ export interface SeedDeps {
   log: ThreadLog;
   queue: Pick<Queue, "fromLog">;
   calls: Pick<Calls, "fromLog">;
-  hosts: Pick<EnvironmentStore, "create" | "openingOn" | "opened">;
+  hosts: Pick<EnvironmentStore, "create" | "checked" | "openingOn" | "opened">;
   hostKeypairs: () => { privateKey: string; publicKey: string };
 }
 

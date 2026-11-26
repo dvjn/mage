@@ -80,9 +80,15 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
     });
   });
 
-  test("a pinned host key that differs is refused", async () => {
+  test("a pinned host key that differs is refused, with the one presented", async () => {
     const pinned = { ...testHost(), hostKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOther" };
-    expect(await ssh.check(pinned)).toMatchObject({ ok: false, error: "The host key changed" });
+    const first = await ssh.check(testHost());
+    if (!first.ok) throw new Error(first.error);
+    expect(await ssh.check(pinned)).toMatchObject({
+      ok: false,
+      error: "The host key changed",
+      presentedKey: first.hostKey,
+    });
   });
 
   test("the pinned host key is accepted", async () => {

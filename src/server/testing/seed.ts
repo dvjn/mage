@@ -39,7 +39,7 @@ export interface SeedOptions {
   // Fill the rows of the inputs and the calls in a log copied in.
   queue: Pick<Queue, "fromLog">;
   calls: Pick<Calls, "fromLog">;
-  hosts: Pick<EnvironmentStore, "create" | "openingOn" | "opened">;
+  hosts: Pick<EnvironmentStore, "create" | "checked" | "openingOn" | "opened">;
   hostKeypairs: () => { privateKey: string; publicKey: string };
 }
 
@@ -141,7 +141,8 @@ export function createSeed({
 
   return {
     // A host of the person's org, or of a space of it, as hosts were added before access had to
-    // work first: not yet checked.
+    // work first: not yet checked; or, given two host keys, pinned at the first and failed on the
+    // second.
     async host(input: {
       email: string;
       spaceId?: string;
@@ -150,18 +151,27 @@ export function createSeed({
       address: string;
       port: number;
       login: string;
+      hostKeys?: [string, string] | undefined;
     }) {
-      const { email, spaceId, ...fields } = input;
+      const { email, spaceId, hostKeys, ...fields } = input;
       const { orgId, userId: createdBy } = await primarySpaceOf(email);
       const row = await hosts.create({
         id: ulid(),
         orgId,
         spaceId: spaceId ?? null,
         ...fields,
+        ...(hostKeys && { hostKey: hostKeys[0] }),
         ...hostKeypairs(),
         createdBy,
       });
       if (!row) throw new Error(`a host named ${fields.name} is there already`);
+      if (hostKeys) {
+        await hosts.checked(
+          row.id,
+          { status: "failed", error: "The host key changed", presentedKey: hostKeys[1] },
+          new Date(),
+        );
+      }
       return { id: row.id };
     },
 
@@ -348,6 +358,8 @@ const seedSchema = z.union([
       address: z.string(),
       port: z.number().int(),
       login: z.string(),
+      // Pinned at the first key and failed on the second, as a machine that was rebuilt.
+      hostKeys: z.tuple([z.string(), z.string()]).optional(),
     }),
   }),
   z.object({

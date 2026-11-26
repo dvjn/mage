@@ -38,6 +38,9 @@ export const environmentHost = pgTable(
     sealedKey: bytes("sealed_key").notNull(),
     // `<type> <base64>`, pinned on the first connection; null until then.
     hostKey: text("host_key"),
+    // The host key it answered with in place of the pinned one when it last failed on that, which
+    // may be accepted to pin it instead; null otherwise.
+    presentedHostKey: text("presented_host_key"),
     // Not yet checked, logged in and ran a command when last checked, or failed, and why.
     status: text("status", { enum: ["pending", "ready", "failed"] }).notNull(),
     error: text("error"),

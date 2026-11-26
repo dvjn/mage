@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { type ApiEnv, checkedBody, signedIn } from "@/server/http.ts";
 import {
   hostChangesSchema,
+  hostKeyAcceptSchema,
   hostPasswordSchema,
   hostRemovalSchema,
   newEnvironmentHostSchema,
@@ -13,6 +14,7 @@ import type { Environments } from "./service.ts";
 const newHost = checkedBody(newEnvironmentHostSchema);
 const hostPassword = checkedBody(hostPasswordSchema);
 const hostChanges = checkedBody(hostChangesSchema);
+const hostKeyAccept = checkedBody(hostKeyAcceptSchema);
 const hostRemoval = checkedBody(hostRemovalSchema);
 
 export function environmentRoutes(options: { environments: Environments }) {
@@ -53,6 +55,12 @@ export function environmentRoutes(options: { environments: Environments }) {
       const principal = signedIn(c.var.principal);
       const { password } = c.req.valid("json");
       return c.json(await environments.installKey(principal, c.req.param("id"), password), 200);
+    })
+    .post("/v1/environment-hosts/:id/accept-host-key", hostKeyAccept, async (c) => {
+      const principal = signedIn(c.var.principal);
+      const { fingerprint } = c.req.valid("json");
+      const host = await environments.acceptHostKey(principal, c.req.param("id"), fingerprint);
+      return c.json(host, 200);
     })
     .get("/v1/org/thread-workspaces", async (c) => {
       return c.json(await environments.orgWorkspaces(signedIn(c.var.principal)), 200);

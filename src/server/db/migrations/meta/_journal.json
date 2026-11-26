@@ -246,6 +246,13 @@
       "when": 1795720339166,
       "tag": "0034_host_draft_keypair",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795727309259,
+      "tag": "0035_host_presented_key",
+      "breakpoints": true
     }
   ]
 }

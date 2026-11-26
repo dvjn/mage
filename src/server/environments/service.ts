@@ -7,10 +7,14 @@
 // logs in there and the workspace folder can be made, ready, with the host key it answered with
 // pinned from then on; until then nothing is kept, and a failure is told at what it was about. A
 // check of a host logs in and marks it ready or failed with why; a host key that changes fails
-// every check and every use, and the agent meeting it marks the host failed at once. A check also
+// every check and every use, and the agent meeting it marks the host failed at once; its managers
+// may then accept the key it presented, once they compared its fingerprint. A check also
 // makes sure the login user can make and write the host's workspace folder. A host is named by
 // its name, unique in the org across the org's and its spaces' hosts. Only a host's workspace
-// folder changes, for new workspaces; otherwise one is removed and added again.
+// folder changes, for new workspaces, and its host key once accepted; otherwise one is removed and
+// added again.
+
+import { createHash } from "node:crypto";
 
 import { ulid } from "ulid";
 
@@ -27,6 +31,7 @@ import {
   type EnvironmentHostList,
   type HostDraft,
   type HostChanges,
+  type HostKeyPrint,
   type HostRemoval,
   hostRemovalSchema,
   hostChangesSchema,
@@ -53,6 +58,8 @@ const ORG_ONLY = "Only the organization's owners can do this";
 const KEY_WORKS = "Its key already works";
 const NO_WORKSPACE = "Workspace not found";
 const NO_DRAFT = "This key expired. Copy the new one and add again.";
+const KEY_UNCHANGED = "Its host key didn't change";
+const KEY_MOVED = "The host key changed again. Compare the new one.";
 // How long a host being added is held.
 const DRAFT_TTL_MS = 60 * 60 * 1000;
 // The most workspaces a page lists.
@@ -70,7 +77,28 @@ export interface EnvironmentsOptions {
 
 export type Environments = ReturnType<typeof createEnvironments>;
 
+// Host key types as ssh-keygen names them; ECDSA keys by their prefix.
+const KEY_TYPES: Record<string, string> = {
+  "ssh-ed25519": "ED25519",
+  "ssh-rsa": "RSA",
+  "ssh-dss": "DSA",
+};
+
+// A `<type> <base64>` host key as ssh-keygen prints it: ED25519 and SHA256:<unpadded base64>.
+function printOf(hostKey: string): HostKeyPrint {
+  const [type = "", blob = ""] = hostKey.split(" ");
+  const digest = createHash("sha256").update(Buffer.from(blob, "base64")).digest("base64");
+  return {
+    type: KEY_TYPES[type] ?? (type.startsWith("ecdsa-") ? "ECDSA" : type.toUpperCase()),
+    fingerprint: `SHA256:${digest.replace(/=+$/, "")}`,
+  };
+}
+
+// The key a failed host presented in place of its pinned one, which may be accepted.
+const presentedOf = (row: ListedHostRow) => (row.status === "failed" ? row.presentedHostKey : null);
+
 function summary(row: ListedHostRow): EnvironmentHost {
+  const presented = presentedOf(row);
   return {
     id: row.id,
     spaceId: row.spaceId,
@@ -86,6 +114,10 @@ function summary(row: ListedHostRow): EnvironmentHost {
     checkedAt: row.checkedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     canInstallKey: row.status !== "ready",
+    canAcceptHostKey: presented !== null,
+    hostKeyChange: presented
+      ? { old: row.hostKey ? printOf(row.hostKey) : null, new: printOf(presented) }
+      : null,
     workspaces: row.workspaces,
   };
 }
@@ -113,7 +145,12 @@ export function createEnvironments(options: EnvironmentsOptions) {
       id,
       result.ok
         ? { status: "ready", error: null, hostKey: result.hostKey }
-        : { status: "failed", error: result.error, hostKey: result.hostKey },
+        : {
+            status: "failed",
+            error: result.error,
+            hostKey: result.hostKey,
+            presentedKey: result.presentedKey,
+          },
       now(),
     );
   }
@@ -321,6 +358,19 @@ export function createEnvironments(options: EnvironmentsOptions) {
       return checkHost(host.id, { ...target, hostKey: target.hostKey ?? result.hostKey });
     },
 
+    // Pins the host key a host failed on in place of its pinned one, when it is still the one
+    // whose fingerprint the person confirmed, then checks the host with it.
+    async acceptHostKey(principal: Principal, id: string, fingerprint: string) {
+      const host = await manageable(principal, id);
+      const presented = presentedOf(host);
+      if (!presented) throw new ServiceError(409, KEY_UNCHANGED);
+      if (printOf(presented).fingerprint !== fingerprint) throw new ServiceError(409, KEY_MOVED);
+      if (!(await store.acceptHostKey(host.id, presented))) {
+        throw new ServiceError(409, KEY_MOVED);
+      }
+      return checkHost(host.id, (await store.targetOf(host.id))!);
+    },
+
     // The workspaces on the org's own hosts, for its owners.
     async orgWorkspaces(principal: Principal): Promise<ThreadWorkspaceList> {
       if (principal.role !== "owner") throw new ServiceError(403, ORG_ONLY);
@@ -402,7 +452,8 @@ export function createEnvironments(options: EnvironmentsOptions) {
         serial,
         closer,
         now,
-        failed: (hostId, error) => answered(hostId, { ok: false, error }),
+        failed: (hostId, error) =>
+          answered(hostId, { ok: false, error: error.message, presentedKey: error.presented }),
       });
     },
   };

@@ -1,5 +1,6 @@
 // Changes to hosts: adding one, which logs in there first, checking its connection, installing its
-// key with a password, and removing it; and closing a thread's workspace on one.
+// key with a password, accepting its new host key, and removing it; and closing a thread's
+// workspace on one.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -58,6 +59,24 @@ export function useInstallHostKey() {
     },
     onSuccess: changed,
     gcTime: 0,
+  });
+}
+
+// Accepts the host key a host presented, by the fingerprint the person compared, then checks the
+// host with it. The hosts are read again either way, so one refused for a key that changed again
+// shows the new one.
+export function useAcceptHostKey() {
+  const changed = useHostsChanged();
+  return useMutation({
+    mutationFn: async ({ id, fingerprint }: { id: string; fingerprint: string }) => {
+      const res = await apiClient.v1["environment-hosts"][":id"]["accept-host-key"].$post({
+        param: { id },
+        json: { fingerprint },
+      });
+      if (!res.ok) throw new Error(await errorOf(res));
+      return environmentHostSchema.parse(await res.json());
+    },
+    onSettled: changed,
   });
 }
 

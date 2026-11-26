@@ -1,0 +1,1 @@
+ALTER TABLE "environment_host" ADD COLUMN "presented_host_key" text;

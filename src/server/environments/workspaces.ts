@@ -83,8 +83,8 @@ export function workspaceToolset(options: {
   serial: Serial;
   closer: Closer;
   now: () => Date;
-  // Marks a host failed with why, as a check that failed would.
-  failed: (hostId: string, error: string) => Promise<void>;
+  // Marks a host failed on the host key it presented, as a check that met it would.
+  failed: (hostId: string, error: HostKeyChanged) => Promise<void>;
 }): Toolset {
   const { store, adapter, serial, closer, now, failed } = options;
 
@@ -94,7 +94,7 @@ export function workspaceToolset(options: {
     try {
       return await work();
     } catch (err) {
-      if (err instanceof HostKeyChanged) await failed(hostId, err.message);
+      if (err instanceof HostKeyChanged) await failed(hostId, err);
       throw err;
     }
   }
