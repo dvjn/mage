@@ -189,6 +189,34 @@ describe.skipIf(!process.env.TEST_SSH_URL)("files in a workspace on a real sshd"
     expect(home).toMatch(/^\/home\//);
   });
 
+  test("a write goes through a symlink, and leaves a file it may not write alone", async () => {
+    const { name, home } = await user();
+    await write(name, "real/target.txt", "before\n");
+    await ssh.exec(host, name, "ln -s real/target.txt link && ln -s real/new.txt dangling", {
+      timeoutMs: 10_000,
+    });
+    expect(await write(name, "link", "after\n")).toEqual({
+      path: `${home}/real/target.txt`,
+      created: false,
+    });
+    expect(await write(name, "dangling", "new\n")).toEqual({
+      path: `${home}/real/new.txt`,
+      created: true,
+    });
+    await write(name, "locked", "kept\n");
+    await ssh.exec(host, name, "chmod 444 locked", { timeoutMs: 10_000 });
+    expect(await write(name, "locked", "changed\n")).toEqual({
+      error: "Permission denied: locked.",
+    });
+    const seen = await ssh.exec(
+      host,
+      name,
+      "test -L link && test -L dangling && cat real/target.txt real/new.txt locked",
+      { timeoutMs: 10_000 },
+    );
+    expect(seen.output).toBe("after\nnew\nkept\n");
+  });
+
   test("a new file follows the umask, and a failed write leaves the file as it was", async () => {
     const { name } = await user();
     await write(name, "fresh", "x\n");

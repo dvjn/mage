@@ -89,6 +89,14 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
     expect(seen.join("")).toBe(result.output);
   });
 
+  test("a command that reads its input finds it empty", async () => {
+    const host = testHost();
+    const name = usernameFor(ulid());
+    await ssh.ensureUser(host, name);
+    const result = await ssh.exec(host, name, "cat; echo read", { timeoutMs: 5_000 });
+    expect(result).toMatchObject({ exitCode: 0, output: "read\n", timedOut: false });
+  });
+
   test("a command past its timeout is ended", async () => {
     const host = testHost();
     const name = usernameFor(ulid());
@@ -140,6 +148,20 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
       timeoutMs: 10_000,
     });
     expect(result).toMatchObject({ exitCode: 0, output: "ok\n" });
+    const left = await ssh.exec(host, await observer(), `pgrep -u ${name} || true`, {
+      timeoutMs: 10_000,
+    });
+    expect(left.output.trim()).toBe("");
+  });
+
+  test("a background job that keeps the output open does not hold the command past its end", async () => {
+    const host = testHost();
+    const name = usernameFor(ulid());
+    await ssh.ensureUser(host, name);
+    const started = Date.now();
+    const result = await ssh.exec(host, name, "sleep 300 & echo bg", { timeoutMs: 10_000 });
+    expect(result).toEqual({ exitCode: 0, output: "bg\n", cut: false, timedOut: false });
+    expect(Date.now() - started).toBeLessThan(5_000);
     const left = await ssh.exec(host, await observer(), `pgrep -u ${name} || true`, {
       timeoutMs: 10_000,
     });

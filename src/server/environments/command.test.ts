@@ -69,7 +69,7 @@ describe("running a script as a user", () => {
 
   test("reads no profile or rc file, and starts in the home", () => {
     expect(asUserScript("ws-a", "true", [], 1)).toContain(
-      `bash --noprofile --norc -c 'cd "$HOME" && true' bash`,
+      `bash --noprofile --norc -c 'cd "$HOME" || exit 1\ntrue' bash`,
     );
   });
 

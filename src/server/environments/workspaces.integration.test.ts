@@ -201,7 +201,7 @@ function fakeFiles(fake: ReturnType<typeof fakeHosts>) {
 }
 
 describe("files in the agent's workspace", () => {
-  it("are read, written, edited and searched without asking, while commands still ask", async () => {
+  it("are read and searched without asking, while writes, edits and commands ask", async () => {
     const w = await hostsWorld();
     await w.addHost(host("build"));
     const files = fakeFiles(w.fake);
@@ -229,11 +229,11 @@ describe("files in the agent's workspace", () => {
       value: { matches: [`${path}:1:hello there`], count: 1, truncated: false },
     });
     expect(ran).toMatchObject({ ok: true });
-    // Only the command waited, and by then every file call had run.
+    // Writes, edits and the command waited; reads and searches did not.
     expect((await calls(w)).map((row) => [row.toolId, !!row.decision])).toEqual([
       [OPEN_WORKSPACE, false],
-      [WRITE_FILE, false],
-      [EDIT_FILE, false],
+      [WRITE_FILE, true],
+      [EDIT_FILE, true],
       [READ_FILE, false],
       [SEARCH_FILES, false],
       [SHELL, true],

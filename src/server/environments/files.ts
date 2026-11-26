@@ -53,12 +53,14 @@ export const WHOLE_SCRIPT = [
 ].join("\n");
 
 // Writes stdin to a new file beside the file, then puts it in the file's place, so a write cut
-// short leaves the file as it was; an existing file's mode is kept, a new one's follows the umask,
-// and parents are made. Prints whether it was made, then its resolved path. Argument: path.
+// short leaves the file as it was; a symlink is written through, a file the user may not write is
+// left alone, an existing file's mode is kept, a new one's follows the umask, and parents are
+// made. Prints whether it was made, then its resolved path. Argument: path.
 export const WRITE_SCRIPT = [
   PATH_FROM_FIRST,
+  `[ -L "$p" ] && p=$(readlink -m -- "$p")`,
   `[ -d "$p" ] && exit ${DIRECTORY}`,
-  `if [ -e "$p" ]; then made=0; else made=1; fi`,
+  `if [ -e "$p" ]; then made=0; [ -w "$p" ] || exit ${DENIED}; else made=1; fi`,
   `d=$(dirname -- "$p")`,
   `mkdir -p -- "$d" || exit 1`,
   `t=$(mktemp "$d/.write.XXXXXX") || exit 1`,

@@ -1,10 +1,10 @@
 // The agent's tools for working on a host: listing the hosts its space may use, opening the
 // thread's workspace on one (a Unix user of the thread's own and its private home), running a
 // command there as that user, and reading, writing, editing and searching its files. A thread has
-// one workspace, on one host, until it is cleaned up. Commands and cleaning up ask for approval
-// until the org sets a policy; the rest do not, since what they write runs only once a command
-// runs it. What a call does on the host waits
-// for the workspace's calls before it, since a command ends whatever the user still runs.
+// one workspace, on one host, until it is cleaned up. Commands, writes, edits and cleaning up ask
+// for approval until the org sets a policy; listing, opening, reading and searching do not. What a
+// call does on the host waits for the workspace's calls before it, since a command ends whatever
+// the user still runs.
 
 import { ulid } from "ulid";
 import * as z from "zod";
@@ -410,6 +410,7 @@ export function workspaceToolset(options: {
         .meta({ title: "Content" }),
     }),
     risk: () => "normal",
+    byDefault: "ask",
     movable: false,
     summary: (input) => Promise.resolve(input.path),
     run(input, ctx) {
@@ -442,6 +443,7 @@ export function workspaceToolset(options: {
         .meta({ title: "Replace all", description: "Every time it is found" }),
     }),
     risk: () => "normal",
+    byDefault: "ask",
     movable: false,
     summary: (input) => Promise.resolve(input.path),
     run(input, ctx) {

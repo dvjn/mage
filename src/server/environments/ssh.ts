@@ -86,10 +86,12 @@ interface Run {
   timeoutMs: number;
   signal?: AbortSignal;
   onOutput?(text: string): void;
-  // Written to the command, which then reads its end.
+  // Written to the command before its input ends.
   stdin?: Buffer;
   // Bytes of stdout kept; what comes after is read and dropped.
   maxStdout?: number;
+  // Called when the command has exited, though what it left running may still hold its output.
+  onExit?(): void;
 }
 
 // Runs a command on its own channel and waits for it to end, at most so long; what it prints and
@@ -195,8 +197,10 @@ function run(client: Client, command: string, opts: Run): Promise<Ran> {
         timedOut = true;
         stop();
       }, opts.timeoutMs + GRACE_MS);
+      stream.once("exit", () => opts.onExit?.());
       stream.on("close", (code: number | null | undefined) => finish(code ?? null));
-      if (opts.stdin) stream.end(opts.stdin);
+      // Nothing more is written, so a command that reads its input ends rather than waits.
+      stream.end(opts.stdin);
       // Stopped while the channel opened.
       if (opts.signal?.aborted) return stop();
       opts.signal?.addEventListener("abort", stop, { once: true });
@@ -255,7 +259,9 @@ export function createSshAdapter(): EnvironmentAdapter {
     },
 
     // Ends whatever the user still runs before the command, which a server that died may have
-    // left, and after it, so nothing it started outlives it.
+    // left, and after it, so nothing it started outlives it. That is done as soon as the command
+    // exits, too: a background job still holds its output open, and the call would otherwise wait
+    // on it.
     async exec(target, as, command, opts) {
       return withConnection(target, async ({ client }) => {
         await quietly(client, killUser(as));
@@ -263,7 +269,7 @@ export function createSshAdapter(): EnvironmentAdapter {
           const { exitCode, output, cut, timedOut } = await run(
             client,
             asUser(as, command, opts.timeoutMs / 1000),
-            opts,
+            { ...opts, onExit: () => void quietly(client, killUser(as)) },
           );
           return { exitCode, output, cut, timedOut };
         } finally {
@@ -277,7 +283,7 @@ export function createSshAdapter(): EnvironmentAdapter {
         const { exitCode, stdout, stderr, over, timedOut } = await run(
           client,
           asUserScript(as, script, opts.args ?? [], opts.timeoutMs / 1000),
-          { ...opts, stdin: opts.stdin ?? Buffer.alloc(0) },
+          opts,
         );
         return { exitCode, stdout, stderr, over, timedOut };
       });

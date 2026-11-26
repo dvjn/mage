@@ -54,7 +54,7 @@ export function asUserScript(
   const secs = Math.max(1, Math.ceil(timeoutSecs));
   return [
     `sudo -n -H -u ${name} -- timeout --signal=TERM --kill-after=5 ${secs}`,
-    `bash --noprofile --norc -c ${shellQuote(`cd "$HOME" && ${script}`)} bash`,
+    `bash --noprofile --norc -c ${shellQuote(`cd "$HOME" || exit 1\n${script}`)} bash`,
     ...args.map(shellQuote),
   ].join(" ");
 }
