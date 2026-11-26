@@ -15,10 +15,11 @@ import {
 import { ulid } from "ulid";
 
 import type { Db } from "@/server/db/db.ts";
+import { failureSentence } from "@/server/execution/failure-text.ts";
 import { orgFormerMember, user, userHandle } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { previewText } from "@/shared/plain-text.ts";
-import { LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
+import { type EventDataMap, LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";
 
 import { kept, listedThread, newestFirst, statused, type StatusedRow, windowOf } from "./lists.ts";
@@ -427,12 +428,14 @@ export function createThreadStore(db: Db): ThreadStore {
       for (const row of rows.rows) {
         // A run that failed after the last one began.
         const failedLast = row.run_type === "run.failed";
+        const failure = row.run_data as EventDataMap["run.failed"];
         facts.set(row.thread_id, {
           notable: row.notable === null ? null : { seq: row.notable, by: row.notable_by },
           failed: failedLast
             ? {
                 seq: row.run_seq!,
-                error: (row.run_data as { error?: string } | null)?.error ?? "",
+                // What the provider said, else the sentence for its kind, which stores no words.
+                error: failure.error || failureSentence(failure),
               }
             : null,
         });

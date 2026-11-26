@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
+import { ModelError } from "@/server/models/gateway.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { openFeed } from "@/server/testing/sse.ts";
 import { sharedThreadListSchema } from "@/shared/guests.ts";
@@ -92,6 +93,18 @@ describe("what a thread holds for each reader", () => {
     expect(again.failed).toBeNull();
     (await model.next()).reply("Done.");
     await worker.idle();
+  });
+
+  it("tells a failure of a known kind by its kind", async () => {
+    const workspace = await agentThread();
+    const { ada, post, model, worker, start } = workspace;
+    await start();
+    await post(ada, "Hello");
+    (await model.next()).fail(new ModelError("network", "server_error: Something broke"));
+    await worker.idle();
+
+    const failed = await listed(workspace, ada.cookie);
+    expect(failed.failed?.error).toBe("Couldn't reach Codex.");
   });
 
   it("parses in both lists", async () => {
