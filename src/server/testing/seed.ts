@@ -39,7 +39,7 @@ export interface SeedOptions {
   // Fill the rows of the inputs and the calls in a log copied in.
   queue: Pick<Queue, "fromLog">;
   calls: Pick<Calls, "fromLog">;
-  hosts: Pick<EnvironmentStore, "create">;
+  hosts: Pick<EnvironmentStore, "create" | "openingOn" | "opened">;
   hostKeypairs: () => { privateKey: string; publicKey: string };
 }
 
@@ -163,6 +163,25 @@ export function createSeed({
       });
       if (!row) throw new Error(`a host named ${fields.name} is there already`);
       return { id: row.id };
+    },
+
+    // A thread titled `title` in the person's primary space with a workspace open on the host, as
+    // the agent leaves one. Answers the thread's id.
+    async workspace(input: { email: string; hostId: string; title: string }) {
+      const home = await primarySpaceOf(input.email);
+      const thread = await threads.create({
+        spaceId: home.id,
+        model: null,
+        createdBy: home.userId,
+        title: input.title,
+        titleSource: "person",
+        at: nextTime(),
+      });
+      const id = ulid();
+      const path = `~/agent-workspaces/${id.toLowerCase()}`;
+      await hosts.openingOn({ id, threadId: thread.id, hostId: input.hostId, path });
+      await hosts.opened(id, path, new Date());
+      return { threadId: thread.id };
     },
 
     // Makes the user with `email` a member of the primary space of the user with `ownerEmail`,
@@ -332,6 +351,9 @@ const seedSchema = z.union([
     }),
   }),
   z.object({
+    workspace: z.object({ email: z.string(), hostId: z.string(), title: z.string() }),
+  }),
+  z.object({
     events: z.object({
       email: z.string(),
       title: z.string(),
@@ -358,6 +380,7 @@ export function seedRoutes(seed: Seed) {
       if ("threads" in input) return c.json(await seed.threads(input.threads));
       if ("shareThreads" in input) return c.json(await seed.shareThreads(input.shareThreads));
       if ("host" in input) return c.json(await seed.host(input.host));
+      if ("workspace" in input) return c.json(await seed.workspace(input.workspace));
       if ("events" in input) return c.json(await seed.events(input.events));
       return c.json(await seed.notesThread(input.notesThread));
     })

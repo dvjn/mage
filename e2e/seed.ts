@@ -48,6 +48,13 @@ export async function addNotesThread(
   return threadId;
 }
 
+// Adds a thread titled `title` to the primary space of the user with `email`, with a workspace open
+// on the host. Answers the thread's id.
+export async function addWorkspace(email: string, hostId: string, title: string) {
+  const { threadId } = await seed<{ threadId: string }>({ workspace: { email, hostId, title } });
+  return threadId;
+}
+
 // The rules the journeys left the server's data breaking; none when it is sound.
 export async function brokenRules(server: string = passwordServer) {
   const response = await fetch(`${server}/api/test/invariants`);
