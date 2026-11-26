@@ -510,6 +510,10 @@ export async function world(
         async follow(following = true) {
           return (await as(member, "PUT", `/threads/${threadId}/follow`, { following })).status;
         },
+        // What Grace may do in the thread.
+        async can() {
+          return (await json<ThreadDetail>(await as(member, "GET", `/threads/${threadId}`))).can;
+        },
         // The thread's status for Grace, as its page asks for it.
         async status() {
           return (await as(member, "GET", `/threads/${threadId}`)).status;

@@ -23,11 +23,13 @@ export function createFollows(options: FollowsOptions) {
     of: async (userId: string, threadIds: string[], unlevelled: readonly string[] = []) =>
       store.of(userId, threadIds, unlevelled),
 
-    // Records whether the reader follows the thread, outside an archived space, and tells their
-    // feeds when that changed.
+    // Records whether the reader follows the thread, and tells their feeds when that changed. An
+    // archived space has no new activity to follow, but its threads can still be let go of.
     async set(reader: Pick<AccessReader, "principal" | "thread" | "space">, following: boolean) {
       const { principal, thread } = reader;
-      if (reader.space?.archived) throw new ServiceError(403, "This space is archived");
+      if (following && reader.space?.archived) {
+        throw new ServiceError(403, "This space is archived");
+      }
       if (await store.set(principal.userId, thread.id, following)) {
         signals.changed({ threadId: thread.id, follow: { userId: principal.userId } });
       }

@@ -53,6 +53,7 @@ function detail(rows: ShownRow[], before: number | null, lastEventSeq = 0): Thre
       move: true,
       delete: true,
       follow: true,
+      unfollow: true,
     },
     following: false,
     levels: {},

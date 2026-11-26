@@ -12,7 +12,8 @@
       "share": true,
       "move": true,
       "delete": true,
-      "follow": true
+      "follow": true,
+      "unfollow": true
     },
     "rows": [
       {
@@ -917,7 +918,8 @@
       "share": true,
       "move": false,
       "delete": false,
-      "follow": true
+      "follow": true,
+      "unfollow": true
     },
     "rows": [
       {
@@ -1820,7 +1822,8 @@
       "share": false,
       "move": false,
       "delete": false,
-      "follow": true
+      "follow": true,
+      "unfollow": true
     },
     "rows": [
       {

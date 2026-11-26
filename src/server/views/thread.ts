@@ -343,9 +343,10 @@ export function createThreadViews(options: ThreadViewsOptions) {
       share: may.can("share"),
       move: may.can("move"),
       delete: may.can("delete"),
-      // Anyone who reads a thread may follow it, outside an archived space; a subagent's goes by
-      // the thread that started it.
+      // Anyone who reads a thread may follow it, outside an archived space, and stop following it;
+      // a subagent's goes by the thread that started it.
       follow: !thread.rootThreadId && !may.space?.archived,
+      unfollow: !thread.rootThreadId,
     };
   }
 

@@ -112,12 +112,14 @@ describe("following a thread", () => {
     expect(await w.act(w.alan, "PUT", "/follow", {})).toBe(400);
   });
 
-  it("is refused in an archived space", async () => {
+  it("may only be stopped in an archived space", async () => {
     const w = await world();
     const team = await w.teamThread();
     expect(await team.follow()).toBe(200);
     expect(await team.archive()).toBe(200);
-    expect(await team.follow(false)).toBe(403);
+    expect(await team.can()).toMatchObject({ follow: false, unfollow: true });
+    expect(await team.follow(false)).toBe(200);
+    expect(await team.follow()).toBe(403);
   });
 
   it("decides whether a decision the reader may make needs them", async () => {

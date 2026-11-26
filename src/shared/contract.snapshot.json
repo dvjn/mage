@@ -7792,6 +7792,9 @@
         },
         "follow": {
           "type": "boolean"
+        },
+        "unfollow": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -7801,7 +7804,8 @@
         "share",
         "move",
         "delete",
-        "follow"
+        "follow",
+        "unfollow"
       ]
     },
     "threads/detail.ts#threadDefaultsSchema": {

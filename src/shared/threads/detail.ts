@@ -48,7 +48,8 @@ export const threadDefaultsSchema = z.object({
 export type ThreadDefaults = z.infer<typeof threadDefaultsSchema>;
 
 // What the reader may do in the thread: post in it, and so stop and retry its runs; rename it and
-// change its model; share it with guests; and move it to another space or delete it.
+// change its model; share it with guests; move it to another space or delete it; and follow it, or
+// stop following it, which an archived space still allows.
 export const threadCanSchema = z.object({
   post: z.boolean(),
   // Attach images to what they post: storage is on and the model that replies takes them.
@@ -60,6 +61,7 @@ export const threadCanSchema = z.object({
   move: z.boolean(),
   delete: z.boolean(),
   follow: z.boolean(),
+  unfollow: z.boolean(),
 });
 
 export type ThreadCan = z.infer<typeof threadCanSchema>;

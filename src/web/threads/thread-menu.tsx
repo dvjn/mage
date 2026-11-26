@@ -37,7 +37,7 @@ export function ThreadMenu({
       <MoreMenu>
         <ThreadMenuItems
           onFollow={can.follow && !following ? setFollowing(true) : undefined}
-          onUnfollow={can.follow && following ? setFollowing(false) : undefined}
+          onUnfollow={can.unfollow && following ? setFollowing(false) : undefined}
           onUnarchive={onUnarchive}
           onRename={can.arrange ? () => setAction({ kind: "rename-thread", thread }) : undefined}
           onMove={archived && can.move ? () => setMoving(true) : undefined}
