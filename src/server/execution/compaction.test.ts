@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { AgentRow, HumanRow } from "@/shared/transcript.ts";
 
-import { keptLine, midTask, plainSummary, summaryAsk } from "./compaction.ts";
+import { compactedTokens, keptLine, midTask, plainSummary, summaryAsk } from "./compaction.ts";
 
 const ada = { kind: "user", userId: "ada", name: "Ada", former: false } as const;
 
@@ -58,5 +58,40 @@ describe("the summary written on its own", () => {
     expect(keptLine({ ...rows[0], text: "Big\n^status 400" }, "you")).toContain(
       'starts "Big ^status 400"',
     );
+  });
+});
+
+describe("the tokens a compaction records", () => {
+  // A hundred tokens each, and a summary of ten.
+  const long = [
+    { ...rows[0], text: "h".repeat(400) },
+    { ...rows[1], text: "a".repeat(400) },
+  ];
+  const summary = "s".repeat(40);
+
+  it("counts the rows the agent reads when nothing was measured, less what the summary replaces", () => {
+    expect(compactedTokens({ rows: long, at: 1, summary })).toEqual({
+      tokensBefore: 200,
+      tokensAfter: 110,
+    });
+  });
+
+  it("starts from the measured context the indicator shows", () => {
+    expect(compactedTokens({ rows: long, at: 1, summary, used: 400 })).toEqual({
+      tokensBefore: 400,
+      tokensAfter: 310,
+    });
+  });
+
+  it("counts the system prompt and tools the thread's request sends, scaling what is replaced to the measure", () => {
+    const request = { instructions: "i".repeat(4000), messages: [], sessionId: "t" };
+    expect(compactedTokens({ rows: long, at: 1, summary, request })).toEqual({
+      tokensBefore: 1004,
+      tokensAfter: 914,
+    });
+    expect(compactedTokens({ rows: long, at: 1, summary, request, used: 2008 })).toEqual({
+      tokensBefore: 2008,
+      tokensAfter: 1828,
+    });
   });
 });

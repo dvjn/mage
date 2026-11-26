@@ -1117,9 +1117,11 @@ export function createRunWorker(options: RunWorkerOptions) {
     });
     if (controller.signal.aborted) throw controller.signal.reason;
     const reopening = await reopens(thread);
+    const { rows, context } = await transcript(run);
     await compact({
       threadId: run.threadId,
-      rows: await whole((await transcript(run)).rows),
+      rows: await whole(rows),
+      ...(context && { used: context.used }),
       model: model.model,
       request: await threadRequest(execution, await contextFor(space, thread, viewing), model),
       ...(asked.focus && { focus: asked.focus }),

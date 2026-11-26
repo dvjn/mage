@@ -425,9 +425,40 @@ export function compactionRequest(
 // one to a model whose window is not known is sent, and the provider says if it does not fit.
 export function fits(request: Omit<ModelRequest, "model">, contextWindow?: number) {
   if (!contextWindow) return true;
+  return requestTokens(request) <= contextWindow * FITS_SHARE;
+}
+
+// About how many tokens the request takes: its system prompt, messages and tools.
+function requestTokens(
+  request: Pick<ModelRequest, "instructions" | "messages" | "tools" | "searchable">,
+) {
   const { instructions, messages, tools, searchable } = request;
-  const size = tokensOf(instructions) + tokensOf(JSON.stringify([messages, tools, searchable]));
-  return size <= contextWindow * FITS_SHARE;
+  return tokensOf(instructions) + tokensOf(JSON.stringify([messages, tools, searchable]));
+}
+
+// How many tokens the context takes before a compaction and after it. Before is what the context
+// indicator shows, last measured by the provider, unless the thread's request is thought larger
+// since; the request counts the system prompt and tools as well as the rows. After takes out what
+// the summary replaces, scaled from the request's rough count to that measure; without the request
+// the measure also holds what the rows leave out, so nothing is scaled.
+export function compactedTokens(input: {
+  rows: readonly TranscriptRow[];
+  at: number;
+  summary: string;
+  request?: ThreadRequest;
+  used?: number;
+}) {
+  const { rows, at, summary, request, used = 0 } = input;
+  const from = keptFrom(rows);
+  const previous = latestCompaction(rows)?.summary;
+  const tokens = (start: number, end = rows.length) =>
+    rows.slice(start, end).reduce((sum, row) => sum + rowTokens(row), 0);
+  const replaced = (previous ? tokensOf(previous) : 0) + tokens(from, at);
+  const estimate = request ? requestTokens(request) : replaced + tokens(at);
+  const before = Math.max(used, estimate);
+  const scale = request && estimate > 0 ? before / estimate : 1;
+  const after = Math.round(before - (replaced - tokensOf(summary)) * scale);
+  return { tokensBefore: before, tokensAfter: Math.max(tokensOf(summary), after) };
 }
 
 // A failure the provider refused the request for, as one too long is, rather than the sign-in, a
@@ -537,12 +568,11 @@ export async function summarise(input: {
   request?: ThreadRequest;
   signal: AbortSignal;
 }) {
-  const { rows } = input;
-  const previous = latestCompaction(rows)?.summary ?? null;
-  const tokensBefore =
-    (previous ? tokensOf(previous) : 0) +
-    rows.slice(keptFrom(rows)).reduce((sum, row) => sum + rowTokens(row), 0);
-  return { ...(await summaryUpTo({ ...input, at: rows.length })), tokensBefore };
+  const { rows, request } = input;
+  const written = await summaryUpTo({ ...input, at: rows.length });
+  const at = rows.length;
+  const { tokensBefore } = compactedTokens({ rows, at, summary: written.summary, request });
+  return { ...written, tokensBefore };
 }
 
 // Compacts the thread with the model: writes the summary and appends the compaction. Null, with
@@ -555,6 +585,8 @@ export async function compact(input: {
   request?: ThreadRequest;
   focus?: string;
   within?: string;
+  // The tokens the context took as the context indicator shows them, where known.
+  used?: number;
   actor: Actor;
   write: <T>(work: (append: (event: NewEvent) => Promise<unknown>) => Promise<T>) => Promise<T>;
   signal: AbortSignal;
@@ -562,17 +594,12 @@ export async function compact(input: {
   const { rows, focus = "", actor, write } = input;
   const at = cutOf(rows, KEEP_TOKENS, input.within);
   if (at === null) return null;
-  const from = keptFrom(rows);
-  const previous = latestCompaction(rows)?.summary ?? null;
-  const tokens = (start: number, end = rows.length) =>
-    rows.slice(start, end).reduce((sum, row) => sum + rowTokens(row), 0);
   const { summary, usage } = await summaryUpTo({ ...input, at });
   const done: Compacted = {
     summary,
     firstKeptSeq: rows[at]!.seq,
-    summarised: at - from,
-    tokensBefore: (previous ? tokensOf(previous) : 0) + tokens(from),
-    tokensAfter: tokensOf(summary) + tokens(at),
+    summarised: at - keptFrom(rows),
+    ...compactedTokens({ rows, at, summary, request: input.request, used: input.used }),
   };
   const used = usage.inputTokens + usage.outputTokens > 0 || usage.cost !== undefined;
   await write(async (append) =>

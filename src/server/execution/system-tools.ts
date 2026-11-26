@@ -200,12 +200,11 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
     movable: false,
     async run({ focus }, ctx) {
       if (!ctx.model) return { ok: false, error: "No model replies in this thread." };
+      const { rows, context } = (await options.transcripts.of(ctx.threadId)).transcript();
       const done = await compactThread({
         threadId: ctx.threadId,
-        rows: await wholeWhereRead(
-          (await options.transcripts.of(ctx.threadId)).transcript().rows,
-          options.transcripts.whole,
-        ),
+        rows: await wholeWhereRead(rows, options.transcripts.whole),
+        ...(context && { used: context.used }),
         model: await open(ctx.orgId, ctx.model),
         ...(ctx.threadRequest && { request: await ctx.threadRequest() }),
         ...(focus && { focus }),
