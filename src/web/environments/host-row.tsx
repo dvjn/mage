@@ -1,22 +1,25 @@
-// One host in the Hosts card: its name, where Mage logs in, and how its last check went, with its
-// error; for one the reader manages, a menu to accept its new host key, check it again, install its
-// key with a password, copy its public key, or remove it.
+// One host in the Hosts card: its name, where Mage logs in, what it is for, and how its last check
+// went, with its error; for one the reader manages, a menu to edit it, accept its new host key,
+// check it again, install its key with a password, copy its public key, or remove it.
 
 import {
   Building2Icon,
   CopyIcon,
   FingerprintIcon,
   KeyRoundIcon,
+  PencilIcon,
   PlugIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
 
 import type { EnvironmentHost } from "@/shared/environments.ts";
+import { ClampedText } from "@/web/components/clamped-text";
 import { useCopy } from "@/web/shell/toaster";
 import { MoreMenu } from "@/web/components/more-menu";
 import { DropdownMenuItem } from "@/web/components/ui/dropdown-menu";
 import { WithTooltip } from "@/web/components/with-tooltip";
+import { HostDialog } from "@/web/environments/host-dialog";
 import { HostKeyDialog } from "@/web/environments/host-key-dialog";
 import { HostPasswordDialog } from "@/web/environments/host-password-dialog";
 import { HostRemoveDialog } from "@/web/environments/host-remove-dialog";
@@ -44,6 +47,7 @@ export function HostRow({
   const copy = useCopy();
   const [removing, setRemoving] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const error = check.error?.message ?? (host.status === "failed" ? host.error : null);
   return (
@@ -62,10 +66,12 @@ export function HostRow({
           <HostStatus host={host} checking={check.isPending} />
         </div>
         <p className="truncate text-xs text-muted-foreground">
-          {host.description && `${host.description} · `}
           {host.login}@{host.address}
           {host.port !== 22 && `:${host.port}`}
         </p>
+        {host.description && (
+          <ClampedText text={host.description} className="text-xs text-muted-foreground" />
+        )}
         {error && !check.isPending && (
           <p role="alert" className="text-xs text-destructive">
             {error}
@@ -83,6 +89,10 @@ export function HostRow({
           </DropdownMenuItem>
         }
       >
+        <DropdownMenuItem onClick={() => setEditing(true)}>
+          <PencilIcon />
+          Edit
+        </DropdownMenuItem>
         {host.canAcceptHostKey && (
           <DropdownMenuItem onClick={() => setAccepting(true)}>
             <FingerprintIcon />
@@ -104,6 +114,12 @@ export function HostRow({
           Copy public key
         </DropdownMenuItem>
       </MoreMenu>
+      <HostDialog
+        scope={host.spaceId ? { kind: "space", spaceId: host.spaceId } : { kind: "org" }}
+        host={host}
+        open={editing}
+        onOpenChange={setEditing}
+      />
       <HostKeyDialog host={host} open={accepting} onOpenChange={setAccepting} />
       <HostPasswordDialog host={host} open={installing} onOpenChange={setInstalling} />
       <HostRemoveDialog host={host} open={removing} onOpenChange={setRemoving} />

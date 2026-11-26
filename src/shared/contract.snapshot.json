@@ -1801,6 +1801,14 @@
       "$id": "environments.ts#hostChangesSchema",
       "type": "object",
       "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
         "workspaceFolder": {
           "type": "string",
           "maxLength": 255,
@@ -1835,7 +1843,7 @@
         "description": {
           "default": "",
           "type": "string",
-          "maxLength": 200
+          "maxLength": 2000
         },
         "address": {
           "type": "string",
@@ -1932,7 +1940,7 @@
         "description": {
           "default": "",
           "type": "string",
-          "maxLength": 200
+          "maxLength": 2000
         },
         "address": {
           "type": "string",

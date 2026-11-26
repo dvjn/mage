@@ -1,21 +1,12 @@
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
+import { type Db, errorCodeOf } from "@/server/db/db.ts";
 
 import { file, threadFile } from "./schema.ts";
 import type { FileRecord, FileStore } from "./service.ts";
 
 // What Postgres answers a delete a link refuses: a restrict or a foreign key violation.
 const REFUSED_BY_LINK = ["23001", "23503"];
-
-// The Postgres error code of a failed statement, which the driver may wrap.
-function codeOf(err: unknown): string | undefined {
-  for (let at = err; at && typeof at === "object"; at = (at as { cause?: unknown }).cause) {
-    const { code } = at as { code?: unknown };
-    if (typeof code === "string") return code;
-  }
-  return undefined;
-}
 
 export function createFileStore(db: Db): FileStore {
   const columns = {
@@ -90,7 +81,7 @@ export function createFileStore(db: Db): FileStore {
         const gone = await db.delete(file).where(eq(file.id, id)).returning({ id: file.id });
         return gone.length > 0;
       } catch (err) {
-        if (REFUSED_BY_LINK.includes(codeOf(err) ?? "")) return false;
+        if (REFUSED_BY_LINK.includes(errorCodeOf(err) ?? "")) return false;
         throw err;
       }
     },

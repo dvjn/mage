@@ -1,6 +1,8 @@
 // Adding a host in one form: who signs in where, the command that authorizes the key made for it,
-// its name, and where its workspaces go. Adding logs in there first; until that works nothing is
-// kept, and what failed is marked at its field. Once added, the dialog sums up the host.
+// its name and description, and where its workspaces go. Adding logs in there first; until that
+// works nothing is kept, and what failed is marked at its field. Once added, the dialog sums up
+// the host. Given a host, the same form edits it: where it is stays as it was added, shown read
+// only, and its name and description change.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2Icon } from "lucide-react";
@@ -10,6 +12,7 @@ import {
   authorizeCommand,
   DEFAULT_WORKSPACE_FOLDER,
   type EnvironmentHost,
+  HOST_DESCRIPTION_MAX,
   type HostFields,
   hostFieldsSchema,
 } from "@/shared/environments.ts";
@@ -27,17 +30,19 @@ import {
   FieldLabel,
 } from "@/web/components/ui/field";
 import { Input } from "@/web/components/ui/input";
-import { useAddHost } from "@/web/environments/mutations";
+import { Textarea } from "@/web/components/ui/textarea";
+import { useAddHost, useUpdateHost } from "@/web/environments/mutations";
 import { hostDraftQuery } from "@/web/environments/queries";
+import { useIsMobile } from "@/web/hooks/use-mobile";
 import type { Scope } from "@/web/shell/scope";
 import { useToast } from "@/web/shell/toaster";
 
 // The fields the form asks for, and what the server refuses besides: the machine not answering
 // where it was told, and the machine refusing the key.
-type FieldKey = Exclude<keyof HostFields, "description">;
+type FieldKey = keyof HostFields;
 type ErrorKey = FieldKey | "connection" | "key";
 type Errors = Partial<Record<ErrorKey, string>>;
-const FIELDS: FieldKey[] = ["login", "address", "port", "name", "workspaceFolder"];
+const FIELDS: FieldKey[] = ["login", "address", "port", "name", "description", "workspaceFolder"];
 // The errors that stand under the user, host and port, and the field each is at.
 const WHERE: ErrorKey[] = ["login", "address", "port", "connection"];
 const FOCUS: Record<ErrorKey, FieldKey | "key"> = {
@@ -46,6 +51,7 @@ const FOCUS: Record<ErrorKey, FieldKey | "key"> = {
   port: "port",
   connection: "address",
   name: "name",
+  description: "description",
   workspaceFolder: "workspaceFolder",
   key: "key",
 };
@@ -71,6 +77,7 @@ function TextField({
   label,
   error,
   fieldClassName,
+  className,
   ...props
 }: {
   id: string;
@@ -81,35 +88,57 @@ function TextField({
   return (
     <Field className={fieldClassName} data-invalid={!!error}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} autoComplete="off" spellCheck={false} {...props} />
+      <Input id={id} autoComplete="off" spellCheck={false} className={className} {...props} />
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>
   );
 }
 
+const optional = <span className="font-normal text-muted-foreground">· optional</span>;
+
 export function HostDialog({
   scope,
+  host,
   open,
   onOpenChange,
 }: {
   scope: Scope;
+  // The host to edit; none to add one.
+  host?: EnvironmentHost;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const id = useId();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const draft = useQuery({ ...hostDraftQuery(scope), enabled: open });
+  const phone = useIsMobile();
+  const editing = !!host;
+  const draft = useQuery({ ...hostDraftQuery(scope), enabled: open && !editing });
   const add = useAddHost(scope);
+  const update = useUpdateHost();
   const [login, setLogin] = useState("");
   const [address, setAddress] = useState("");
   const [port, setPort] = useState("22");
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [folder, setFolder] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [added, setAdded] = useState<EnvironmentHost | null>(null);
+  // The host is read as it is each time the dialog opens.
+  const [shown, setShown] = useState(false);
+  if (open !== shown) {
+    setShown(open);
+    if (open && host) {
+      setLogin(host.login);
+      setAddress(host.address);
+      setPort(String(host.port));
+      setName(host.name);
+      setDescription(host.description);
+      setFolder(host.workspaceFolder);
+    }
+  }
   const user = login.trim();
-  const busy = add.isPending;
+  const busy = add.isPending || update.isPending;
   const whereError = WHERE.map((key) => errors[key]).find(Boolean);
   const whereErrorId = `${id}-where-error`;
 
@@ -120,10 +149,17 @@ export function HostDialog({
     setAddress("");
     setPort("22");
     setName("");
+    setDescription("");
     setFolder("");
     setErrors({});
     setAdded(null);
     add.reset();
+    update.reset();
+  }
+
+  function close() {
+    onOpenChange(false);
+    reset();
   }
 
   function focus(key: FieldKey | "key") {
@@ -143,42 +179,52 @@ export function HostDialog({
     };
   }
 
+  // What the server refused, at its field, or in a toast when it is about none.
+  function refused(error: Error) {
+    const field = error instanceof ApiError ? (error.field as ErrorKey) : undefined;
+    if (!field || !(field in FOCUS)) return toast(error.message);
+    setErrors({ [field]: error.message });
+    focus(FOCUS[field]);
+    // The key is gone: a new one is shown, to authorize instead.
+    if (field === "key") void draft.refetch();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.data || busy) return;
+    if ((!editing && !draft.data) || busy) return;
     const input = {
       name,
       address,
       port: Number(port),
       login,
-      description: "",
+      description,
       workspaceFolder: folder.trim() || DEFAULT_WORKSPACE_FOLDER,
     };
     const found = fieldErrorsOf(input);
     setErrors(found);
     const first = FIELDS.find((key) => found[key]);
     if (first) return focus(first);
+    if (host) {
+      return update.mutate(
+        { id: host.id, name, description },
+        { onSuccess: close, onError: refused },
+      );
+    }
     add.mutate(
-      { ...input, draftId: draft.data.id },
+      { ...input, draftId: draft.data!.id },
       {
         onSuccess: (host) => {
           setAdded(host);
           queryClient.removeQueries({ queryKey: hostDraftQuery(scope).queryKey });
         },
-        onError: (error) => {
-          const field = error instanceof ApiError ? (error.field as ErrorKey) : undefined;
-          if (!field || !(field in FOCUS)) return toast(error.message);
-          setErrors({ [field]: error.message });
-          focus(FOCUS[field]);
-          // The key is gone: a new one is shown, to authorize instead.
-          if (field === "key") void draft.refetch();
-        },
+        onError: refused,
       },
     );
   }
 
   const where = (key: "login" | "address" | "port") =>
     invalid(whereErrorId, errors[key] ?? (key !== "login" ? errors.connection : undefined));
+  const descriptionHint = `${id}-description-hint`;
 
   return (
     <ResponsiveDialog
@@ -218,7 +264,7 @@ export function HostDialog({
         ) : (
           <form className="contents" onSubmit={submit} noValidate>
             <DialogHeader>
-              <DialogTitle>Add environment</DialogTitle>
+              <DialogTitle>{editing ? "Edit environment" : "Add environment"}</DialogTitle>
             </DialogHeader>
             <FieldGroup className="gap-4">
               <div className="flex flex-col gap-2">
@@ -232,7 +278,8 @@ export function HostDialog({
                     onChange={(event) => edit("login", setLogin)(event.target.value)}
                     placeholder="user"
                     disabled={busy}
-                    autoFocus
+                    readOnly={editing}
+                    autoFocus={!editing}
                     {...where("login")}
                   />
                   <TextField
@@ -244,6 +291,7 @@ export function HostDialog({
                     onChange={(event) => edit("address", setAddress)(event.target.value)}
                     placeholder="host or IP"
                     disabled={busy}
+                    readOnly={editing}
                     {...where("address")}
                   />
                   <TextField
@@ -257,30 +305,35 @@ export function HostDialog({
                       edit("port", setPort)(event.target.value.replace(/\D/g, ""))
                     }
                     disabled={busy}
+                    readOnly={editing}
                     {...where("port")}
                   />
                 </div>
                 <FieldError id={whereErrorId}>{whereError}</FieldError>
               </div>
-              <Field data-invalid={!!errors.key}>
-                <FieldLabel htmlFor={`${id}-key`}>Public key</FieldLabel>
-                <CopyField
-                  id={`${id}-key`}
-                  label="Public key"
-                  code
-                  value={draft.data ? authorizeCommand(draft.data.publicKey) : ""}
-                  copyLabel="Copy command"
-                  {...(errors.key && { "aria-invalid": true })}
-                  aria-describedby={errors.key ? `${id}-key-error` : `${id}-key-hint`}
-                />
-                {!errors.key && (
-                  <FieldDescription id={`${id}-key-hint`}>
-                    Run on the machine as{" "}
-                    {user ? <code className="font-mono text-xs">{user}</code> : "that user"}
-                  </FieldDescription>
-                )}
-                <FieldError id={`${id}-key-error`}>{errors.key ?? draft.error?.message}</FieldError>
-              </Field>
+              {!editing && (
+                <Field data-invalid={!!errors.key}>
+                  <FieldLabel htmlFor={`${id}-key`}>Public key</FieldLabel>
+                  <CopyField
+                    id={`${id}-key`}
+                    label="Public key"
+                    code
+                    value={draft.data ? authorizeCommand(draft.data.publicKey) : ""}
+                    copyLabel="Copy command"
+                    {...(errors.key && { "aria-invalid": true })}
+                    aria-describedby={errors.key ? `${id}-key-error` : `${id}-key-hint`}
+                  />
+                  {!errors.key && (
+                    <FieldDescription id={`${id}-key-hint`}>
+                      Run on the machine as{" "}
+                      {user ? <code className="font-mono text-xs">{user}</code> : "that user"}
+                    </FieldDescription>
+                  )}
+                  <FieldError id={`${id}-key-error`}>
+                    {errors.key ?? draft.error?.message}
+                  </FieldError>
+                </Field>
+              )}
               <TextField
                 id={`${id}-name`}
                 label="Name"
@@ -289,15 +342,49 @@ export function HostDialog({
                 placeholder="build-box"
                 maxLength={63}
                 disabled={busy}
+                autoFocus={editing}
                 error={errors.name}
                 {...invalid(`${id}-name-error`, errors.name)}
               />
+              <Field data-invalid={!!errors.description}>
+                <FieldLabel htmlFor={`${id}-description`}>
+                  Description
+                  {!editing && optional}
+                </FieldLabel>
+                {/* A fixed height that scrolls inside, so the dialog never resizes while typing. */}
+                <Textarea
+                  id={`${id}-description`}
+                  value={description}
+                  onChange={(event) => edit("description", setDescription)(event.target.value)}
+                  rows={phone ? 8 : 6}
+                  maxLength={HOST_DESCRIPTION_MAX}
+                  className="field-sizing-fixed resize-none"
+                  disabled={busy}
+                  aria-invalid={!!errors.description || undefined}
+                  aria-describedby={
+                    errors.description
+                      ? `${id}-description-error ${descriptionHint}`
+                      : descriptionHint
+                  }
+                />
+                <FieldDescription
+                  id={descriptionHint}
+                  className="flex items-start justify-between gap-3"
+                >
+                  <span>The agent reads this to choose an environment</span>
+                  <span className="shrink-0 tabular-nums">
+                    {description.length.toLocaleString("en")} /{" "}
+                    {HOST_DESCRIPTION_MAX.toLocaleString("en")}
+                  </span>
+                </FieldDescription>
+                <FieldError id={`${id}-description-error`}>{errors.description}</FieldError>
+              </Field>
               <TextField
                 id={`${id}-workspaceFolder`}
                 label={
                   <>
                     Workspace folder
-                    <span className="font-normal text-muted-foreground">· optional</span>
+                    {!editing && optional}
                   </>
                 }
                 value={folder}
@@ -305,20 +392,34 @@ export function HostDialog({
                 placeholder={DEFAULT_WORKSPACE_FOLDER}
                 className="font-mono"
                 disabled={busy}
+                readOnly={editing}
                 error={errors.workspaceFolder}
                 {...invalid(`${id}-workspaceFolder-error`, errors.workspaceFolder)}
               />
             </FieldGroup>
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-              <PendingButton
-                type="submit"
-                pending={busy}
-                pendingLabel="Checking…"
-                disabled={!draft.data || !user || !address.trim() || !Number(port) || !name.trim()}
-              >
-                Add environment
-              </PendingButton>
+              {editing ? (
+                <PendingButton
+                  type="submit"
+                  pending={busy}
+                  pendingLabel="Saving…"
+                  disabled={!name.trim()}
+                >
+                  Save
+                </PendingButton>
+              ) : (
+                <PendingButton
+                  type="submit"
+                  pending={busy}
+                  pendingLabel="Checking…"
+                  disabled={
+                    !draft.data || !user || !address.trim() || !Number(port) || !name.trim()
+                  }
+                >
+                  Add environment
+                </PendingButton>
+              )}
             </DialogFooter>
           </form>
         )}

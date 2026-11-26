@@ -24,6 +24,7 @@ import {
 } from "@/web/agent/tool-layout";
 import { toolResultQuery } from "@/web/agent/queries";
 import { MessageResponse } from "@/web/components/ai-elements/message";
+import { ClampedText } from "@/web/components/clamped-text";
 import { WithTooltip } from "@/web/components/with-tooltip";
 import { Alert, AlertDescription } from "@/web/components/ui/alert";
 import { Badge } from "@/web/components/ui/badge";
@@ -47,8 +48,6 @@ import {
 const TABLE_ROWS = 10;
 const TREE_ENTRIES = 50;
 const CHIPS = 20;
-// Text longer than this is cut to a few lines until opened.
-const LONG_TEXT = 240;
 // Markdown longer than this, in characters or lines, is cut to its start until opened.
 const LONG_MARKDOWN = 400;
 const MARKDOWN_LINES = 8;
@@ -74,25 +73,6 @@ function scalarText(value: Scalar) {
 
 function None() {
   return <span className="text-muted-foreground italic">none</span>;
-}
-
-function LongText({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  if (text.length <= LONG_TEXT) {
-    return <span className="break-words whitespace-pre-wrap text-foreground">{text}</span>;
-  }
-  return (
-    <span className="flex flex-col items-start gap-1">
-      <span
-        className={cn("break-words whitespace-pre-wrap text-foreground", !open && "line-clamp-3")}
-      >
-        {text}
-      </span>
-      <Button size="xs" variant="link" className="h-auto p-0" onClick={() => setOpen(!open)}>
-        {open ? "Show less" : "Show more"}
-      </Button>
-    </span>
-  );
 }
 
 function Markdown({ text }: { text: string }) {
@@ -256,7 +236,7 @@ function Tree({ entries, depth }: { entries: Entry[]; depth: number }) {
 function Value({ layout, depth = 0 }: { layout: ValueLayout; depth?: number }) {
   switch (layout.kind) {
     case "text":
-      return <LongText text={layout.text} />;
+      return <ClampedText text={layout.text} lines={3} className="text-foreground" />;
     case "code":
       return (
         <div className="max-h-80 w-full min-w-0 overflow-auto">

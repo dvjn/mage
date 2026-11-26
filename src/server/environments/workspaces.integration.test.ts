@@ -133,6 +133,20 @@ describe("the agent's workspace", () => {
     });
   });
 
+  it("lists a changed host by its new name, with all of its description", async () => {
+    const w = await hostsWorld();
+    const { id } = await w.addHost(host("build"));
+    const description = `Use for tests.\n\n${"x".repeat(1980)}`;
+    const changed = await w.api("PATCH", `/environment-hosts/${id}`, w.ada.cookie, {
+      name: "builder",
+      description,
+    });
+    expect(changed.status).toBe(200);
+    await w.post(w.ada, "Where can you work?");
+    const [listed] = await agentCalls(w, [LIST_HOSTS, {}]);
+    expect(listed).toEqual({ ok: true, value: { hosts: [{ name: "builder", description }] } });
+  });
+
   it("opens once per thread, on one host, and runs commands there once approved", async () => {
     const w = await hostsWorld();
     await w.addHost(host("build"));

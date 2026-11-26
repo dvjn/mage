@@ -4,7 +4,7 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import type { Cipher } from "@/server/kernel/cipher.ts";
-import type { Db } from "@/server/db/db.ts";
+import { type Db, errorCodeOf } from "@/server/db/db.ts";
 import { user, userHandle } from "@/server/orgs/schema.ts";
 import { thread } from "@/server/threads/schema.ts";
 
@@ -85,6 +85,9 @@ export interface WorkspaceRow {
   path: string | null;
   status: "opening" | "open" | "closing";
 }
+
+// What Postgres answers a write a unique index refuses.
+const UNIQUE_VIOLATION = "23505";
 
 const hostColumns = {
   id: environmentHost.id,
@@ -333,6 +336,18 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .where(and(eq(environmentHost.id, id), eq(environmentHost.presentedHostKey, presented)))
         .returning({ id: environmentHost.id });
       return moved.length > 0;
+    },
+
+    // Renames or redescribes the host; false, with nothing changed, when another host of the org
+    // has the new name whatever its case, as the name's unique index holds.
+    async setDetails(id: string, details: { name?: string | undefined; description?: string }) {
+      try {
+        await db.update(environmentHost).set(details).where(eq(environmentHost.id, id));
+        return true;
+      } catch (err) {
+        if (errorCodeOf(err) === UNIQUE_VIOLATION) return false;
+        throw err;
+      }
     },
 
     // Where the host's new workspaces are made.

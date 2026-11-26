@@ -22,6 +22,15 @@ export async function openDatabase(url: string) {
   return { db, listen: listenAt(url), close: () => pool.end() };
 }
 
+// The Postgres error code of a failed statement, which the driver may wrap.
+export function errorCodeOf(err: unknown): string | undefined {
+  for (let at = err; at && typeof at === "object"; at = (at as { cause?: unknown }).cause) {
+    const { code } = at as { code?: unknown };
+    if (typeof code === "string") return code;
+  }
+  return undefined;
+}
+
 export async function pingDatabase(db: Db): Promise<boolean> {
   try {
     await db.execute(sql`select 1`);

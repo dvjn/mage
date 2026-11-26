@@ -1,10 +1,14 @@
-// Changes to hosts: adding one, which logs in there first, checking its connection, installing its
-// key with a password, accepting its new host key, and removing it; and closing a thread's
-// workspace on one.
+// Changes to hosts: adding one, which logs in there first, changing it, checking its connection,
+// installing its key with a password, accepting its new host key, and removing it; and closing a
+// thread's workspace on one.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { environmentHostSchema, type NewEnvironmentHost } from "@/shared/environments.ts";
+import {
+  environmentHostSchema,
+  type HostChanges,
+  type NewEnvironmentHost,
+} from "@/shared/environments.ts";
 import { apiClient } from "@/web/api/api-client";
 import { apiErrorOf, errorOf } from "@/web/api/api-errors";
 import type { Scope } from "@/web/shell/scope";
@@ -25,6 +29,18 @@ export function useAddHost(scope: Scope) {
               param: { id: scope.spaceId },
               json,
             });
+      if (!res.ok) throw await apiErrorOf(res);
+      return environmentHostSchema.parse(await res.json());
+    },
+    onSuccess: changed,
+  });
+}
+
+export function useUpdateHost() {
+  const changed = useHostsChanged();
+  return useMutation({
+    mutationFn: async ({ id, ...json }: HostChanges & { id: string }) => {
+      const res = await apiClient.v1["environment-hosts"][":id"].$patch({ param: { id }, json });
       if (!res.ok) throw await apiErrorOf(res);
       return environmentHostSchema.parse(await res.json());
     },

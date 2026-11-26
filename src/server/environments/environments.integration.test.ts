@@ -135,6 +135,60 @@ describe("an org's hosts", () => {
     });
   });
 
+  it("are renamed and redescribed by those who manage them, under the rules of adding one", async () => {
+    const { add, api, ada, signUp, join, yourSpace, createSpace } = await withHosts();
+    const { body } = await add(host("build"));
+    const lab = await createSpace(ada.cookie, "Lab");
+    const { body: labHost } = await add(host("lab"), ada, `/spaces/${lab.id}/environment-hosts`);
+    const change = async (json: object, who: { cookie: string } = ada) => {
+      const res = await api("PATCH", `/environment-hosts/${body.id}`, who.cookie, json);
+      return {
+        status: res.status,
+        body: (await res.json()) as EnvironmentHost & { field: string },
+      };
+    };
+
+    const description = "Docker and Node.\n\nUse for tests.".padEnd(2000, ".");
+    expect(await change({ name: " Builder ", description })).toMatchObject({
+      status: 200,
+      body: { name: "Builder", description, workspaceFolder: "~/agent-workspaces" },
+    });
+    // Its own name in another case is no clash; a space's host's is.
+    expect((await change({ name: "builder" })).body).toMatchObject({
+      name: "builder",
+      description,
+    });
+    expect(await change({ name: "LAB" })).toMatchObject({ status: 409, body: { field: "name" } });
+    expect(await change({ name: "no spaces" })).toMatchObject({
+      status: 400,
+      body: { field: "name" },
+    });
+    expect(await change({ description: `${description}.` })).toMatchObject({
+      status: 400,
+      body: { field: "description" },
+    });
+    expect((await change({ description: "" })).body).toMatchObject({
+      name: "builder",
+      description: "",
+    });
+    // Not checked again: only a new workspace folder is.
+    expect((await change({})).body.checkedAt).toBe(body.checkedAt);
+    // Of two renames to one name at once, one wins.
+    const racing = await Promise.all(
+      [body.id, labHost.id].map((id) =>
+        api("PATCH", `/environment-hosts/${id}`, ada.cookie, { name: "shared" }),
+      ),
+    );
+    expect(racing.map((res) => res.status).toSorted((a, b) => a - b)).toEqual([200, 409]);
+
+    const grace = await join(
+      await signUp("Grace Hopper", "grace@example.com"),
+      (await yourSpace(ada.cookie)).id,
+      "messager",
+    );
+    expect((await change({ name: "mine" }, grace)).status).toBe(403);
+  });
+
   it("are removed", async () => {
     const { add, list, api, ada } = await withHosts();
     const { body } = await add(host("build"));

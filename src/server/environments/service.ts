@@ -10,9 +10,9 @@
 // every check and every use, and the agent meeting it marks the host failed at once; its managers
 // may then accept the key it presented, once they compared its fingerprint. A check also
 // makes sure the login user can make and write the host's workspace folder. A host is named by
-// its name, unique in the org across the org's and its spaces' hosts. Only a host's workspace
-// folder changes, for new workspaces, and its host key once accepted; otherwise one is removed and
-// added again.
+// its name, unique in the org across the org's and its spaces' hosts. A host's name, description
+// and workspace folder change, the folder for new workspaces, and its host key once accepted;
+// where it is and who logs in there do not, so for that one is removed and added again.
 
 import { createHash } from "node:crypto";
 
@@ -60,6 +60,11 @@ const NO_WORKSPACE = "Workspace not found";
 const NO_DRAFT = "This key expired. Copy the new one and add again.";
 const KEY_UNCHANGED = "Its host key didn't change";
 const KEY_MOVED = "The host key changed again. Compare the new one.";
+
+function nameTaken(name: string) {
+  return new ServiceError(409, `An environment named ${name} is already here`, { field: "name" });
+}
+
 // How long a host being added is held.
 const DRAFT_TTL_MS = 60 * 60 * 1000;
 // The most workspaces a page lists.
@@ -267,10 +272,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
       privateKey: draft.privateKey,
       createdBy: principal.userId,
     });
-    if (!row)
-      throw new ServiceError(409, `An environment named ${fields.name} is already here`, {
-        field: "name",
-      });
+    if (!row) throw nameTaken(fields.name);
     await store.checked(row.id, { status: "ready", error: null, hostKey: result.hostKey }, now());
     await store.dropDraft(draft.id);
     return summary((await store.find(row.id))!);
@@ -332,11 +334,16 @@ export function createEnvironments(options: EnvironmentsOptions) {
       return startDraft(principal, spaceId);
     },
 
-    // Changes where the host's new workspaces are made, then checks the host, as the login user
-    // must be able to write there; open workspaces stay where they are.
+    // Renames or redescribes the host, under the same rules as adding it. A new workspace folder
+    // is checked on the host, as the login user must be able to write there; open workspaces stay
+    // where they are.
     async update(principal: Principal, id: string, input: HostChanges) {
       const host = await manageable(principal, id);
-      const { workspaceFolder } = hostChangesSchema.parse(input);
+      const { workspaceFolder, ...details } = hostChangesSchema.parse(input);
+      if (details.name !== undefined || details.description !== undefined) {
+        if (!(await store.setDetails(host.id, details))) throw nameTaken(details.name!);
+      }
+      if (workspaceFolder === undefined) return summary((await store.find(host.id))!);
       await store.setWorkspaceFolder(host.id, workspaceFolder);
       return checkHost(host.id, (await store.targetOf(host.id))!);
     },

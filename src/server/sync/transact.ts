@@ -8,7 +8,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import type { Db } from "@/server/db/db.ts";
+import { type Db, errorCodeOf } from "@/server/db/db.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 
 export type Transact = <T>(work: () => Promise<T>) => Promise<T>;
@@ -59,16 +59,8 @@ function heldBy(unit: Unit | undefined, scope: string): string[] {
 const RETRIABLE = new Set(["40P01", "40001"]);
 const ATTEMPTS = 3;
 
-function codeOf(err: unknown): string | undefined {
-  for (let at = err; at && typeof at === "object"; at = (at as { cause?: unknown }).cause) {
-    const code = (at as { code?: unknown }).code;
-    if (typeof code === "string") return code;
-  }
-  return undefined;
-}
-
 export function retriable(err: unknown) {
-  const code = codeOf(err);
+  const code = errorCodeOf(err);
   return code !== undefined && RETRIABLE.has(code);
 }
 

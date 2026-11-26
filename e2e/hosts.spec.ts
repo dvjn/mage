@@ -109,3 +109,50 @@ test("an owner accepts a host's new host key after comparing it", async ({ page 
   await expect(page.getByRole("menuitem", { name: "Check connection" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Accept new host key" })).toHaveCount(0);
 });
+
+test("an owner renames and describes an environment from its row", async ({ page }) => {
+  const email = await signUp(page);
+  await addUncheckedHost(email, {
+    name: "build",
+    address: "127.0.0.1",
+    port: 2222,
+    login: "admin",
+  });
+  await addUncheckedHost(email, { name: "lab", address: "127.0.0.1", port: 1, login: "admin" });
+  await page.goto("/org/environments");
+  const row = page.getByRole("listitem", { name: "build" });
+  await row.getByRole("button", { name: "More for build" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Edit environment" });
+  await expect(dialog.getByLabel("User")).toHaveValue("admin");
+  await expect(dialog.getByLabel("Port")).toHaveAttribute("readonly");
+  await expect(dialog.getByLabel("Name")).toBeFocused();
+  // A name another environment has is refused at the name.
+  await dialog.getByLabel("Name").fill("LAB");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByLabel("Name")).toHaveAccessibleDescription(
+    "An environment named LAB is already here",
+  );
+
+  const description = [
+    "Build box with Docker, Node 22 and our monorepo deps, for the test suite and type checks.",
+    "",
+    "Not for GPU work or anything that needs production data; training runs go elsewhere.",
+    "",
+    "Repos are cloned under ~/src. The pnpm store is warm, so installs are fast. Docker has 64 GB of disk; prune old images if a build runs out of space.",
+  ].join("\n");
+  await dialog.getByLabel("Name").fill("builder");
+  await dialog.getByLabel("Description").fill(description);
+  await expect(dialog.getByText(`${description.length} / 2,000`)).toBeVisible();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  // The description is cut to two lines until opened, with its line breaks.
+  const renamed = page.getByRole("listitem", { name: "builder" });
+  await expect(renamed.getByText("admin@127.0.0.1:2222")).toBeVisible();
+  await renamed.getByRole("button", { name: "Show more" }).click();
+  await expect(renamed.getByText(/^Build box/)).toHaveCSS("white-space", "pre-wrap");
+  await renamed.getByRole("button", { name: "Show less" }).click();
+  await expect(renamed.getByRole("button", { name: "Show more" })).toBeVisible();
+});

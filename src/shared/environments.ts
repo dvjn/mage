@@ -55,13 +55,20 @@ export const environmentHostListSchema = z.object({
 
 export type EnvironmentHostList = z.infer<typeof environmentHostListSchema>;
 
+// The longest description of what a host is for, which the agent reads to choose one.
+export const HOST_DESCRIPTION_MAX = 2000;
+
 // What a host is given, by the rules the server holds it to.
 export const hostFieldsSchema = z.object({
   name: z
     .string()
     .trim()
     .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/, "Use letters, digits, . _ and -, up to 63"),
-  description: z.string().trim().max(200).default(""),
+  description: z
+    .string()
+    .trim()
+    .max(HOST_DESCRIPTION_MAX, `Up to ${HOST_DESCRIPTION_MAX.toLocaleString("en")} characters`)
+    .default(""),
   address: z
     .string()
     .trim()
@@ -101,8 +108,12 @@ export const newEnvironmentHostSchema = hostFieldsSchema.extend({ draftId: z.str
 
 export type NewEnvironmentHost = z.infer<typeof newEnvironmentHostSchema>;
 
-// What may change on a host once added: where new workspaces are made.
-export const hostChangesSchema = hostFieldsSchema.pick({ workspaceFolder: true });
+// What may change on a host once added, each only when given: its name and description, and where
+// new workspaces are made. Without the defaults, so a field left out stays as it is.
+const { name, description, workspaceFolder } = hostFieldsSchema.shape;
+export const hostChangesSchema = z
+  .object({ name, description: description.unwrap(), workspaceFolder: workspaceFolder.unwrap() })
+  .partial();
 
 export type HostChanges = z.infer<typeof hostChangesSchema>;
 
