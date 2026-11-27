@@ -154,6 +154,7 @@ test("an owner renames and describes an environment from its row", async ({ page
   await expect(dialog.getByLabel("Name")).toHaveAccessibleDescription(
     "An environment named LAB is already here",
   );
+  await expect(dialog.getByLabel("Name")).toBeFocused();
 
   const description = [
     "Build box with Docker, Node 22 and our monorepo deps, for the test suite and type checks.",
