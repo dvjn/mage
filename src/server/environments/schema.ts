@@ -75,6 +75,11 @@ export const environmentHostDraft = pgTable(
     publicKey: text("public_key").notNull(),
     keyVersion: integer("key_version").notNull(),
     sealedKey: bytes("sealed_key").notNull(),
+    // The host key the machine at this address and port presented when the key was installed
+    // there with a password, which adding it there then requires; null until then.
+    hostKey: text("host_key"),
+    hostKeyAddress: text("host_key_address"),
+    hostKeyPort: integer("host_key_port"),
     expiresAt: at("expires_at").notNull(),
   },
   (table) => [index("environment_host_draft_expires_idx").on(table.expiresAt)],

@@ -74,6 +74,14 @@ export interface DraftRow {
   createdBy: string;
   publicKey: string;
   privateKey: string;
+  // The host key pinned where the key was installed with a password.
+  pinned: DraftPin | null;
+}
+
+export interface DraftPin {
+  hostKey: string;
+  address: string;
+  port: number;
 }
 
 export interface WorkspaceRow {
@@ -239,7 +247,19 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         createdBy: row.createdBy,
         publicKey: row.publicKey,
         privateKey: cipher.open(sealed, draftContextOf(row.id)).toString(),
+        pinned:
+          row.hostKey && row.hostKeyAddress && row.hostKeyPort !== null
+            ? { hostKey: row.hostKey, address: row.hostKeyAddress, port: row.hostKeyPort }
+            : null,
       };
+    },
+
+    // Pins the host key the machine presented where the draft's key was installed.
+    async pinDraft(id: string, pin: DraftPin) {
+      await db
+        .update(environmentHostDraft)
+        .set({ hostKey: pin.hostKey, hostKeyAddress: pin.address, hostKeyPort: pin.port })
+        .where(eq(environmentHostDraft.id, id));
     },
 
     async dropDraft(id: string) {

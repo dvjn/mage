@@ -137,6 +137,7 @@
     "POST /api/v1/connections/claude/authorization",
     "POST /api/v1/connections/codex/attempts/:id/cancel",
     "POST /api/v1/connections/codex/device",
+    "POST /api/v1/environment-host-drafts/:id/install-key",
     "POST /api/v1/environment-hosts/:id/accept-host-key",
     "POST /api/v1/environment-hosts/:id/check",
     "POST /api/v1/environment-hosts/:id/install-key",
@@ -1643,6 +1644,36 @@
         "headerNames"
       ]
     },
+    "environments.ts#draftPasswordSchema": {
+      "$id": "environments.ts#draftPasswordSchema",
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.:[\\]_-]{1,253}$"
+        },
+        "port": {
+          "default": 22,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "login": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_.-]{0,31}$"
+        }
+      },
+      "required": [
+        "password",
+        "address",
+        "login"
+      ]
+    },
     "environments.ts#environmentHostListSchema": {
       "$id": "environments.ts#environmentHostListSchema",
       "type": "object",
@@ -1825,11 +1856,15 @@
         },
         "publicKey": {
           "type": "string"
+        },
+        "canInstallKey": {
+          "type": "boolean"
         }
       },
       "required": [
         "id",
-        "publicKey"
+        "publicKey",
+        "canInstallKey"
       ]
     },
     "environments.ts#hostFieldsSchema": {

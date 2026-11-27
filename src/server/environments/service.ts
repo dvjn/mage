@@ -27,8 +27,11 @@ import type { Spaces } from "@/server/spaces/service.ts";
 import { serialByKey } from "@/server/kernel/async.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
 import {
+  DEFAULT_WORKSPACE_FOLDER,
   type EnvironmentHost,
   type EnvironmentHostList,
+  type DraftPassword,
+  draftPasswordSchema,
   type HostDraft,
   type HostChanges,
   type HostKeyPrint,
@@ -208,14 +211,14 @@ export function createEnvironments(options: EnvironmentsOptions) {
       now(),
       expiresAt,
     );
-    if (held) return held;
+    if (held) return { ...held, canInstallKey: true };
     const keypair = options.generateKeypair();
     const id = ulid();
     await store.createDraft(
       { id, orgId: principal.orgId, spaceId, createdBy: principal.userId, ...keypair, expiresAt },
       now(),
     );
-    return { id, publicKey: keypair.publicKey };
+    return { id, publicKey: keypair.publicKey, canInstallKey: true };
   }
 
   // The principal's own draft, while it lasts.
@@ -247,19 +250,22 @@ export function createEnvironments(options: EnvironmentsOptions) {
   }
 
   // Adds the host with its draft's keypair once the key logs in there and the workspace folder can
-  // be made, pinning the host key it answered with; the draft is then gone.
+  // be made, pinning the host key it answered with, which must be the one pinned when the key was
+  // installed there with a password; the draft is then gone.
   async function add(principal: Principal, spaceId: string | null, input: NewEnvironmentHost) {
     await mayAdd(principal, spaceId);
     const { draftId, ...fields } = newEnvironmentHostSchema.parse(input);
     const draft = await ownDraft(principal, draftId);
     if (draft.spaceId !== spaceId) throw new ServiceError(404, NO_DRAFT, { field: "key" });
+    const pin = draft.pinned;
+    const pinnedHere = pin?.address === fields.address && pin.port === fields.port;
     const target: HostTarget = {
       address: fields.address,
       port: fields.port,
       login: fields.login,
       workspaceFolder: fields.workspaceFolder,
       privateKey: draft.privateKey,
-      hostKey: null,
+      hostKey: pinnedHere ? pin.hostKey : null,
     };
     const result = await adapter.check(target);
     if (!result.ok) throw refusal(result, target);
@@ -333,6 +339,31 @@ export function createEnvironments(options: EnvironmentsOptions) {
 
     draftForSpace(principal: Principal, spaceId: string) {
       return startDraft(principal, spaceId);
+    },
+
+    // Installs a draft's key with the login user's password, on the machine about to be added,
+    // which adding then logs in to with the key, at the host key it presented here. A refused
+    // install leaves the draft as it was.
+    async installDraftKey(principal: Principal, id: string, input: DraftPassword) {
+      const { password, ...where } = draftPasswordSchema.parse(input);
+      const draft = await ownDraft(principal, id);
+      await mayAdd(principal, draft.spaceId);
+      const target: HostTarget = {
+        ...where,
+        workspaceFolder: DEFAULT_WORKSPACE_FOLDER,
+        privateKey: draft.privateKey,
+        hostKey: null,
+      };
+      const result = await adapter.installKey(target, draft.publicKey, password);
+      if (!result.ok) throw new ServiceError(502, result.error, { field: "password" });
+      if (result.hostKey) {
+        await store.pinDraft(draft.id, {
+          hostKey: result.hostKey,
+          address: where.address,
+          port: where.port,
+        });
+      }
+      return { ok: true };
     },
 
     // Renames or redescribes the host, under the same rules as adding it. A new workspace folder

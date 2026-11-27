@@ -2,6 +2,7 @@ import { Hono } from "hono";
 
 import { type ApiEnv, checkedBody, signedIn } from "@/server/http.ts";
 import {
+  draftPasswordSchema,
   hostChangesSchema,
   hostKeyAcceptSchema,
   hostPasswordSchema,
@@ -13,6 +14,7 @@ import type { Environments } from "./service.ts";
 
 const newHost = checkedBody(newEnvironmentHostSchema);
 const hostPassword = checkedBody(hostPasswordSchema);
+const draftPassword = checkedBody(draftPasswordSchema);
 const hostChanges = checkedBody(hostChangesSchema);
 const hostKeyAccept = checkedBody(hostKeyAcceptSchema);
 const hostRemoval = checkedBody(hostRemovalSchema);
@@ -42,6 +44,11 @@ export function environmentRoutes(options: { environments: Environments }) {
     .post("/v1/spaces/:id/environment-host-drafts", async (c) => {
       const principal = signedIn(c.var.principal);
       return c.json(await environments.draftForSpace(principal, c.req.param("id")), 200);
+    })
+    .post("/v1/environment-host-drafts/:id/install-key", draftPassword, async (c) => {
+      const principal = signedIn(c.var.principal);
+      const id = c.req.param("id");
+      return c.json(await environments.installDraftKey(principal, id, c.req.valid("json")), 200);
     })
     .patch("/v1/environment-hosts/:id", hostChanges, async (c) => {
       const principal = signedIn(c.var.principal);

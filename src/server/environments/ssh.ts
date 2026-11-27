@@ -1,11 +1,11 @@
 // The adapter for machines reached over SSH: key login as the host's user, its host key pinned,
 // and every command for a workspace run as that user in the workspace's folder. A connection is
 // made per call. Installing the key logs in once with the user's password instead, offered only
-// once the host key is known to be the pinned one.
+// once the host key is known to be the pinned one, when one is pinned.
 
 import { StringDecoder } from "node:string_decoder";
 
-import ssh2, { type Client } from "ssh2";
+import ssh2, { type AuthenticationType, type Client } from "ssh2";
 
 // A CommonJS module: its parts are read off its default export.
 const { Client: SshClient, utils } = ssh2;
@@ -54,12 +54,14 @@ interface Connection {
 }
 
 // Logs in with the target's key, or with the password when given, sent for password and
-// keyboard-interactive login alike.
+// keyboard-interactive login alike, each only when the machine offers it.
 function connect(target: HostTarget, password?: string): Promise<Connection> {
   return new Promise((resolve, reject) => {
     const client = new SshClient();
     let seen: string | null = null;
     let changed = false;
+    // The machine offers no way to log in with a password.
+    let noPasswords = false;
     client
       .on("ready", () => resolve({ client, hostKey: seen! }))
       .on("error", (error: Error & { level?: string; code?: string }) => {
@@ -67,12 +69,26 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
         reject(
           changed
             ? new HostKeyChanged(seen!, { cause: error })
-            : new HostError(reason(error, password !== undefined), {
-                cause: error,
-                failure: error.level === "client-authentication" ? "refused" : "unreachable",
-              }),
+            : noPasswords
+              ? new HostError(NO_PASSWORDS, { cause: error, failure: "refused" })
+              : new HostError(reason(error, password !== undefined), {
+                  cause: error,
+                  failure: error.level === "client-authentication" ? "refused" : "unreachable",
+                }),
         );
       });
+    // Asks first how the user may log in, then tries the password each way offered.
+    const tried = new Set<AuthenticationType>();
+    const passwordLogin = (offered: AuthenticationType[] | null) => {
+      if (offered === null) return "none";
+      const next = PASSWORD_LOGINS.find((way) => offered.includes(way) && !tried.has(way));
+      if (!next) {
+        noPasswords = tried.size === 0;
+        return false;
+      }
+      tried.add(next);
+      return next;
+    };
     if (password !== undefined) {
       client.on("keyboard-interactive", (_name, _instructions, _lang, prompts, finish) =>
         finish(prompts.map(() => password)),
@@ -85,7 +101,7 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
         username: target.login,
         ...(password === undefined
           ? { privateKey: target.privateKey }
-          : { password, tryKeyboard: true }),
+          : { password, tryKeyboard: true, authHandler: passwordLogin }),
         readyTimeout: READY_TIMEOUT_MS,
         hostVerifier: (key: Buffer) => {
           seen = hostKeyText(key);
@@ -98,6 +114,9 @@ function connect(target: HostTarget, password?: string): Promise<Connection> {
     }
   });
 }
+
+const PASSWORD_LOGINS: AuthenticationType[] = ["password", "keyboard-interactive"];
+const NO_PASSWORDS = "The host doesn't accept passwords; add the key manually";
 
 function reason(error: Error & { level?: string; code?: string }, withPassword: boolean): string {
   if (error.level === "client-authentication") {

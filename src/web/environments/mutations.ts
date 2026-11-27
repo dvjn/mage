@@ -60,20 +60,36 @@ export function useCheckHost() {
   });
 }
 
-// Callers reset it once it settles, and it is dropped at once, so the password it was given does
-// not stay behind.
+// Where a key is installed with a password: a saved host, or a draft's key on the machine about
+// to be added.
+export type KeyTarget =
+  | { hostId: string }
+  | { draftId: string; address: string; port: number; login: string };
+
+// Installs the key, answering the saved host as checked after, or null for a draft. Callers reset
+// it once it settles, and it is dropped at once, so the password it was given does not stay
+// behind.
 export function useInstallHostKey() {
   const changed = useHostsChanged();
   return useMutation({
-    mutationFn: async ({ id, password }: { id: string; password: string }) => {
+    mutationFn: async ({ password, ...to }: KeyTarget & { password: string }) => {
+      if ("draftId" in to) {
+        const { draftId, ...where } = to;
+        const res = await apiClient.v1["environment-host-drafts"][":id"]["install-key"].$post({
+          param: { id: draftId },
+          json: { password, ...where },
+        });
+        if (!res.ok) throw new Error(await errorOf(res));
+        return null;
+      }
       const res = await apiClient.v1["environment-hosts"][":id"]["install-key"].$post({
-        param: { id },
+        param: { id: to.hostId },
         json: { password },
       });
       if (!res.ok) throw new Error(await errorOf(res));
       return environmentHostSchema.parse(await res.json());
     },
-    onSuccess: changed,
+    onSuccess: (host) => (host ? changed() : undefined),
     gcTime: 0,
   });
 }

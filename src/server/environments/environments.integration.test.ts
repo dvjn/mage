@@ -300,6 +300,7 @@ describe("a host being added", () => {
     expect(draft).toEqual({
       id: expect.any(String),
       publicKey: expect.stringMatching(/^ssh-ed25519 public-/),
+      canInstallKey: true,
     });
     expect(await commit({ ...host("build"), draftId: draft.id })).toMatchObject({
       status: 502,
@@ -335,6 +336,61 @@ describe("a host being added", () => {
     // Taking another clears the expired.
     expect((await start()).body.id).not.toBe(draft.id);
     expect(await db.select().from(schema.environmentHostDraft)).toHaveLength(1);
+  });
+
+  it("has its key installed with a password, kept nowhere, then is added with the key", async () => {
+    const { start, commit, api, ada, signUp, fake, db } = await withDrafts();
+    fake.state.keyInstalled = false;
+    const draft = (await start()).body;
+    const where = { address: "box.internal", port: 22, login: "admin" };
+    const install = async (body: object, who: { cookie: string } = ada, id = draft.id) => {
+      const res = await api("POST", `/environment-host-drafts/${id}/install-key`, who.cookie, body);
+      return { status: res.status, text: await res.text() };
+    };
+
+    const refused = await install({ ...where, password: "wrong-password" });
+    expect(refused.status).toBe(502);
+    expect(JSON.parse(refused.text)).toEqual({
+      error: "The host refused the password",
+      field: "password",
+    });
+    expect(fake.state.installs).toEqual([]);
+
+    const alan = await signUp("Alan Turing", "alan@example.com");
+    expect((await install({ ...where, password: "right-password" }, alan)).status).toBe(404);
+    expect((await install({ ...where, password: "" })).status).toBe(400);
+    expect((await install({ password: "right-password" })).status).toBe(400);
+
+    const installed = await install({ ...where, password: "right-password" });
+    expect(installed.status).toBe(200);
+    expect(installed.text).not.toContain("right-password");
+    expect(fake.state.installs).toEqual([{ login: "admin", publicKey: draft.publicKey }]);
+    const added = await commit({ ...host("build"), draftId: draft.id });
+    expect(added.body).toMatchObject({ status: "ready", publicKey: draft.publicKey });
+    const [row] = await db.select().from(schema.environmentHost);
+    expect(JSON.stringify(row)).not.toContain("right-password");
+  });
+
+  it("is added there only at the host key presented when its key was installed", async () => {
+    const { start, commit, api, ada, fake, db } = await withDrafts();
+    fake.state.keyInstalled = false;
+    const draft = (await start()).body;
+    const where = { address: "box.internal", port: 22, login: "admin", password: "right-password" };
+    const path = `/environment-host-drafts/${draft.id}/install-key`;
+    expect((await api("POST", path, ada.cookie, where)).status).toBe(200);
+
+    fake.state.hostKey = "ssh-ed25519 AAAAother";
+    expect(await commit({ ...host("build"), draftId: draft.id })).toMatchObject({
+      status: 502,
+      body: { error: "The host key changed", field: "connection" },
+    });
+    expect(await db.select().from(schema.environmentHost)).toEqual([]);
+
+    // Elsewhere, the host key is taken on first contact as before.
+    const added = await commit({ ...host("build", "admin", 2222), draftId: draft.id });
+    expect(added.body).toMatchObject({ status: "ready" });
+    const [row] = await db.select().from(schema.environmentHost);
+    expect(row!.hostKey).toBe("ssh-ed25519 AAAAother");
   });
 });
 

@@ -98,8 +98,13 @@ export const hostFieldsSchema = z.object({
 export type HostFields = z.infer<typeof hostFieldsSchema>;
 
 // A host being added: the keypair Mage made for it, held for the person adding it, of which the
-// public key is shown to be authorized on the machine before the host is added.
-export const hostDraftSchema = z.object({ id: z.string(), publicKey: z.string() });
+// public key is shown to be authorized on the machine before the host is added, and whether that
+// may be done with the login user's password.
+export const hostDraftSchema = z.object({
+  id: z.string(),
+  publicKey: z.string(),
+  canInstallKey: z.boolean(),
+});
 
 export type HostDraft = z.infer<typeof hostDraftSchema>;
 
@@ -131,6 +136,13 @@ export const hostPasswordSchema = z.object({ password: z.string().min(1).max(102
 // Accepting a host's new host key: the fingerprint the person confirmed, which must still be the
 // one the host presented.
 export const hostKeyAcceptSchema = z.object({ fingerprint: z.string().min(1).max(200) });
+
+// The password with who signs in where, to install a draft's key on a machine not yet added.
+export const draftPasswordSchema = hostPasswordSchema.extend(
+  hostFieldsSchema.pick({ address: true, port: true, login: true }).shape,
+);
+
+export type DraftPassword = z.input<typeof draftPasswordSchema>;
 
 // One shell line that authorizes a public key for the user who runs it: ~/.ssh and its
 // authorized_keys made private when missing, and the key added once. Run by sh, whatever shell it

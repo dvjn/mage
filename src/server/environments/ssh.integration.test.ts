@@ -136,11 +136,11 @@ describe.skipIf(!process.env.TEST_SSH_URL)("the SSH adapter on a real sshd", () 
       });
     });
 
-    test("a user that logs in with a key only refuses the password", async () => {
+    test("a user that logs in with a key only is told to add the key by hand", async () => {
       const { publicKey } = keyless();
       expect(await ssh.installKey(testHost(), publicKey, TEST_SSH_PASSWORD)).toEqual({
         ok: false,
-        error: "The host refused the password",
+        error: "The host doesn't accept passwords; add the key manually",
       });
     });
 
