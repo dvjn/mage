@@ -168,6 +168,58 @@ describe("the agent", () => {
     await worker.idle();
     expect(await told(events)).toEqual([[75, false]]);
   });
+
+  // The hints given in the thread, with the tokens each was counted at.
+  async function hints(events: () => Promise<{ type: string; data: unknown }[]>) {
+    return (await events())
+      .filter((event) => event.type === "notice")
+      .map((event) => event.data as { wake?: boolean; context?: { hint?: string; used: number } })
+      .filter((data) => data.context?.hint)
+      .map((data) => [data.context!.hint, data.context!.used, data.wake]);
+  }
+
+  it("is given a subagent hint with the level notice of the step that passed it, at its count", async () => {
+    const { ada, model, worker, post, events } = await windowed();
+    await post(ada, "Look around");
+    const call = await model.next();
+    call.startStep();
+    for (let i = 0; i < 8; i++) call.toolCall(`call-${i}`, "thread.info", {});
+    call.endStep({ inputTokens: 99_000, outputTokens: 1000 });
+    call.end();
+    const next = await model.next();
+    const read = next.texts.at(-1);
+    expect(read).toContain("Context 50% used: 100k of 200k");
+    expect(read).toContain(
+      "8 read-only calls in a row. Hand the reading still to do to a subagent",
+    );
+    next.reply("Done.");
+    await worker.idle();
+    expect(await hints(events)).toEqual([["subagent", 100_000, false]]);
+  });
+
+  it("is given a checkpoint hint after as many calls in its run, counted across its steps", async () => {
+    const { ada, model, worker, post, events } = await windowed();
+    await post(ada, "Rename it often");
+    const step = async (calls: number, input: number) => {
+      const call = await model.next();
+      call.startStep();
+      for (let i = 0; i < calls; i++) {
+        call.toolCall(`call-${input}-${i}`, "thread.rename", { title: `T${i}` });
+      }
+      call.endStep({ inputTokens: input, outputTokens: 1000 });
+      call.end();
+    };
+    await step(12, 99_000);
+    await step(7, 110_000);
+    await step(1, 120_000);
+    const next = await model.next();
+    expect(next.texts.at(-1)).toContain(
+      "20 tool calls since the last checkpoint. Note what is done and what is left",
+    );
+    next.reply("Done.");
+    await worker.idle();
+    expect(await hints(events)).toEqual([["checkpoint", 121_000, false]]);
+  });
 });
 
 describe("a thread too long for its model", () => {

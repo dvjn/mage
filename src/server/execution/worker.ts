@@ -32,6 +32,7 @@ import {
 } from "@opentelemetry/api";
 import { addUsage } from "@/shared/usage.ts";
 import type { FilePart } from "@/shared/files.ts";
+import { START_SUBAGENT } from "@/shared/subagents.ts";
 import { ulid } from "ulid";
 
 import type { AfterCommit, Sync, Transact } from "@/server/sync/sync.ts";
@@ -70,7 +71,7 @@ import {
   type ThreadRequest,
   wholeWhereRead,
 } from "./compaction.ts";
-import { thresholdKey, thresholdNotice } from "./context-advisor.ts";
+import { hintKey, hintNotice, thresholdKey, thresholdNotice } from "./context-advisor.ts";
 import {
   contextOf,
   type Guidance,
@@ -354,6 +355,13 @@ function namedFor(message: ModelMessage, toModel: (id: string) => string): Model
 interface Live {
   now: SpaceTools;
   offered: AnyToolSpec[];
+}
+
+// The calls a step asked for, by tool id, and what a hint is counted with of them.
+interface Hinting {
+  asked: string[];
+  readOnly: (toolId: string) => boolean;
+  subagents: boolean;
 }
 
 // What a run step reads of its thread at its start: the view it keeps, the tools it turned on.
@@ -648,12 +656,14 @@ export function createRunWorker(options: RunWorkerOptions) {
 
     // Appends the open reply's completion, if any, and drops its pieces, inside a write that
     // follows `settled`. One the model ended is completed, whatever stopped the run since. A step
-    // that `compacts` is told no level of the context it used, which the compaction ends.
+    // that `compacts` is told no level of the context it used, which the compaction ends; one
+    // that asked for calls may be given a hint with it, by what `hinting` says of them.
     async function close(
       append: Append,
       given: ReplyStatus,
       stepUsage?: ModelUsage,
       compacts = false,
+      hinting?: Hinting,
     ) {
       clearTimeout(timer);
       timer = undefined;
@@ -690,20 +700,34 @@ export function createRunWorker(options: RunWorkerOptions) {
       }
       if (before) {
         const used = usage!.inputTokens + usage!.outputTokens;
-        await tellContext(before, { used, window: window! });
+        await tellContext(before, { used, window: window! }, hinting);
       }
     }
 
     // Tells the agent, quietly and in the write under way, of a level of its context it passed
-    // with the step that used `now`.
-    async function tellContext(before: Transcript, now: { used: number; window: number }) {
+    // with the step that used `now`, and gives it a hint due by that step's count.
+    async function tellContext(
+      before: Transcript,
+      now: { used: number; window: number },
+      hinting?: Hinting,
+    ) {
       const notice = thresholdNotice(run.threadId, before.context, now);
-      if (!notice) return;
-      const compactedAt = latestCompaction(before.rows)?.seq ?? 0;
+      if (notice) {
+        const compactedAt = latestCompaction(before.rows)?.seq ?? 0;
+        await queue.enqueue(
+          run.threadId,
+          { kind: "notice", notice },
+          { branchId: run.branchId, key: thresholdKey(run.branchId, compactedAt, notice) },
+        );
+      }
+      if (!hinting) return;
+      const noticed = notice?.context?.level ?? before.context?.noticed ?? 0;
+      const hint = hintNotice(run.threadId, before.rows, run.id, { ...hinting, noticed, ...now });
+      if (!hint) return;
       await queue.enqueue(
         run.threadId,
-        { kind: "notice", notice },
-        { branchId: run.branchId, key: thresholdKey(run.branchId, compactedAt, notice) },
+        { kind: "notice", notice: hint },
+        { branchId: run.branchId, key: hintKey(run.id, before.rows) },
       );
     }
 
@@ -773,9 +797,11 @@ export function createRunWorker(options: RunWorkerOptions) {
         reply.given = [];
         reply.files.push(...((await options.files?.keep(given)) ?? []));
       },
-      async complete(usage: ModelUsage, compacts: boolean) {
+      async complete(usage: ModelUsage, compacts: boolean, hinting?: Hinting) {
         await settled();
-        await write(lease, run, async (append) => close(append, "completed", usage, compacts));
+        await write(lease, run, async (append) =>
+          close(append, "completed", usage, compacts, hinting),
+        );
       },
       // Notes that the model ended the reply's step with no calls, leaving its completion to
       // the next write that needs it.
@@ -904,6 +930,20 @@ export function createRunWorker(options: RunWorkerOptions) {
     ctx.titles ??= await tools.namesNow(ctx.space, (await ctx.live()).now);
     const { deferral, titles, names } = ctx;
     return { ...callContext(ctx), left: deferral.left, titles, names };
+  }
+
+  // What a step's hint is counted with: the tools it asked for, which of them only read, and
+  // whether the agent may start a subagent.
+  async function hinting(ctx: RunContext, asked: readonly ModelToolCall[]): Promise<Hinting> {
+    const { now, offered } = await ctx.live();
+    const readOnly = new Set(
+      now.every.filter((spec) => spec.annotations?.readOnlyHint === true).map((spec) => spec.name),
+    );
+    return {
+      asked: asked.map((call) => call.toolId),
+      readOnly: (toolId) => readOnly.has(toolId),
+      subagents: offered.some((spec) => spec.name === START_SUBAGENT),
+    };
   }
 
   // The run as its calls are made and run for it, held under its lease.
@@ -1237,6 +1277,7 @@ export function createRunWorker(options: RunWorkerOptions) {
               await reply.complete(
                 event.usage,
                 asked.some((call) => call.toolId === COMPACT_TOOL),
+                await hinting(ctx, asked),
               );
             } else reply.end(event.usage);
             break;

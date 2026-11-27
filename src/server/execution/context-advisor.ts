@@ -1,11 +1,11 @@
 // How full a thread's model context is, as people see it and as its agent is told: the tokens
-// left, the share used and how near the end that is; and a quiet notice each time the share used
-// passes another level, once each between compactions.
+// left, the share used and how near the end that is; a quiet notice each time the share used
+// passes another level, once each between compactions; and, past the first, hints for long runs.
 
 import type { Notice } from "@/server/queue/notices.ts";
 import { tokensLabel } from "@/shared/tokens.ts";
 import type { ThreadContext } from "@/shared/threads/rows.ts";
-import { CONTEXT_LEVELS, type ContextUse } from "@/shared/transcript.ts";
+import { CONTEXT_LEVELS, type ContextUse, type TranscriptRow } from "@/shared/transcript.ts";
 
 // The share used from which the context shows as nearly full, and as about to be.
 const WARNING_PERCENT = 75;
@@ -84,4 +84,75 @@ export function thresholdNotice(
 // The key a context notice is made once by in a branch: its level, again after each compaction.
 export function thresholdKey(branchId: string, compactedAt: number, notice: Notice) {
   return `context:${branchId}:${compactedAt}:${notice.context?.level ?? 0}`;
+}
+
+// How many calls since the last hint or compaction earn a checkpoint hint, and how many reads in a
+// row a subagent hint.
+export const CHECKPOINT_CALLS = 20;
+export const SUBAGENT_READS = 8;
+
+// The hint a long run is given with the step that used `used`, once its context passed the first
+// level, `noticed` counting a level that very step passed: hand the reading still to do to a
+// subagent after many reads in a row, where it may start one; else note a checkpoint after many
+// calls. Counted from the run's calls in the transcript since its last hint or the last
+// compaction, then the calls the step just `asked` for, so the hint goes out with the step's level
+// notice and the same count. It says how many calls it counted: a model asking for many at once
+// reads it after all of them ran, and loses count of what it read. A run resumed after a decision
+// counts the same. Null when none is due.
+export function hintNotice(
+  threadId: string,
+  rows: readonly TranscriptRow[],
+  runId: string,
+  opts: {
+    asked: readonly string[];
+    noticed: number;
+    readOnly: (toolId: string) => boolean;
+    subagents: boolean;
+    used: number;
+    window: number;
+  },
+): Notice | null {
+  if (opts.noticed < CONTEXT_LEVELS[0]) return null;
+  const since =
+    rows.findLastIndex(
+      (row) =>
+        row.kind === "compaction" ||
+        (row.kind === "notice" && row.type === "context" && !!row.context?.hint),
+    ) + 1;
+  const calls = [
+    ...rows
+      .slice(since)
+      .flatMap((row) =>
+        row.kind === "tool" && row.runId === runId && !row.within && !row.background
+          ? [row.toolId]
+          : [],
+      ),
+    ...opts.asked,
+  ];
+  let streak = 0;
+  while (streak < calls.length && opts.readOnly(calls[calls.length - 1 - streak]!)) streak += 1;
+  const { used, window } = opts;
+  if (opts.subagents && streak >= SUBAGENT_READS) {
+    return contextNotice(
+      threadId,
+      `${streak} read-only calls in a row. Hand the reading still to do to a subagent, not what these ${streak} read, and keep its findings, not its reading.`,
+      { hint: "subagent", used, window },
+    );
+  }
+  if (calls.length >= CHECKPOINT_CALLS) {
+    return contextNotice(
+      threadId,
+      `${calls.length} tool calls since the last checkpoint. Note what is done and what is left; compact if this is a natural break.`,
+      { hint: "checkpoint", used, window },
+    );
+  }
+  return null;
+}
+
+// The key a hint is made once by in a run: how many it was given before.
+export function hintKey(runId: string, rows: readonly TranscriptRow[]) {
+  const given = rows.filter(
+    (row) => row.kind === "notice" && row.type === "context" && !!row.context?.hint,
+  ).length;
+  return `context:hint:${runId}:${given}`;
 }
