@@ -605,7 +605,7 @@ test("tools have their own settings page in the org and in a space", async ({ pa
     "General",
     "Tools and MCPs",
     "Skills",
-    "Hosts",
+    "Environments",
     "Workspaces",
     "Memory",
   ]);
