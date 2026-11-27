@@ -37,13 +37,21 @@ test("an owner tries adding a host, and checks, installs and removes a saved one
   const dialog = page.getByRole("dialog", { name: "Add environment" });
   const add = dialog.getByRole("button", { name: "Add environment" });
   await expect(dialog.getByRole("textbox", { name: "Public key" })).toHaveValue(
-    /authorized_keys.*'ssh-ed25519 /,
+    /^ssh-ed25519 \S+ mage$/,
   );
-  // Adding waits for the user, host and name.
+  await expect(dialog.getByRole("textbox", { name: "Public key" })).toHaveAccessibleDescription(
+    "Add to ~/.ssh/authorized_keys on the machine",
+  );
+  await expect(dialog.getByRole("button", { name: "Copy public key" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Copy command" })).toBeVisible();
+  // Adding waits for the user, host and name; installing the key, for the user and host.
   await expect(add).toBeDisabled();
+  const withPassword = dialog.getByRole("button", { name: "Add using password" });
+  await expect(withPassword).toBeDisabled();
   await dialog.getByLabel("User").fill("admin");
   await dialog.getByLabel("Host", { exact: true }).fill("127.0.0.1");
   await expect(add).toBeDisabled();
+  await expect(withPassword).toBeEnabled();
   await dialog.getByLabel("Name").fill("build");
   // Nothing listens there: the error stands under the row, at the host and port.
   await dialog.getByLabel("Port").fill("1");
@@ -53,6 +61,18 @@ test("an owner tries adding a host, and checks, installs and removes a saved one
   );
   await expect(dialog.getByLabel("Port")).toHaveAttribute("aria-invalid", "true");
   await expect(dialog.getByLabel("Host", { exact: true })).toBeFocused();
+  // The key may be installed with the password instead, in the same dialog, which goes to the
+  // same machine; a refused password is cleared.
+  await withPassword.click();
+  const password = page.getByRole("dialog", { name: "Add using password" });
+  const field = password.getByLabel("Password for admin on 127.0.0.1");
+  await expect(field).toBeFocused();
+  await field.fill("secret");
+  await password.getByRole("button", { name: "Install key" }).click();
+  await expect(field).toHaveAccessibleDescription(/unreachable/);
+  await expect(field).toHaveValue("");
+  await password.getByRole("button", { name: "Back" }).click();
+  await expect(dialog.getByLabel("Name")).toHaveValue("build");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   // Nothing is saved before the check passes.
   await expect(page.getByText("No environments")).toBeVisible();

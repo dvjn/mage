@@ -1,17 +1,13 @@
-// Copies a value to the clipboard, showing a check for two seconds after; and the field that holds
-// a link or a command with it.
+// Copies a value to the clipboard, showing a check for two seconds after, as an icon or a labelled
+// button, disabled while there is nothing to copy; and the field that holds a link, a key or a command with it.
 
+import { cn } from "cn";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { WithTooltip } from "@/web/components/with-tooltip";
 import { Button } from "@/web/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupTextarea,
-} from "@/web/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/web/components/ui/input-group";
 
 export function CopyButton({
   value,
@@ -19,6 +15,7 @@ export function CopyButton({
   size = "icon-xs",
   icon = <CopyIcon />,
   className,
+  children,
 }: {
   value: string;
   label?: string;
@@ -26,16 +23,17 @@ export function CopyButton({
   // What the button shows until it has copied.
   icon?: ReactNode;
   className?: string;
+  // Its label, shown beside the icon on an outline button; none for an icon alone.
+  children?: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
   return (
     <WithTooltip label={copied ? "Copied" : label}>
       <Button
         type="button"
-        size={size}
-        variant="ghost"
-        aria-label={label}
+        {...(children ? { variant: "outline" } : { size, variant: "ghost", "aria-label": label })}
         className={className}
+        disabled={!value}
         onClick={() => {
           void navigator.clipboard.writeText(value).then(() => {
             setCopied(true);
@@ -44,13 +42,14 @@ export function CopyButton({
         }}
       >
         {copied ? <CheckIcon /> : icon}
+        {children}
       </Button>
     </WithTooltip>
   );
 }
 
-// A read-only field holding a link, or a command shown whole in lines, selected on focus, with a
-// button that copies it. A secret shown once says so.
+// A read-only field on one line holding a link, or a key or command in a monospace font, cut with
+// an ellipsis, selected on focus, with a button that copies it. A secret shown once says so.
 export function CopyField({
   value,
   label,
@@ -68,7 +67,7 @@ export function CopyField({
   copyLabel?: string;
   // The link cannot be seen again.
   once?: boolean;
-  // A command, wrapped in full in a monospace font.
+  // A key or command, in a monospace font.
   code?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
@@ -84,16 +83,12 @@ export function CopyField({
   return (
     <>
       <InputGroup>
-        {code ? (
-          <InputGroupTextarea
-            {...field}
-            readOnly
-            className="min-h-0 font-mono text-xs break-all md:text-xs"
-          />
-        ) : (
-          <InputGroupInput {...field} readOnly className="text-ellipsis" />
-        )}
-        <InputGroupAddon align="inline-end" {...(code && { className: "self-start" })}>
+        <InputGroupInput
+          {...field}
+          readOnly
+          className={cn("text-ellipsis", code && "font-mono text-xs md:text-xs")}
+        />
+        <InputGroupAddon align="inline-end">
           <CopyButton label={copyLabel} value={value} />
         </InputGroupAddon>
       </InputGroup>

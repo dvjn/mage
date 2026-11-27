@@ -1,11 +1,12 @@
-// Adding a host in one form: who signs in where, the command that authorizes the key made for it,
-// its name and description, and where its workspaces go. Adding logs in there first; until that
-// works nothing is kept, and what failed is marked at its field. Once added, the dialog sums up
-// the host. Given a host, the same form edits it: where it is stays as it was added, shown read
-// only, and its name and description change.
+// Adding a host in one form: who signs in where, the key made for it with the command that
+// authorizes it, its name and description, and where its workspaces go. The key may instead be
+// installed with the login user's password, shown as installed until who signs in where changes.
+// Adding logs in there first; until that works nothing is kept, and what failed is marked at its
+// field. Once added, the dialog sums up the host. Given a host, the same form edits it: where it
+// is stays as it was added, shown read only, and its name and description change.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2Icon } from "lucide-react";
+import { CheckCircle2Icon, KeyRoundIcon, TerminalIcon } from "lucide-react";
 import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
 
 import {
@@ -17,7 +18,7 @@ import {
   hostFieldsSchema,
 } from "@/shared/environments.ts";
 import { ApiError } from "@/web/api/api-errors";
-import { CopyField } from "@/web/components/copy-button";
+import { CopyButton, CopyField } from "@/web/components/copy-button";
 import { ResponsiveDialog, ResponsiveDialogContent } from "@/web/components/responsive-dialog";
 import { PendingButton } from "@/web/components/step-dialog";
 import { Button } from "@/web/components/ui/button";
@@ -31,6 +32,7 @@ import {
 } from "@/web/components/ui/field";
 import { Input } from "@/web/components/ui/input";
 import { Textarea } from "@/web/components/ui/textarea";
+import { HostPasswordForm } from "@/web/environments/host-password-dialog";
 import { useAddHost, useUpdateHost } from "@/web/environments/mutations";
 import { hostDraftQuery } from "@/web/environments/queries";
 import { useIsMobile } from "@/web/hooks/use-mobile";
@@ -124,6 +126,9 @@ export function HostDialog({
   const [folder, setFolder] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [added, setAdded] = useState<EnvironmentHost | null>(null);
+  const [withPassword, setWithPassword] = useState(false);
+  // The draft whose key was installed with the password, for who signs in where now.
+  const [installedFor, setInstalledFor] = useState<string | null>(null);
   // The host is read as it is each time the dialog opens.
   const [shown, setShown] = useState(false);
   if (open !== shown) {
@@ -139,6 +144,9 @@ export function HostDialog({
   }
   const user = login.trim();
   const busy = add.isPending || update.isPending;
+  const draftId = draft.data?.id ?? null;
+  // A new key, once the one installed expired, is not installed.
+  const installed = installedFor !== null && installedFor === draftId;
   const whereError = WHERE.map((key) => errors[key]).find(Boolean);
   const whereErrorId = `${id}-where-error`;
 
@@ -153,6 +161,8 @@ export function HostDialog({
     setFolder("");
     setErrors({});
     setAdded(null);
+    setWithPassword(false);
+    setInstalledFor(null);
     add.reset();
     update.reset();
   }
@@ -171,6 +181,7 @@ export function HostDialog({
   function edit(key: FieldKey, set: (value: string) => void) {
     return (value: string) => {
       set(value);
+      if (WHERE.includes(key)) setInstalledFor(null);
       setErrors((errors) => {
         const next = { ...errors, [key]: undefined };
         if (WHERE.includes(key)) Object.assign(next, { connection: undefined, key: undefined });
@@ -185,14 +196,16 @@ export function HostDialog({
     if (!field || !(field in FOCUS)) return toast(error.message);
     setErrors({ [field]: error.message });
     focus(FOCUS[field]);
-    // The key is gone: a new one is shown, to authorize instead.
-    if (field === "key") void draft.refetch();
+    // The key is gone, or did not log in after all: a new one is shown, to authorize instead, and
+    // it may be installed again.
+    if (field === "key") {
+      setInstalledFor(null);
+      void draft.refetch();
+    }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if ((!editing && !draft.data) || busy) return;
-    const input = {
+  function inputOf() {
+    return {
       name,
       address,
       port: Number(port),
@@ -200,18 +213,23 @@ export function HostDialog({
       description,
       workspaceFolder: folder.trim() || DEFAULT_WORKSPACE_FOLDER,
     };
+  }
+
+  // The form as sent, once every field holds by the server's rules; otherwise the first wrong one
+  // is focused.
+  function checked() {
+    const input = inputOf();
     const found = fieldErrorsOf(input);
     setErrors(found);
     const first = FIELDS.find((key) => found[key]);
-    if (first) return focus(first);
-    if (host) {
-      return update.mutate(
-        { id: host.id, name, description },
-        { onSuccess: close, onError: refused },
-      );
-    }
+    if (!first) return input;
+    focus(first);
+    return null;
+  }
+
+  function addHost(input: HostFields, draftId: string) {
     add.mutate(
-      { ...input, draftId: draft.data!.id },
+      { ...input, draftId },
       {
         onSuccess: (host) => {
           setAdded(host);
@@ -221,6 +239,24 @@ export function HostDialog({
       },
     );
   }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if ((!editing && !draft.data) || busy) return;
+    const input = checked();
+    if (!input) return;
+    if (host) {
+      return update.mutate(
+        { id: host.id, name, description },
+        { onSuccess: close, onError: refused },
+      );
+    }
+    if (draft.data) addHost(input, draft.data.id);
+  }
+
+  // The password is asked for once who signs in where holds by the server's rules.
+  const whereErrors = fieldErrorsOf(inputOf());
+  const canUsePassword = !whereErrors.login && !whereErrors.address && !whereErrors.port;
 
   const where = (key: "login" | "address" | "port") =>
     invalid(whereErrorId, errors[key] ?? (key !== "login" ? errors.connection : undefined));
@@ -261,6 +297,33 @@ export function HostDialog({
               <DialogClose render={<Button type="button" />}>Done</DialogClose>
             </DialogFooter>
           </>
+        ) : withPassword && draftId ? (
+          <HostPasswordForm
+            title="Add using password"
+            login={user}
+            address={address.trim()}
+            target={{
+              draftId,
+              address: address.trim(),
+              port: Number(port),
+              login: user,
+            }}
+            back={(pending) => (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => setWithPassword(false)}
+              >
+                Back
+              </Button>
+            )}
+            onInstalled={() => {
+              setWithPassword(false);
+              setInstalledFor(draftId);
+              focus("name");
+            }}
+          />
         ) : (
           <form className="contents" onSubmit={submit} noValidate>
             <DialogHeader>
@@ -318,20 +381,49 @@ export function HostDialog({
                     id={`${id}-key`}
                     label="Public key"
                     code
-                    value={draft.data ? authorizeCommand(draft.data.publicKey) : ""}
-                    copyLabel="Copy command"
+                    value={draft.data?.publicKey ?? ""}
+                    copyLabel="Copy public key"
                     {...(errors.key && { "aria-invalid": true })}
                     aria-describedby={errors.key ? `${id}-key-error` : `${id}-key-hint`}
                   />
-                  {!errors.key && (
+                  {!errors.key && installed && (
+                    <FieldDescription
+                      id={`${id}-key-hint`}
+                      className="flex items-center gap-1.5 text-success"
+                    >
+                      <CheckCircle2Icon aria-hidden className="size-3.5" />
+                      Key installed
+                    </FieldDescription>
+                  )}
+                  {!errors.key && !installed && (
                     <FieldDescription id={`${id}-key-hint`}>
-                      Run on the machine as{" "}
-                      {user ? <code className="font-mono text-xs">{user}</code> : "that user"}
+                      Add to <code className="font-mono text-xs">~/.ssh/authorized_keys</code> on
+                      the machine
                     </FieldDescription>
                   )}
                   <FieldError id={`${id}-key-error`}>
                     {errors.key ?? draft.error?.message}
                   </FieldError>
+                  <div className="flex flex-wrap gap-2">
+                    <CopyButton
+                      label="Copy command"
+                      value={draft.data ? authorizeCommand(draft.data.publicKey) : ""}
+                      icon={<TerminalIcon />}
+                    >
+                      Copy command
+                    </CopyButton>
+                    {draft.data?.canInstallKey && !installed && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy || !canUsePassword}
+                        onClick={() => setWithPassword(true)}
+                      >
+                        <KeyRoundIcon />
+                        Add using password
+                      </Button>
+                    )}
+                  </div>
                 </Field>
               )}
               <TextField
