@@ -18,6 +18,7 @@ import type { McpServers } from "@/server/mcp/service.ts";
 import { createClaudeOAuth } from "@/server/models/hosts/anthropic-claude.ts";
 import { createCodexOAuth } from "@/server/models/hosts/openai-codex.ts";
 import { createAuth, createIdentity } from "@/server/orgs/auth.ts";
+import { createDirectory } from "@/server/orgs/directory-store.ts";
 import type { Groups } from "@/server/orgs/groups.ts";
 import type { Orgs } from "@/server/orgs/service.ts";
 import * as schema from "@/server/schema.ts";
@@ -132,6 +133,7 @@ function setup() {
     attempts: createOAuthAttempts({ db, cipher }),
     instanceId: "test",
     transact: async (work) => work(),
+    orgs: createDirectory(db, auth),
   });
   const app = createApp({
     handleAuth: auth.handler,
@@ -254,6 +256,7 @@ function setup() {
       attempts: createOAuthAttempts({ db, cipher }),
       instanceId: "elsewhere",
       transact: async (work) => work(),
+      orgs: createDirectory(db, auth),
     }),
     signUp,
     api,

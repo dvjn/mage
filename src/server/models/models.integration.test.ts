@@ -272,6 +272,7 @@ function setup(usage?: ModelUsage, shared?: ReturnType<typeof openStoreDatabase>
     }),
     instanceId: "test",
     transact: async (work) => work(),
+    orgs: { org: async () => null },
   });
   const models = createModels({
     connections: connectionStore,

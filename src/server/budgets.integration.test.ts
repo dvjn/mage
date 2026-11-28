@@ -67,7 +67,7 @@ const GROWS: Record<string, { counts: [number, number]; why: string }> = {
     why: "each space reads its org, its creator and its model choices on its own",
   },
   "connections list": {
-    counts: [10, 26],
+    counts: [8, 24],
     why: "each connection finds itself and its credential again, for its proxy and its hints",
   },
   "models list": {

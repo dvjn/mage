@@ -1,8 +1,9 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import { validator } from "hono/validator";
 
 import { type ApiEnv, signedIn, jsonBody } from "@/server/http.ts";
-import type { Identity, Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/orgs/identity.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import {
   type AttemptSummary,
@@ -138,12 +139,18 @@ function requireAdmin(principal: Principal) {
   }
 }
 
-export function modelRoutes(options: {
-  identity: Identity;
-  connections: Connections;
-  models: Models;
-}) {
-  const { identity, connections, models } = options;
+export function modelRoutes(options: { connections: Connections; models: Models }) {
+  const { connections, models } = options;
+
+  // The connections service's policy, held before a body is read.
+  const manages = createMiddleware<ApiEnv>(async (c, next) => {
+    connections.requireManager(signedIn(c.var.principal));
+    await next();
+  });
+  const signsIn = createMiddleware<ApiEnv>(async (c, next) => {
+    await connections.requireSignIns(signedIn(c.var.principal));
+    await next();
+  });
 
   // A connection as the API shows it, with its proxy and the ends of its secrets.
   async function shown(owner: Principal, connection: Connection) {
@@ -154,169 +161,142 @@ export function modelRoutes(options: {
     );
   }
 
-  return (
-    new Hono<ApiEnv>()
-      .get("/v1/models", refreshQuery, async (c) => {
-        const { orgId } = signedIn(c.var.principal);
-        const list = await models.resolveModels(orgId, c.req.valid("query"));
-        return c.json(list satisfies ModelListSummary, 200);
-      })
-      .get("/v1/settings/default-model", async (c) => {
-        const ref = await models.defaultModel(signedIn(c.var.principal).orgId);
-        return c.json({ ref } satisfies DefaultModel, 200);
-      })
-      .put("/v1/settings/default-model", setDefaultModel, async (c) => {
-        const principal = signedIn(c.var.principal);
-        requireAdmin(principal);
-        const { ref } = c.req.valid("json");
-        await models.setDefaultModel(principal.orgId, ref);
-        return c.json({ ref } satisfies DefaultModel, 200);
-      })
-      .get("/v1/settings/default-effort", async (c) => {
-        const effort = await models.defaultEffort(signedIn(c.var.principal).orgId);
-        return c.json({ effort } satisfies DefaultEffort, 200);
-      })
-      .put("/v1/settings/default-effort", setDefaultEffort, async (c) => {
-        const principal = signedIn(c.var.principal);
-        requireAdmin(principal);
-        const { effort } = c.req.valid("json");
-        await models.setDefaultEffort(principal.orgId, effort);
-        return c.json({ effort } satisfies DefaultEffort, 200);
-      })
-      .get("/v1/settings/title-model", async (c) => {
-        const { orgId } = signedIn(c.var.principal);
-        const ref = await models.chosenTitleModel(orgId);
-        const automatic = await models.automaticTitleModel(orgId);
-        return c.json({ ref, automatic } satisfies TitleModel, 200);
-      })
-      .put("/v1/settings/title-model", setTitleModel, async (c) => {
-        const principal = signedIn(c.var.principal);
-        requireAdmin(principal);
-        const { ref } = c.req.valid("json");
-        await models.setTitleModel(principal.orgId, ref);
-        const automatic = await models.automaticTitleModel(principal.orgId);
-        return c.json({ ref, automatic } satisfies TitleModel, 200);
-      })
-      // Everyone in an org sees its connections; only its owners change them, and a team org
-      // connects with no subscription sign-ins.
-      .use("/v1/connections/*", async (c, next) => {
-        const { org, role } = await identity.profile(signedIn(c.var.principal));
-        const reading =
-          c.req.method === "GET" && /^\/api\/v1\/connections(\/[^/]+\/models)?$/.test(c.req.path);
-        if (!reading && role !== "owner") {
-          return c.json(
-            { error: "Only the organization's owners can manage model providers" },
-            403,
-          );
-        }
-        if (org.kind === "team" && /^\/api\/v1\/connections\/(codex|claude)\//.test(c.req.path)) {
-          return c.json(
-            {
-              error: "Subscription sign-ins are for personal organizations; add an API key instead",
-            },
-            403,
-          );
-        }
-        await next();
-      })
-      .get("/v1/connections", async (c) => {
-        const owner = signedIn(c.var.principal);
-        const list = await connections.list(owner);
-        return c.json(
-          await Promise.all(list.map(async (connection) => shown(owner, connection))),
-          200,
-        );
-      })
-      .patch("/v1/connections/:id/proxy", proxyInput, async (c) => {
-        const owner = signedIn(c.var.principal);
-        const id = c.req.param("id");
-        await connections.setProxy(owner, id, c.req.valid("json"));
-        await models.invalidate(id);
-        const connection = (await connections.list(owner)).find((found) => found.id === id);
-        if (!connection) throw new ServiceError(404, "Connection not found");
-        return c.json(await shown(owner, connection), 200);
-      })
-      .post("/v1/connections", connectionInput, async (c) => {
-        const owner = signedIn(c.var.principal);
-        const { host, method: methodId, label, values, proxy } = c.req.valid("json");
-        const split = splitValues(host, methodId, values);
-        if (!split.ok) return c.json({ error: split.error }, 400);
-        const { method, settings, secrets } = split;
-        if (method.authKind === "oauth") return c.json({ error: "Sign in instead" }, 400);
-        const connection = await models.add(owner, {
-          host,
-          authKind: method.authKind,
-          label,
-          settings,
-          secrets,
-          proxy,
-        });
-        return c.json(await shown(owner, connection), 200);
-      })
-      .patch("/v1/connections/:id", connectionChange, async (c) => {
-        const owner = signedIn(c.var.principal);
-        const id = c.req.param("id");
-        const { method: methodId, label, values } = c.req.valid("json");
-        const { connection, values: merged } = await connections.editValues(owner, id, values);
-        const current = methodOf(connection.host, connection.settings.method, connection.authKind);
-        const split = splitValues(connection.host, methodId ?? current?.id ?? "", merged);
-        if (!split.ok) return c.json({ error: split.error }, 400);
-        const { method, settings, secrets } = split;
-        if (method.authKind === "oauth") return c.json({ error: "Sign in instead" }, 400);
-        const changed = await models.edit(owner, id, {
-          authKind: method.authKind,
-          label: label === undefined ? connection.label : label,
-          settings,
-          secrets,
-        });
-        return c.json(await shown(owner, changed), 200);
-      })
-      .get("/v1/connections/:id/models", refreshQuery, async (c) => {
-        const { orgId } = signedIn(c.var.principal);
-        const list = await models.connectionModels(orgId, c.req.param("id"), c.req.valid("query"));
-        return c.json(connectionModelsBody(list), 200);
-      })
-      .patch("/v1/connections/:id/models", connectionModelsChange, async (c) => {
-        const { orgId } = signedIn(c.var.principal);
-        const result = await models.setConnectionModels(
-          orgId,
-          c.req.param("id"),
-          c.req.valid("json"),
-        );
-        return c.json(connectionModelsBody(result), 200);
-      })
-      .post("/v1/connections/codex/device", async (c) => {
-        return c.json(await connections.startDevice("codex", signedIn(c.var.principal)), 200);
-      })
-      .get("/v1/connections/codex/attempts/:id", async (c) => {
-        const owner = signedIn(c.var.principal);
-        return c.json(
-          attemptSummary(await connections.attempt("codex", owner, c.req.param("id"))),
-          200,
-        );
-      })
-      .post("/v1/connections/codex/attempts/:id/cancel", async (c) => {
-        await connections.cancel("codex", signedIn(c.var.principal), c.req.param("id"));
-        return c.json({ ok: true }, 200);
-      })
-      .post("/v1/connections/claude/authorization", async (c) => {
-        return c.json(
-          await connections.startAuthorization("claude", signedIn(c.var.principal)),
-          200,
-        );
-      })
-      .post("/v1/connections/claude/attempts/:id/code", pastedCode, async (c) => {
-        const connection = await connections.finishAuthorization(
-          "claude",
-          signedIn(c.var.principal),
-          c.req.param("id"),
-          c.req.valid("json").code,
-        );
-        return c.json(summary(connection), 200);
-      })
-      .delete("/v1/connections/:id", async (c) => {
-        await connections.remove(signedIn(c.var.principal), c.req.param("id"));
-        return c.json({ ok: true }, 200);
-      })
-  );
+  return new Hono<ApiEnv>()
+    .get("/v1/models", refreshQuery, async (c) => {
+      const { orgId } = signedIn(c.var.principal);
+      const list = await models.resolveModels(orgId, c.req.valid("query"));
+      return c.json(list satisfies ModelListSummary, 200);
+    })
+    .get("/v1/settings/default-model", async (c) => {
+      const ref = await models.defaultModel(signedIn(c.var.principal).orgId);
+      return c.json({ ref } satisfies DefaultModel, 200);
+    })
+    .put("/v1/settings/default-model", setDefaultModel, async (c) => {
+      const principal = signedIn(c.var.principal);
+      requireAdmin(principal);
+      const { ref } = c.req.valid("json");
+      await models.setDefaultModel(principal.orgId, ref);
+      return c.json({ ref } satisfies DefaultModel, 200);
+    })
+    .get("/v1/settings/default-effort", async (c) => {
+      const effort = await models.defaultEffort(signedIn(c.var.principal).orgId);
+      return c.json({ effort } satisfies DefaultEffort, 200);
+    })
+    .put("/v1/settings/default-effort", setDefaultEffort, async (c) => {
+      const principal = signedIn(c.var.principal);
+      requireAdmin(principal);
+      const { effort } = c.req.valid("json");
+      await models.setDefaultEffort(principal.orgId, effort);
+      return c.json({ effort } satisfies DefaultEffort, 200);
+    })
+    .get("/v1/settings/title-model", async (c) => {
+      const { orgId } = signedIn(c.var.principal);
+      const ref = await models.chosenTitleModel(orgId);
+      const automatic = await models.automaticTitleModel(orgId);
+      return c.json({ ref, automatic } satisfies TitleModel, 200);
+    })
+    .put("/v1/settings/title-model", setTitleModel, async (c) => {
+      const principal = signedIn(c.var.principal);
+      requireAdmin(principal);
+      const { ref } = c.req.valid("json");
+      await models.setTitleModel(principal.orgId, ref);
+      const automatic = await models.automaticTitleModel(principal.orgId);
+      return c.json({ ref, automatic } satisfies TitleModel, 200);
+    })
+    .get("/v1/connections", async (c) => {
+      const owner = signedIn(c.var.principal);
+      const list = await connections.list(owner);
+      return c.json(
+        await Promise.all(list.map(async (connection) => shown(owner, connection))),
+        200,
+      );
+    })
+    .patch("/v1/connections/:id/proxy", manages, proxyInput, async (c) => {
+      const owner = signedIn(c.var.principal);
+      const id = c.req.param("id");
+      await connections.setProxy(owner, id, c.req.valid("json"));
+      await models.invalidate(id);
+      const connection = (await connections.list(owner)).find((found) => found.id === id);
+      if (!connection) throw new ServiceError(404, "Connection not found");
+      return c.json(await shown(owner, connection), 200);
+    })
+    .post("/v1/connections", manages, connectionInput, async (c) => {
+      const owner = signedIn(c.var.principal);
+      const { host, method: methodId, label, values, proxy } = c.req.valid("json");
+      const split = splitValues(host, methodId, values);
+      if (!split.ok) return c.json({ error: split.error }, 400);
+      const { method, settings, secrets } = split;
+      if (method.authKind === "oauth") return c.json({ error: "Sign in instead" }, 400);
+      const connection = await models.add(owner, {
+        host,
+        authKind: method.authKind,
+        label,
+        settings,
+        secrets,
+        proxy,
+      });
+      return c.json(await shown(owner, connection), 200);
+    })
+    .patch("/v1/connections/:id", manages, connectionChange, async (c) => {
+      const owner = signedIn(c.var.principal);
+      const id = c.req.param("id");
+      const { method: methodId, label, values } = c.req.valid("json");
+      const { connection, values: merged } = await connections.editValues(owner, id, values);
+      const current = methodOf(connection.host, connection.settings.method, connection.authKind);
+      const split = splitValues(connection.host, methodId ?? current?.id ?? "", merged);
+      if (!split.ok) return c.json({ error: split.error }, 400);
+      const { method, settings, secrets } = split;
+      if (method.authKind === "oauth") return c.json({ error: "Sign in instead" }, 400);
+      const changed = await models.edit(owner, id, {
+        authKind: method.authKind,
+        label: label === undefined ? connection.label : label,
+        settings,
+        secrets,
+      });
+      return c.json(await shown(owner, changed), 200);
+    })
+    .get("/v1/connections/:id/models", refreshQuery, async (c) => {
+      const { orgId } = signedIn(c.var.principal);
+      const list = await models.connectionModels(orgId, c.req.param("id"), c.req.valid("query"));
+      return c.json(connectionModelsBody(list), 200);
+    })
+    .patch("/v1/connections/:id/models", manages, connectionModelsChange, async (c) => {
+      const { orgId } = signedIn(c.var.principal);
+      const result = await models.setConnectionModels(
+        orgId,
+        c.req.param("id"),
+        c.req.valid("json"),
+      );
+      return c.json(connectionModelsBody(result), 200);
+    })
+    .post("/v1/connections/codex/device", signsIn, async (c) => {
+      return c.json(await connections.startDevice("codex", signedIn(c.var.principal)), 200);
+    })
+    .get("/v1/connections/codex/attempts/:id", signsIn, async (c) => {
+      const owner = signedIn(c.var.principal);
+      return c.json(
+        attemptSummary(await connections.attempt("codex", owner, c.req.param("id"))),
+        200,
+      );
+    })
+    .post("/v1/connections/codex/attempts/:id/cancel", signsIn, async (c) => {
+      await connections.cancel("codex", signedIn(c.var.principal), c.req.param("id"));
+      return c.json({ ok: true }, 200);
+    })
+    .post("/v1/connections/claude/authorization", signsIn, async (c) => {
+      return c.json(await connections.startAuthorization("claude", signedIn(c.var.principal)), 200);
+    })
+    .post("/v1/connections/claude/attempts/:id/code", signsIn, pastedCode, async (c) => {
+      const connection = await connections.finishAuthorization(
+        "claude",
+        signedIn(c.var.principal),
+        c.req.param("id"),
+        c.req.valid("json").code,
+      );
+      return c.json(summary(connection), 200);
+    })
+    .delete("/v1/connections/:id", manages, async (c) => {
+      await connections.remove(signedIn(c.var.principal), c.req.param("id"));
+      return c.json({ ok: true }, 200);
+    });
 }

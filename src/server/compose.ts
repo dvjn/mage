@@ -245,8 +245,10 @@ export function compose(deps: ComposeDeps) {
   const connectionStore = createConnectionStore(db);
   // Sign-ins under way, for MCP servers and model providers alike.
   const attempts = createOAuthAttempts({ db, cipher });
+  const directory = createDirectory(db, auth);
   const connections = createConnections({
     attempts,
+    orgs: directory,
     instanceId,
     ticker: sync.ticker,
     transact,
@@ -260,7 +262,6 @@ export function compose(deps: ComposeDeps) {
   });
   const spaceStore = createSpaceStore(db);
   const threadStore = createThreadStore(db);
-  const directory = createDirectory(db, auth);
   const settingStore = createOrgSettingStore(db);
   // Where files people attach are kept, when there is storage for them.
   const configured =

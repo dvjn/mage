@@ -12,6 +12,8 @@ import * as z from "zod";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { OAuthAttempts } from "@/server/oauth/attempts.ts";
+import type { Directory } from "@/server/orgs/directory.ts";
+import type { Principal } from "@/server/orgs/identity.ts";
 import type { Sync, Transact } from "@/server/sync/sync.ts";
 import type { Lease } from "@/server/sync/lease.ts";
 import type { ProxyInput, ProxySummary } from "@/shared/connections.ts";
@@ -124,6 +126,8 @@ export interface ConnectionsOptions {
   ticker?: Sync["ticker"];
   // Makes a connection and finishes the sign-in that made it in one write.
   transact: Transact;
+  // Tells a team org, which connects with no subscription sign-ins.
+  orgs: Pick<Directory, "org">;
 }
 
 export type Connections = ReturnType<typeof createConnections>;
@@ -442,7 +446,27 @@ export function createConnections(options: ConnectionsOptions) {
     }
   }
 
+  // Everyone in an org sees its connections; only its owners change them.
+  function requireManager(principal: Principal) {
+    if (principal.role !== "owner") {
+      throw new ServiceError(403, "Only the organization's owners can manage model providers");
+    }
+  }
+
   return {
+    requireManager,
+
+    // Subscription sign-ins are an owner's, and only in a personal org; a team org adds keys.
+    async requireSignIns(principal: Principal) {
+      requireManager(principal);
+      if ((await options.orgs.org(principal.orgId))?.kind === "team") {
+        throw new ServiceError(
+          403,
+          "Subscription sign-ins are for personal organizations; add an API key instead",
+        );
+      }
+    },
+
     async list(owner: Owner): Promise<Connection[]> {
       return connections.list(owner.orgId);
     },
