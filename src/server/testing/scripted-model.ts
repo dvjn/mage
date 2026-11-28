@@ -105,6 +105,11 @@ export class Call {
     this.push({ type: "reasoning", text });
   }
 
+  // A block of reasoning the provider signed as it ended, in the step under way.
+  sign(text: string, signature: string) {
+    this.push({ type: "reasoning-signed", text, signature });
+  }
+
   // An image the model gives back in the step under way.
   file(data: Uint8Array<ArrayBuffer>, mediaType = "image/png") {
     this.push({ type: "file", mediaType, data });

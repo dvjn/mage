@@ -556,6 +556,11 @@ export function createThreadViews(options: ThreadViewsOptions) {
       const sentBy = await sentByOf(row, reader);
       return { ...limit, ...place, ...(sentBy && { sentBy }) };
     }
+    // The signed reasoning is for the model alone.
+    if (row.kind === "agent") {
+      const { signed: _signed, ...reply } = row;
+      return { ...reply, ...place };
+    }
     return { ...row, ...place };
   }
 

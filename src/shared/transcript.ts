@@ -30,6 +30,7 @@ import {
   type NoticeKind,
   type NoticeParts,
   type SubagentTask,
+  type ReasoningPart,
   type ReplyPart,
   type ReplyStatus,
   type RunReason,
@@ -42,6 +43,8 @@ import {
 } from "@/shared/threads/events.ts";
 
 type Person = Extract<ActorSummary, { kind: "user" }>;
+
+export type SignedReasoning = Pick<ReasoningPart, "text" | "signature" | "redacted">;
 
 // The command a message was sent as: its name, what followed it, and what the agent reads in its
 // place, where that differs from the message.
@@ -82,6 +85,8 @@ export interface AgentRow {
   // What the model thought before it answered, and for how long, when it says.
   reasoning: string;
   thoughtMs: number | null;
+  // The blocks of that reasoning its provider signed, which go back to a provider that needs them.
+  signed?: SignedReasoning[];
   status: "streaming" | ReplyStatus;
   // The tokens its model step used, once it finished.
   usage: Usage | null;
@@ -351,6 +356,28 @@ function textOf(parts: readonly (ReplyPart | MessagePart)[], type: ReplyPart["ty
   return parts
     .flatMap((part) => (part.type === type && "text" in part ? [part.text] : []))
     .join("");
+}
+
+// A reply's reasoning as it streamed: its blocks' text, each after the first a paragraph of its own.
+function reasoningOf(parts: readonly ReplyPart[]) {
+  return parts
+    .flatMap((part) => (part.type === "reasoning" && part.text ? [part.text] : []))
+    .join("\n\n");
+}
+
+// The blocks of a reply's reasoning its provider signed, as they go back to it.
+function signedOf(parts: readonly ReplyPart[]): SignedReasoning[] {
+  return parts.flatMap((part) =>
+    part.type === "reasoning" && (part.signature || part.redacted)
+      ? [
+          {
+            text: part.text,
+            ...(part.signature && { signature: part.signature }),
+            ...(part.redacted && { redacted: part.redacted }),
+          },
+        ]
+      : [],
+  );
 }
 
 function filesOf(parts: readonly (ReplyPart | MessagePart)[]) {
@@ -661,7 +688,9 @@ export function createFold(from?: FoldState): TranscriptFold {
         const reply = replies.get(event.data.messageId);
         if (!reply) break;
         reply.text = textOf(event.data.parts);
-        reply.reasoning = textOf(event.data.parts, "reasoning");
+        reply.reasoning = reasoningOf(event.data.parts);
+        const signed = signedOf(event.data.parts);
+        if (signed.length > 0) reply.signed = signed;
         reply.thoughtMs =
           event.data.parts.find((part) => part.type === "reasoning")?.durationMs ?? null;
         reply.status = event.data.status;

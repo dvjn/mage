@@ -160,6 +160,48 @@ describe("agent runs", () => {
     expect(low.request.effort).toBe("low");
   });
 
+  it("keeps signed reasoning block by block, and sends it back with the reply", async () => {
+    const { ada, model, worker, post, events, start } = await agentThread();
+    await start();
+
+    await post(ada, "Rename it");
+    const first = await model.next();
+    first.startStep();
+    first.reason("Gears");
+    first.reason(" turn.");
+    first.sign("Gears turn.", "sig-1");
+    first.reason("\n\nLooms");
+    first.sign("Looms", "sig-2");
+    // A block left unsigned is shown, and never sent back.
+    first.reason("\n\nAnd");
+    first.toolCall("call-1", "thread.rename", { title: "Engines" });
+    first.endStep();
+    first.end();
+    const second = await model.next();
+    second.reply("Renamed.");
+    await worker.idle();
+
+    const completed = (await events()).find((event) => event.type === "message.completed");
+    expect(completed?.data).toMatchObject({
+      parts: [
+        { type: "reasoning", text: "Gears turn.", signature: "sig-1" },
+        { type: "reasoning", text: "Looms", signature: "sig-2" },
+        { type: "reasoning", text: "And" },
+      ],
+    });
+    const reply = transcriptOf(await events()).rows.find((row) => row.kind === "agent");
+    expect(reply).toMatchObject({ reasoning: "Gears turn.\n\nLooms\n\nAnd" });
+    expect(second.request.messages.find((message) => message.role === "assistant")).toEqual({
+      role: "assistant",
+      text: "",
+      reasoning: [
+        { text: "Gears turn.", signature: "sig-1" },
+        { text: "Looms", signature: "sig-2" },
+      ],
+      toolCalls: [{ callId: "call-1", toolId: "thread.rename", input: { title: "Engines" } }],
+    });
+  });
+
   it("stores quiet asides without waking the agent, and shows them to it later", async () => {
     const { ada, grace, model, worker, post, types, start } = await agentThread();
     await start();

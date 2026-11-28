@@ -461,7 +461,7 @@ describe("Anthropic API key gateway", () => {
     ]);
   });
 
-  it("asks a model to think at the effort, and streams its thinking", async () => {
+  it("asks a model to think at the effort, and streams its thinking, signed as it ends", async () => {
     const { fetchFn, requests } = recordingFetch([sse(thought(["Gears", " turn."], ["Gears."]))]);
 
     const events = await collect(
@@ -480,6 +480,7 @@ describe("Anthropic API key gateway", () => {
       { type: "step-start" },
       { type: "reasoning", text: "Gears" },
       { type: "reasoning", text: " turn." },
+      { type: "reasoning-signed", text: "Gears turn.", signature: "sig" },
       { type: "delta", text: "Gears." },
       { type: "step-end", usage: { inputTokens: 12, outputTokens: 4 } },
     ]);

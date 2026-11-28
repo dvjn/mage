@@ -10,7 +10,9 @@
 // tool id whether the tool was sent or a search's result loaded it. For a provider that caches
 // a prompt only up to where it is marked, the request is marked after its tools and system prompt,
 // at the agent's last reply and at its last message. A request for an answer only keeps its tools,
-// and is sent with no tool to be chosen only where that keeps the provider's prompt cache.
+// and is sent with no tool to be chosen only where that keeps the provider's prompt cache. A
+// provider that must be sent its reasoning back gives out each block signed as it ends, and is
+// sent replies' signed blocks back ahead of their answers.
 
 import {
   APICallError,
@@ -37,6 +39,7 @@ import {
   type ModelEvent,
   ModelError,
   type ModelMessage,
+  type ModelReasoning,
   type ModelRequest,
   type ModelTool,
   type ModelToolResult,
@@ -176,12 +179,27 @@ function joined(messages: ModelMessage[]) {
   return out;
 }
 
-// The messages as the AI SDK takes them; changes only for a provider that takes them inline, and
-// the search's calls and results as a provider's own tool search takes them.
+// The reasoning a reply signed, ahead of its answer, under the key of the provider it goes back to.
+function reasoningSent(reasoning: ModelReasoning[], key: string) {
+  return reasoning.flatMap((block) => {
+    const signed = block.signature
+      ? { signature: block.signature }
+      : block.redacted
+        ? { redactedData: block.redacted }
+        : null;
+    if (!signed) return [];
+    return [{ type: "reasoning" as const, text: block.text, providerOptions: { [key]: signed } }];
+  });
+}
+
+// The messages as the AI SDK takes them; changes only for a provider that takes them inline, the
+// search's calls and results as a provider's own tool search takes them, and replies' signed
+// reasoning only for a provider that is sent it back, under `signed`, its key.
 function sdkMessages(
   messages: ModelMessage[],
   changes?: InlineChanges,
   searched?: Searched,
+  signed?: string,
 ): SdkMessage[] {
   return joined(messages).flatMap((message): SdkMessage[] => {
     switch (message.role) {
@@ -218,8 +236,10 @@ function sdkMessages(
               providerOptions: searched.search.callOptions(call.callId),
             }),
         }));
+        const reasoning =
+          signed && message.reasoning ? reasoningSent(message.reasoning, signed) : [];
         const text = message.text ? [{ type: "text" as const, text: message.text }] : [];
-        return [{ role: "assistant", content: [...text, ...calls] }];
+        return [{ role: "assistant", content: [...reasoning, ...text, ...calls] }];
       }
       case "tool": {
         const results = message.results.map((result) => ({
@@ -489,9 +509,14 @@ export async function* streamReply(
     // For a provider whose prompt cache a tool choice leaves as it was: an answer-only request is
     // sent with no tool to be chosen.
     toolChoiceCached?: boolean;
+    // For a provider that must be sent its reasoning back, signed, as Anthropic's thinking in a
+    // tool loop, without which it quietly stops thinking and the request's cached prefix changes:
+    // the key its signatures are under. Each block is given out signed as it ends, and replies'
+    // blocks go back ahead of their answers.
+    signedReasoning?: string;
   },
 ): AsyncIterable<ModelEvent> {
-  const { changes, cache } = options;
+  const { changes, cache, signedReasoning: signed } = options;
   const offersSearch = options.search && request.tools?.some((tool) => tool.id === request.search);
   const { searched, messages } = offersSearch
     ? bySearch(request, options.search!, request.search!)
@@ -523,8 +548,8 @@ export async function* streamReply(
     }),
     ...(options.reasoning && { reasoning: options.reasoning }),
     messages: cache
-      ? marked(sdkMessages(messages, changes, searched), cache)
-      : sdkMessages(messages, changes, searched),
+      ? marked(sdkMessages(messages, changes, searched, signed), cache)
+      : sdkMessages(messages, changes, searched, signed),
     ...(changes && { allowSystemInMessages: true }),
     ...(options.providerOptions && { providerOptions: options.providerOptions }),
     // Sent in the order given.
@@ -540,7 +565,7 @@ export async function* streamReply(
       if (stepNumber === 0 || !request.beforeStep) return undefined;
       const added = await request.beforeStep();
       return added.length > 0
-        ? { messages: [...messages, ...sdkMessages(added, changes, searched)] }
+        ? { messages: [...messages, ...sdkMessages(added, changes, searched, signed)] }
         : undefined;
     },
     abortSignal: signal,
@@ -552,6 +577,9 @@ export async function* streamReply(
   // Whether the step has reasoning yet, so that each further reasoning part starts a paragraph.
   let reasoned = false;
   let reasoningStarts = false;
+  // The blocks of reasoning under way, by id, for a provider that is sent them back: their exact
+  // text, and the provider's metadata as last given, as the AI SDK keeps it.
+  const blocks = new Map<string, { text: string; metadata?: Record<string, unknown> }>();
   for await (const part of result.stream) {
     switch (part.type) {
       case "start-step":
@@ -560,13 +588,33 @@ export async function* streamReply(
         break;
       case "reasoning-start":
         reasoningStarts = reasoned;
+        if (signed) blocks.set(part.id, { text: "", metadata: part.providerMetadata?.[signed] });
         break;
-      case "reasoning-delta":
+      case "reasoning-delta": {
+        const block = signed ? blocks.get(part.id) : undefined;
+        if (block) {
+          block.text += part.text;
+          block.metadata = part.providerMetadata?.[signed!] ?? block.metadata;
+        }
         if (!part.text) break;
         yield { type: "reasoning", text: reasoningStarts ? `\n\n${part.text}` : part.text };
         reasoned = true;
         reasoningStarts = false;
         break;
+      }
+      case "reasoning-end": {
+        const block = signed ? blocks.get(part.id) : undefined;
+        if (!block) break;
+        blocks.delete(part.id);
+        const metadata = part.providerMetadata?.[signed!] ?? block.metadata;
+        const { signature, redactedData } = metadata ?? {};
+        if (typeof signature === "string") {
+          yield { type: "reasoning-signed", text: block.text, signature };
+        } else if (typeof redactedData === "string") {
+          yield { type: "reasoning-signed", text: block.text, redacted: redactedData };
+        }
+        break;
+      }
       case "text-delta":
         if (part.text) yield { type: "delta", text: part.text };
         break;

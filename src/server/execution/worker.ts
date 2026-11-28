@@ -57,7 +57,12 @@ import type { DeltaStore, Thread, ThreadStore } from "@/server/threads/types.ts"
 import type { Transcripts } from "@/server/threads/transcripts.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { EventDataMap, ReplyPart, ReplyStatus, RunReason } from "@/shared/threads/events.ts";
-import { asksToCompact, type Transcript, type TranscriptRow } from "@/shared/transcript.ts";
+import {
+  asksToCompact,
+  type SignedReasoning,
+  type Transcript,
+  type TranscriptRow,
+} from "@/shared/transcript.ts";
 
 import type { CallContext, Calls, RequestContext, RunHold } from "@/server/calls/calls.ts";
 import { type Notice } from "@/server/queue/notices.ts";
@@ -433,18 +438,29 @@ const AGENT = { kind: "agent" } as const;
 
 type Part = "text" | "reasoning";
 
-// A reply's stored parts: its reasoning, when it has any, then its answer.
-function replyParts(text: string, reasoning: string, durationMs?: number): ReplyPart[] {
+// A reply's stored parts: its reasoning, when it has any, then its answer. Reasoning its provider
+// signed is kept block by block, as it goes back, with what streamed after the last signed block,
+// as a reply cut short has, after them.
+function replyParts(
+  text: string,
+  reasoning: string,
+  durationMs?: number,
+  signed: readonly SignedReasoning[] = [],
+): ReplyPart[] {
+  const streamed = signed
+    .map((block) => block.text)
+    .filter(Boolean)
+    .join("\n\n");
+  const rest = reasoning.startsWith(streamed)
+    ? reasoning.slice(streamed.length).replace(/^\n\n/, "")
+    : "";
+  const blocks = [...signed, ...(rest ? [{ text: rest }] : [])];
   return [
-    ...(reasoning
-      ? [
-          {
-            type: "reasoning" as const,
-            text: reasoning,
-            ...(durationMs !== undefined && { durationMs }),
-          },
-        ]
-      : []),
+    ...blocks.map((block, index) => ({
+      type: "reasoning" as const,
+      ...block,
+      ...(index === 0 && durationMs !== undefined && { durationMs }),
+    })),
     ...(text ? [{ type: "text" as const, text }] : []),
   ];
 }
@@ -596,6 +612,8 @@ export function createRunWorker(options: RunWorkerOptions) {
       part: Part;
       reasoningFrom: number | null;
       reasoningMs: number | null;
+      // The blocks of its reasoning the provider signed, as each ended.
+      signed: SignedReasoning[];
       // Set once the model ended the step that writes it with no calls, with the step's token
       // use: it is completed by the next write that needs it, which may also end the run.
       ended: ModelUsage | null;
@@ -668,7 +686,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       clearTimeout(timer);
       timer = undefined;
       if (!open) return;
-      const { id, text, reasoning, reasoningFrom, ended, window, files } = open;
+      const { id, text, reasoning, reasoningFrom, signed, ended, window, files } = open;
       const status = ended ? "completed" : given;
       const usage = stepUsage ?? ended ?? undefined;
       const durationMs = open.reasoningMs ?? (reasoningFrom && now().getTime() - reasoningFrom);
@@ -686,7 +704,7 @@ export function createRunWorker(options: RunWorkerOptions) {
         data: {
           messageId: id,
           runId: run.id,
-          parts: [...replyParts(text, reasoning, durationMs ?? undefined), ...files],
+          parts: [...replyParts(text, reasoning, durationMs ?? undefined, signed), ...files],
           status,
           ...(usage && { usage }),
           ...(usage && window && { contextWindow: window }),
@@ -756,6 +774,7 @@ export function createRunWorker(options: RunWorkerOptions) {
         part: "text",
         reasoningFrom: null,
         reasoningMs: null,
+        signed: [],
         ended: null,
         window: execution.window,
         given: [],
@@ -783,6 +802,11 @@ export function createRunWorker(options: RunWorkerOptions) {
         }
         reply.buffer.push(text);
         timer ??= setTimeout(flush, flushMs);
+      },
+      // Takes a block of reasoning the provider signed as it ended, kept with the reply.
+      async sign(block: SignedReasoning) {
+        if (!open) await start();
+        open!.signed.push(block);
       },
       // Takes an image the model gave back, kept as a file once its step ends.
       async file(data: Uint8Array<ArrayBuffer>) {
@@ -1258,6 +1282,11 @@ export function createRunWorker(options: RunWorkerOptions) {
           case "reasoning":
             await reply.add(event.text, "reasoning");
             break;
+          case "reasoning-signed": {
+            const { type: _type, ...block } = event;
+            await reply.sign(block);
+            break;
+          }
           case "file":
             await reply.file(event.data);
             break;

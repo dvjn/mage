@@ -69,12 +69,27 @@ export interface ModelFile {
   call?: string;
 }
 
-// A person's words with the files they carry, the model's answer with the calls it asked for, what
-// those calls gave back, or what changed at that point.
+// A block of a model's reasoning as the provider signed it, for a provider that is sent its
+// reasoning back: its exact text with the signature, or, for reasoning the provider withheld, its
+// encrypted data with no text.
+export interface ModelReasoning {
+  text: string;
+  signature?: string;
+  redacted?: string;
+}
+
+// A person's words with the files they carry, the model's answer with the reasoning it signed and
+// the calls it asked for, what those calls gave back, or what changed at that point.
 export type ModelMessage =
   // `clock` marks the line telling the time, which goes last and is not a message from anyone.
   | { role: "user"; text: string; files?: ModelFile[] }
-  | { role: "assistant"; text: string; toolCalls?: ModelToolCall[]; files?: ModelFile[] }
+  | {
+      role: "assistant";
+      text: string;
+      reasoning?: ModelReasoning[];
+      toolCalls?: ModelToolCall[];
+      files?: ModelFile[];
+    }
   | { role: "tool"; results: ModelToolResult[] }
   | ({ role: "change" } & ModelChange);
 
@@ -125,6 +140,8 @@ export type ModelEvent =
   | { type: "delta"; text: string }
   // A piece of the model's reasoning, or of the provider's summary of it, before its answer.
   | { type: "reasoning"; text: string }
+  // A block of that reasoning as it ended, signed, from a provider that is sent it back.
+  | ({ type: "reasoning-signed" } & ModelReasoning)
   // A tool call the step asks for; it comes before the step's end.
   | ({ type: "tool-call" } & ModelToolCall)
   // A file the model gave back with its answer, as an image it made.

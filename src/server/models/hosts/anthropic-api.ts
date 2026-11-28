@@ -193,8 +193,8 @@ function changesFor(request: ModelRequest, platform: ClaudePlatform) {
 export const ANTHROPIC_CACHE = { anthropic: { cacheControl: { type: "ephemeral" } } };
 
 // Replies through the provider's Messages API with the system prompt given, cached up to its
-// breakpoints. A model that can think does so at the effort asked for, and streams its thinking;
-// one that takes them where it is served is told tools turned on and effort changes
+// breakpoints. A model that can think does so at the effort asked for, and streams its thinking,
+// which goes back to it signed with each reply; one that takes them where it is served is told tools turned on and effort changes
 // mid-conversation, and one with tool search otherwise loads tools a search turned on from its
 // result.
 export function anthropicReply(
@@ -212,6 +212,8 @@ export function anthropicReply(
     ...(changes && { changes }),
     ...(search && { search }),
     cache: ANTHROPIC_CACHE,
+    // Every host's provider signs thinking under Anthropic's own key.
+    signedReasoning: "anthropic",
   });
 }
 

@@ -3,8 +3,8 @@
 // servers whose tools it is offered say about them, the servers' tools left out until it searches
 // for them and the skills on there, when there are any, and the thread's messages in the order the
 // agent saw them, each person's prefixed with their label, a command they sent read as what it
-// stands for, the files they carry named, each reply with the tool calls it asked for and what they
-// gave back, the images among it too, a background call's with the notice that it ended. Quiet
+// stands for, the files they carry named, each reply with the reasoning its provider signed, the
+// tool calls it asked for and what they gave back, the images among it too, a background call's with the notice that it ended. Quiet
 // asides are included; replies still being written, and replies cut short that were tried again,
 // are not. Content parts a call gave back read as their text, an image named by its type. A call
 // that did not run gives back only that it was not approved, or that its questions were skipped.
@@ -409,6 +409,7 @@ export function contextOf(
       messages.push({
         role: "assistant",
         text: row.text,
+        ...(row.signed && { reasoning: row.signed }),
         ...(row.files?.length && { files: refsOf(row.files) }),
         ...(settled.length > 0 && {
           toolCalls: settled.map(({ call }) => ({
