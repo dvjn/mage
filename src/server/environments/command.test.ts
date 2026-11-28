@@ -163,8 +163,13 @@ describe("checking a workspace folder", () => {
 });
 
 describe("running in a workspace", () => {
+  // Ids of this run's own: what runs is found by its mark across the machine, where another run of
+  // these tests may be under way.
+  const run = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+  const own = (name: string) => `${name}${run}`;
+
   // A workspace's folder in a new home.
-  function workspace(id = "ws1") {
+  function workspace(id = own("ws1")) {
     const home = newHome();
     const path = join(home, "agent-workspaces", id);
     mkdirSync(path, { recursive: true });
@@ -189,7 +194,7 @@ describe("running in a workspace", () => {
       ),
       home,
     );
-    expect(ran).toMatchObject({ code: 0, stdout: `${at.path}\nws1\nlogin\n` });
+    expect(ran).toMatchObject({ code: 0, stdout: `${at.path}\n${at.id}\nlogin\n` });
   });
 
   test("passes a script's arguments as words, reading no profile", () => {
@@ -209,26 +214,26 @@ describe("running in a workspace", () => {
     const ran = onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "sleep 30 & echo done", 20)), home);
     expect(ran).toMatchObject({ code: 0, stdout: "done\n" });
     expect(Date.now() - started).toBeLessThan(10_000);
-    expect(marked("ws1")).toBe(false);
+    expect(marked(own("ws1"))).toBe(false);
   });
 
   test("leaves nothing running that it started, a new session's included", () => {
-    const { home, at } = workspace("ws2");
+    const { home, at } = workspace(own("ws2"));
     onHost(
       hostCommand(RUN_SCRIPT, commandArgs(at, "setsid sleep 30 >/dev/null 2>&1 < /dev/null &", 20)),
       home,
     );
-    expect(marked("ws2")).toBe(false);
+    expect(marked(own("ws2"))).toBe(false);
   });
 
   test("is stopped at its timeout", () => {
-    const { home, at } = workspace("ws3");
+    const { home, at } = workspace(own("ws3"));
     const ran = onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "sleep 30", 1)), home);
     expect(ran.code).toBe(TIMED_OUT);
   });
 
   test("says so when the folder is gone", () => {
-    const { home, at } = workspace("ws4");
+    const { home, at } = workspace(own("ws4"));
     rmSync(at.path, { recursive: true });
     const ran = onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "echo ran", 5)), home);
     expect(ran.code).toBe(1);
@@ -237,34 +242,41 @@ describe("running in a workspace", () => {
   });
 
   test("deleting it ends what it runs and removes its folder, read-only parts too", () => {
-    const { home, at } = workspace("ws5");
+    const { home, at } = workspace(own("ws5"));
     mkdirSync(join(at.path, "locked"));
     writeFileSync(join(at.path, "locked", "file"), "x");
     chmodSync(join(at.path, "locked"), 0o500);
     const left = spawnSync(
       "sh",
-      ["-c", `${WORKSPACE_MARK}=ws5 setsid sleep 30 >/dev/null 2>&1 < /dev/null & echo $!`],
+      [
+        "-c",
+        `${WORKSPACE_MARK}=${own("ws5")} setsid sleep 30 >/dev/null 2>&1 < /dev/null & echo $!`,
+      ],
       { env: { PATH: process.env.PATH } },
     );
     expect(left.status).toBe(0);
-    expect(marked("ws5")).toBe(true);
+    expect(marked(own("ws5"))).toBe(true);
     const destroy = () => onHost(hostCommand(DESTROY_SCRIPT, destroyArgs(at)), home);
     expect(destroy().code).toBe(0);
-    expect(marked("ws5")).toBe(false);
+    expect(marked(own("ws5"))).toBe(false);
     expect(existsSync(at.path)).toBe(false);
     expect(destroy().code).toBe(0);
   });
 
   test("ends nothing of another workspace's", () => {
-    const { home, at } = workspace("ws6");
-    spawnSync("sh", ["-c", `${WORKSPACE_MARK}=ws7 sleep 30 >/dev/null 2>&1 < /dev/null &`], {
-      env: { PATH: process.env.PATH },
-    });
+    const { home, at } = workspace(own("ws6"));
+    spawnSync(
+      "sh",
+      ["-c", `${WORKSPACE_MARK}=${own("ws7")} sleep 30 >/dev/null 2>&1 < /dev/null &`],
+      {
+        env: { PATH: process.env.PATH },
+      },
+    );
     onHost(hostCommand(RUN_SCRIPT, commandArgs(at, "true", 5)), home);
     onHost(hostCommand(DESTROY_SCRIPT, destroyArgs(at)), home);
-    expect(marked("ws7")).toBe(true);
-    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs({ id: "ws7", path: null })), home);
-    expect(marked("ws7")).toBe(false);
+    expect(marked(own("ws7"))).toBe(true);
+    onHost(hostCommand(DESTROY_SCRIPT, destroyArgs({ id: own("ws7"), path: null })), home);
+    expect(marked(own("ws7"))).toBe(false);
   });
 });
 
