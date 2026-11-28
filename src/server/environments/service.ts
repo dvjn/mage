@@ -25,6 +25,7 @@ import type { Transact } from "@/server/sync/sync.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
 import { serialByKey } from "@/server/kernel/async.ts";
+import type { ThreadLog } from "@/server/threads/log.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
 import {
   DEFAULT_WORKSPACE_FOLDER,
@@ -72,11 +73,19 @@ function nameTaken(name: string) {
 const DRAFT_TTL_MS = 60 * 60 * 1000;
 // The most workspaces a page lists.
 const WORKSPACE_LIMIT = 200;
+// The most times a removal reads a host's workspaces before giving up on workspaces still being
+// opened there: once to clean them up, once to delete the host, and again for those opened since.
+const REMOVAL_ROUNDS = 6;
+
+// A workspace was opened on a host as it was being deleted, which undoes the deleting.
+class OpenedMeanwhile extends Error {}
 
 export interface EnvironmentsOptions {
   store: EnvironmentStore;
   spaces: Pick<Spaces, "require" | "list">;
   queue: Pick<Queue, "enqueue">;
+  // Holds threads' rows for a write to their workspaces, which takes them first.
+  log: Pick<ThreadLog, "write">;
   transact: Transact;
   adapter: EnvironmentAdapter;
   generateKeypair: () => { privateKey: string; publicKey: string };
@@ -131,7 +140,7 @@ function summary(row: ListedHostRow): EnvironmentHost {
 }
 
 export function createEnvironments(options: EnvironmentsOptions) {
-  const { store, spaces, adapter, queue, transact } = options;
+  const { store, spaces, adapter, queue, log, transact } = options;
   const now = options.now ?? (() => new Date());
   // What is done on a workspace, one call at a time.
   const serial = serialByKey();
@@ -161,6 +170,14 @@ export function createEnvironments(options: EnvironmentsOptions) {
           },
       now(),
     );
+  }
+
+  // Runs the work in one transaction holding the threads' rows, taken before any workspace's as
+  // deleting a thread takes them, so the two never wait on each other.
+  async function holdingThreads(threadIds: string[], work: () => Promise<void>) {
+    const [first, ...rest] = threadIds;
+    if (first) await log.write(first, work, undefined, rest);
+    else await transact(work);
   }
 
   // Tells each thread, without waking its agent, that the person closed its workspace.
@@ -437,7 +454,7 @@ export function createEnvironments(options: EnvironmentsOptions) {
       }
       await manageable(principal, workspace.hostId);
       const { threadId } = workspace;
-      await transact(async () => {
+      await holdingThreads(threadId ? [threadId] : [], async () => {
         if (!(await store.closing(workspace.id)) || !threadId) return;
         await tellClosing(principal, [threadId]);
       });
@@ -448,48 +465,68 @@ export function createEnvironments(options: EnvironmentsOptions) {
     // Removes a host, closing its workspaces: their folders are deleted on the machine first
     // unless kept there. A machine that stops answering leaves the host, with the workspaces whose
     // folders it deleted closed and the rest as they were. Each thread is told, as by a close, that
-    // its folder was deleted, or that it stays, even one whose workspace was closing. The host is
-    // locked as it is removed, so a workspace opened on it meanwhile is cleaned up or kept with
-    // the rest.
+    // its folder was deleted, or that it stays, even one whose workspace was closing. A workspace
+    // opened on it meanwhile keeps the host from being deleted until it is cleaned up or kept with
+    // the rest, in another round; one still being opened as the host goes is deleted by its opener.
     async remove(principal: Principal, id: string, input: HostRemoval = {}) {
       const host = await manageable(principal, id);
       const { workspaces } = hostRemovalSchema.parse(input);
       const target = workspaces === "clean" ? await store.targetOf(id) : null;
       const threadsOf = (rows: WorkspaceRow[]) =>
         rows.flatMap((row) => (row.threadId ? [row.threadId] : []));
-      // The workspaces whose folders this deleted.
-      const deleted = new Set<string>();
-      for (;;) {
-        const left = await transact(async () => {
-          const rows = await store.lockedWorkspaces(id);
-          if (!rows) return [];
-          const kept = rows.filter((row) => !deleted.has(row.id));
-          if (target && kept.length > 0) return kept;
-          const cleaned = rows.filter((row) => deleted.has(row.id) && row.status !== "closing");
-          await tellClosing(principal, threadsOf(cleaned));
-          await tellClosing(principal, threadsOf(kept), CLOSED_KEPT);
-          await store.remove(id);
-          return [];
-        });
-        if (left.length === 0 || !target) return;
-        try {
-          for (const row of left) {
-            await adapter.destroyWorkspace(target, { id: row.id, path: row.path });
-            deleted.add(row.id);
+      // The workspaces whose folders this deleted, as they were then: one that moved since, as
+      // from opening to open with its folder made, is deleted again.
+      const deleted = new Map<string, WorkspaceRow>();
+      const done = (row: WorkspaceRow) => deleted.get(row.id)?.status === row.status;
+      for (let round = 0; round < REMOVAL_ROUNDS; round += 1) {
+        const rows = await store.workspacesOnHost(id);
+        if (!rows) return;
+        const left = rows.filter((row) => !done(row));
+        if (target && left.length > 0) {
+          try {
+            for (const row of left) {
+              await adapter.destroyWorkspace(target, { id: row.id, path: row.path });
+              deleted.set(row.id, row);
+            }
+          } catch (err) {
+            if (!(err instanceof HostError)) throw err;
+            const ids = [...deleted.keys()];
+            await holdingThreads(threadsOf([...deleted.values()]), async () => {
+              await tellClosing(principal, threadsOf(await store.closingAll(ids)));
+              await store.closed(ids);
+            });
+            throw new ServiceError(
+              502,
+              `${host.name} didn't answer, so its workspaces weren't cleaned up.`,
+              { field: "workspaces" },
+            );
           }
-        } catch (err) {
-          if (!(err instanceof HostError)) throw err;
-          await transact(async () => {
-            await tellClosing(principal, threadsOf(await store.closingAll([...deleted])));
-            await store.closed([...deleted]);
+          continue;
+        }
+        try {
+          await holdingThreads(threadsOf(rows), async () => {
+            const cleaned = rows.filter((row) => done(row) && row.status !== "closing");
+            await tellClosing(principal, threadsOf(cleaned));
+            await tellClosing(principal, threadsOf(left), CLOSED_KEPT);
+            // A workspace opened since they were read undoes the telling; all is read again.
+            if (
+              !(await store.remove(
+                id,
+                rows.map((row) => row.id),
+              ))
+            )
+              throw new OpenedMeanwhile();
           });
-          throw new ServiceError(
-            502,
-            `${host.name} didn't answer, so its workspaces weren't cleaned up.`,
-            { field: "workspaces" },
-          );
+          return;
+        } catch (err) {
+          if (!(err instanceof OpenedMeanwhile)) throw err;
         }
       }
+      throw new ServiceError(
+        409,
+        `Workspaces kept opening on ${host.name} as it was removed. Try again.`,
+        { field: "workspaces" },
+      );
     },
 
     // Closes the workspaces of deleted threads and those a host did not answer for; answers how

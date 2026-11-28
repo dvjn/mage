@@ -260,6 +260,13 @@
       "when": 1795764408373,
       "tag": "0036_host_draft_pinned_key",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795884711588,
+      "tag": "0037_workspace_host_restrict",
+      "breakpoints": true
     }
   ]
 }

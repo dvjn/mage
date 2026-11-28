@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
@@ -441,6 +441,23 @@ describe("cleaning up the agent's workspace", () => {
     expect(w.fake.state.workspaces.has(elsewhere)).toBe(false);
     expect(await workspaceRows(w)).toEqual([]);
   });
+
+  it("on a deleted space's own environment, goes with it", async () => {
+    const w = await hostsWorld();
+    const other = await w.json<{ id: string }>(
+      await w.api("POST", "/spaces", w.ada.cookie, { name: "Other" }),
+    );
+    const far = await w.addHost(host("far"), `/spaces/${other.id}/environment-hosts`);
+    await w.db.insert(threadWorkspace).values({
+      id: ulid(),
+      threadId: null,
+      hostId: far.id,
+      path: folderOf("admin", "far"),
+      status: "closing",
+    });
+    expect((await w.api("DELETE", `/spaces/${other.id}`, w.ada.cookie)).status).toBe(200);
+    expect(await workspaceRows(w)).toEqual([]);
+  });
 });
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("the workspace sweep", () => {
@@ -739,6 +756,75 @@ describe("removing an environment with workspaces on it", () => {
     expect(await told(w, CLOSING, other.threadId)).toHaveLength(1);
     expect(await told(w)).toHaveLength(1);
     expect(await listedBuild(w)).toBeUndefined();
+  });
+
+  // Statements over several connections at once, which the database in the test's process cannot
+  // show.
+  it.skipIf(!process.env.TEST_DATABASE_URL)(
+    "cleans up a workspace opened as the environment was deleted, then deletes it",
+    async () => {
+      const w = await openWorld();
+      const id = ulid();
+      const folder = folderOf("admin", id);
+      // Opened in a transaction that commits only once the removal waits on it.
+      let commit!: () => void;
+      const held = new Promise<void>((resolve) => (commit = resolve));
+      let inserted!: () => void;
+      const opened = new Promise<void>((resolve) => (inserted = resolve));
+      const opening = w.db.transaction(async (tx) => {
+        await tx
+          .insert(threadWorkspace)
+          .values({ id, threadId: null, hostId: w.build.id, path: folder, status: "open" });
+        w.fake.state.workspaces.add(folder);
+        inserted();
+        await held;
+      });
+      await opened;
+      const removing = w.api("DELETE", `/environment-hosts/${w.build.id}`, w.ada.cookie, {
+        workspaces: "clean",
+      });
+      await eventually(
+        async () =>
+          (
+            await w.db.execute<{ waiting: number }>(
+              sql`select count(*)::int as waiting from pg_stat_activity
+                  where datname = current_database() and wait_event_type = 'Lock'`,
+            )
+          ).rows[0]!.waiting,
+        (waiting) => waiting > 0,
+      );
+      commit();
+      await opening;
+      expect((await removing).status).toBe(200);
+      expect(w.fake.state.workspaces.has(folder)).toBe(false);
+      expect(w.fake.state.workspaces.has(w.path)).toBe(false);
+      expect(await workspaceRows(w)).toEqual([]);
+      expect(await told(w)).toHaveLength(1);
+      expect(await listedBuild(w)).toBeUndefined();
+    },
+  );
+
+  it("deletes the folder of a workspace being opened as the environment goes", async () => {
+    const w = await hostsWorld();
+    const build = await w.addHost(host("build"));
+    let release!: () => void;
+    w.fake.state.ensuresWait = new Promise((resolve) => (release = resolve));
+    await w.post(w.ada, "Open it");
+    const opening = agentCalls(w, [OPEN_WORKSPACE, { host: "build" }]);
+    await eventually(
+      () => w.fake.state.ensuring,
+      (ensuring) => ensuring === 1,
+    );
+    const removed = await w.api("DELETE", `/environment-hosts/${build.id}`, w.ada.cookie, {
+      workspaces: "keep",
+    });
+    expect(removed.status).toBe(200);
+    release();
+    const [opened] = await opening;
+    expect(opened).toEqual({ ok: false, error: "The workspace was closed while this ran." });
+    expect(w.fake.state.made).toBe(1);
+    expect([...w.fake.state.workspaces]).toEqual([]);
+    expect(await workspaceRows(w)).toEqual([]);
   });
 
   it("cut short, then kept, tells each thread whether its folder was deleted or stays", async () => {

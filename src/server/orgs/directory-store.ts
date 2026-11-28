@@ -9,7 +9,9 @@ import { ulid } from "ulid";
 
 import { after, containing, pageLimit, pageOf } from "@/server/db/paging.ts";
 import type { Db } from "@/server/db/db.ts";
+import { environmentHost, threadWorkspace } from "@/server/environments/schema.ts";
 import { space, spaceMember } from "@/server/spaces/schema.ts";
+import { thread } from "@/server/threads/schema.ts";
 
 import type { Directory, OrgRole, RecordSource, Settled } from "./directory.ts";
 import type { Auth } from "./auth.ts";
@@ -514,9 +516,24 @@ export function createDirectory(db: Db, auth: Auth): Directory {
       await db.update(organization).set({ name }).where(eq(organization.id, orgId));
     },
 
-    // Everything else in the org goes with its row through the tables' cascades.
+    // Everything else in the org goes with its row through the tables' cascades, but its hosts'
+    // workspaces, which would keep the hosts from going: those go first, their folders left on the
+    // machines, once its threads are locked, in id order, as deleting a thread locks its row before
+    // its workspaces'.
     async deleteOrg(orgId) {
       await db.transaction(async (tx) => {
+        await tx
+          .select({ id: thread.id })
+          .from(thread)
+          .innerJoin(space, eq(space.id, thread.spaceId))
+          .where(eq(space.organizationId, orgId))
+          .orderBy(asc(thread.id))
+          .for("update", { of: thread });
+        const hosts = tx
+          .select({ id: environmentHost.id })
+          .from(environmentHost)
+          .where(eq(environmentHost.organizationId, orgId));
+        await tx.delete(threadWorkspace).where(inArray(threadWorkspace.hostId, hosts));
         await tx
           .update(session)
           .set({ activeOrganizationId: null })

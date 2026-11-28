@@ -260,7 +260,13 @@ export function workspaceToolset(options: {
             await store.abandon(workspace.id);
             throw err;
           }
-          await store.opened(workspace.id, path, now());
+          // One closed, or whose host was removed, while its folder was made has it deleted again.
+          if (!(await store.opened(workspace.id, path, now()))) {
+            await onHost(host.id, () =>
+              adapter.destroyWorkspace(target, { id: workspace.id, path }),
+            );
+            throw new ToolRefusal(CLOSED_WHILE_RUNNING);
+          }
         }
         return { host: host.name, path };
       });

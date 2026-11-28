@@ -393,6 +393,7 @@ export function compose(deps: ComposeDeps) {
     store: environmentStore,
     spaces,
     queue,
+    log,
     transact: sync.transact,
     // Each call to a host goes across the network.
     adapter: {

@@ -5,7 +5,9 @@ import { ulid } from "ulid";
 import { FIRST_SPACE_NAME, spaceNameFor } from "@/shared/spaces.ts";
 import type { Db } from "@/server/db/db.ts";
 import { after, containing, pageLimit, pageOf } from "@/server/db/paging.ts";
+import { environmentHost, threadWorkspace } from "@/server/environments/schema.ts";
 import { organization, scimGroup, user } from "@/server/orgs/schema.ts";
+import { thread } from "@/server/threads/schema.ts";
 
 import { space, spaceMember } from "./schema.ts";
 import type { Grant, Space, SpaceRole, SpaceStore, Subject, TrashedSpace } from "./service.ts";
@@ -346,8 +348,25 @@ export function createSpaceStore(db: Db): SpaceStore {
       )[0] as Space;
     },
 
+    // Everything else in the space goes with its row through the tables' cascades, but its hosts'
+    // workspaces, which would keep the hosts from going: those go first, their folders left on the
+    // machines, once its threads are locked, in id order, as deleting a thread locks its row before
+    // its workspaces'.
     async delete(id) {
-      await db.delete(space).where(eq(space.id, id));
+      await db.transaction(async (tx) => {
+        await tx
+          .select({ id: thread.id })
+          .from(thread)
+          .where(eq(thread.spaceId, id))
+          .orderBy(asc(thread.id))
+          .for("update");
+        const hosts = tx
+          .select({ id: environmentHost.id })
+          .from(environmentHost)
+          .where(eq(environmentHost.spaceId, id));
+        await tx.delete(threadWorkspace).where(inArray(threadWorkspace.hostId, hosts));
+        await tx.delete(space).where(eq(space.id, id));
+      });
     },
 
     async setArchivedAt(id, at) {

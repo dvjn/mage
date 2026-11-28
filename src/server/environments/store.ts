@@ -94,8 +94,11 @@ export interface WorkspaceRow {
   status: "opening" | "open" | "closing";
 }
 
-// What Postgres answers a write a unique index refuses.
+// What Postgres answers a write a unique index refuses, one a foreign key refuses, and a delete
+// of a row others still refer to.
 const UNIQUE_VIOLATION = "23505";
+const FOREIGN_KEY_VIOLATION = "23503";
+const RESTRICT_VIOLATION = "23001";
 
 const hostColumns = {
   id: environmentHost.id,
@@ -375,15 +378,13 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
       await db.update(environmentHost).set({ workspaceFolder }).where(eq(environmentHost.id, id));
     },
 
-    // Locks the host until the transaction ends, so no workspace is opened on it meanwhile; then
-    // every workspace on it, its thread's or a deleted thread's, in any state. Null when the host
-    // is gone.
-    async lockedWorkspaces(id: string): Promise<WorkspaceRow[] | null> {
+    // Every workspace on the host, its thread's or a deleted thread's, in any state. Null when the
+    // host is gone.
+    async workspacesOnHost(id: string): Promise<WorkspaceRow[] | null> {
       const [host] = await db
         .select({ id: environmentHost.id })
         .from(environmentHost)
-        .where(eq(environmentHost.id, id))
-        .for("update");
+        .where(eq(environmentHost.id, id));
       if (!host) return null;
       return db
         .select(workspaceColumns)
@@ -392,8 +393,21 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
         .orderBy(asc(threadWorkspace.id));
     },
 
-    async remove(id: string) {
-      await db.delete(environmentHost).where(eq(environmentHost.id, id));
+    // Deletes the workspaces given, then the host; false, with neither deleted, when the host has
+    // others, as one opened on it since they were read.
+    async remove(id: string, workspaceIds: string[]): Promise<boolean> {
+      try {
+        await db.transaction(async () => {
+          if (workspaceIds.length > 0) {
+            await db.delete(threadWorkspace).where(inArray(threadWorkspace.id, workspaceIds));
+          }
+          await db.delete(environmentHost).where(eq(environmentHost.id, id));
+        });
+        return true;
+      } catch (err) {
+        if (errorCodeOf(err) === RESTRICT_VIOLATION) return false;
+        throw err;
+      }
     },
 
     // The thread's workspaces, with their hosts' names and states.
@@ -413,44 +427,47 @@ export function createEnvironmentStore(db: Db, cipher: Cipher) {
     },
 
     // The thread's workspace on the host, made opening at the path when it has none; null when
-    // the host is gone. It waits for a removal of the host under way, which then sees it.
+    // the host, or the thread, is gone. A removal of the host under way sees it, or fails to
+    // delete the host for it.
     async openingOn(input: {
       id: string;
       threadId: string;
       hostId: string;
       path: string;
     }): Promise<WorkspaceRow | null> {
-      return db.transaction(async (tx) => {
-        const [host] = await tx
-          .select({ id: environmentHost.id })
-          .from(environmentHost)
-          .where(eq(environmentHost.id, input.hostId))
-          .for("key share");
-        if (!host) return null;
-        await tx
+      try {
+        await db
           .insert(threadWorkspace)
           .values({ ...input, status: "opening" })
           .onConflictDoNothing();
-        const [row] = await tx
-          .select(workspaceColumns)
-          .from(threadWorkspace)
-          .where(
-            and(
-              eq(threadWorkspace.threadId, input.threadId),
-              eq(threadWorkspace.hostId, input.hostId),
-            ),
-          );
-        return row!;
-      });
+      } catch (err) {
+        if (errorCodeOf(err) === FOREIGN_KEY_VIOLATION) return null;
+        throw err;
+      }
+      // Gone when the host was removed since.
+      const [row] = await db
+        .select(workspaceColumns)
+        .from(threadWorkspace)
+        .where(
+          and(
+            eq(threadWorkspace.threadId, input.threadId),
+            eq(threadWorkspace.hostId, input.hostId),
+          ),
+        );
+      return row ?? null;
     },
 
-    async opened(id: string, path: string, at: Date) {
-      await db
+    // Marks the workspace open at the path its folder was made at; false when it was closed, or
+    // its host removed, meanwhile.
+    async opened(id: string, path: string, at: Date): Promise<boolean> {
+      const moved = await db
         .update(threadWorkspace)
         .set({ ...workspaceMachine.to("open"), path, openedAt: at })
         .where(
           and(eq(threadWorkspace.id, id), workspaceMachine.from("open", threadWorkspace.status)),
-        );
+        )
+        .returning({ id: threadWorkspace.id });
+      return moved.length > 0;
     },
 
     // The open and closing workspaces of threads on the org's own hosts, or a space's own, newest

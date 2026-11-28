@@ -23,8 +23,8 @@ const resolved = (login: string, path: string) => path.replace(/^~\//, `/home/${
 
 // A stand-in for the machines: one pinned at another host key refuses everything, a workspace
 // folder under /root is not the login user's to write, port 1 answers nothing, Mage's key is refused
-// until installed with `password` while `keyInstalled` is unset, workspace folders are not made
-// while `failWorkspaces` is set, nor deleted while `down` is set or, for the workspaces in
+// until installed with `password` while `keyInstalled` is unset, workspace folders are made once
+// `ensuresWait` lets them and not while `failWorkspaces` is set, nor deleted while `down` is set or, for the workspaces in
 // `downFor`, ever; every command echoes the folder
 // it ran in once `commandsWait` lets it, and the server's scripts are answered by `onScript`, or
 // end well having printed nothing.
@@ -37,6 +37,9 @@ export function fakeHosts() {
     // The workspaces' folders that are there.
     workspaces: new Set<string>(),
     made: 0,
+    // Folders asked to be made, and what they wait on before they are.
+    ensuring: 0,
+    ensuresWait: null as Promise<void> | null,
     failWorkspaces: false,
     down: false,
     downFor: new Set<string>(),
@@ -110,6 +113,8 @@ export function fakeHosts() {
     },
     async ensureWorkspace(target, workspace) {
       await connect(target);
+      state.ensuring += 1;
+      await state.ensuresWait;
       if (state.failWorkspaces) {
         throw new HostError("The workspace could not be made");
       }

@@ -586,6 +586,22 @@ describe("renaming and deleting a team org", () => {
       authKind: "api_key",
       account: "sk-…1",
     });
+    // A host of the org's and one of its space's, each with a workspace on it.
+    const machine = {
+      address: "10.0.0.1",
+      port: 22,
+      login: "admin",
+      publicKey: "ssh-ed25519 AAAA",
+    };
+    const sealed = { keyVersion: 1, sealedKey: Buffer.from("sealed"), status: "ready" as const };
+    await db.insert(schema.environmentHost).values([
+      { id: "h1", organizationId: orgId, name: "build", ...machine, ...sealed },
+      { id: "h2", organizationId: orgId, spaceId: generalId, name: "lab", ...machine, ...sealed },
+    ]);
+    await db.insert(schema.threadWorkspace).values([
+      { id: "w1", threadId: thread.id, hostId: "h1", path: "/w1", status: "open" },
+      { id: "w2", threadId: null, hostId: "h2", path: "/w2", status: "closing" },
+    ]);
     void hedy;
 
     expect((await api("DELETE", "/org", grace.cookie, undefined, orgId)).status).toBe(403);
@@ -596,7 +612,13 @@ describe("renaming and deleting a team org", () => {
       "personal",
       "personal",
     ]);
-    for (const table of [schema.orgGroup, schema.orgInvite, schema.threadInvite]) {
+    for (const table of [
+      schema.orgGroup,
+      schema.orgInvite,
+      schema.threadInvite,
+      schema.environmentHost,
+      schema.threadWorkspace,
+    ]) {
       expect(await db.select().from(table)).toEqual([]);
     }
     // The other orgs keep their own connections.

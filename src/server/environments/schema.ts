@@ -108,9 +108,10 @@ export const threadWorkspace = pgTable(
   {
     id: text("id").primaryKey(),
     threadId: text("thread_id").references(() => thread.id, { onDelete: "set null" }),
+    // A host is deleted only once its workspaces are, so one opened as it is removed is seen.
     hostId: text("host_id")
       .notNull()
-      .references(() => environmentHost.id, { onDelete: "cascade" }),
+      .references(() => environmentHost.id, { onDelete: "restrict" }),
     // Its folder: the host's workspace folder and its id, `~/...` as it may be, from when it is
     // opening; then the absolute path the host made. Null only for a row made before it was kept.
     path: text("path"),
