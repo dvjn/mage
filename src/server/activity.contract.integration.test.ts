@@ -1255,7 +1255,9 @@ describe("a thread's activity", () => {
     expect(await states(w.grace)).toEqual(["Researcher cancelled"]);
   });
 
-  it("shows each reader the same tray and rows", async () => {
+  // About 3,400 statements, most of them re-reads of the thread, its events and org settings, so
+  // a starved machine runs past the default limit. The limit comes down as those re-reads go.
+  it("shows each reader the same tray and rows", { timeout: 45_000 }, async () => {
     const { w, guest } = await busyThread();
     const read = async (who: Person) => ({
       tray: await tray(w, who),
