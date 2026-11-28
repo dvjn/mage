@@ -1596,11 +1596,12 @@ describe("preview", () => {
   });
 });
 
-describe("preview with a browser", () => {
+// Without Chromium installed there is nothing to preview with.
+const previewer = await loadChromiumPreviewer();
+
+describe.skipIf(!previewer)("preview with a browser", () => {
   it("reports overflow, ignored themes and blocked loads for a page", async () => {
-    const previewer = await loadChromiumPreviewer();
-    if (!previewer) return;
-    const t = await team({ previewer });
+    const t = await team({ previewer: previewer! });
     const id = await t.publish({
       html: '<title>Wide</title><div style="width:2000px;color:black;background:white">wide</div><img src="https://example.com/x.png">',
     });

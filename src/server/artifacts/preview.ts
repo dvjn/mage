@@ -66,13 +66,19 @@ const TRACK_VIOLATIONS = `addEventListener("securitypolicyviolation", (event) =>
 
 type Playwright = typeof import("@playwright/test");
 
-// A previewer on headless Chromium, or null where it cannot be loaded.
+// A previewer on headless Chromium, or null where it or its browser cannot be loaded.
 export async function loadChromiumPreviewer(): Promise<ArtifactPreviewer | null> {
   // Named at run time, so builds leave it out.
   const name = "@playwright/test";
   let playwright: Playwright;
   try {
     playwright = (await import(/* @vite-ignore */ name)) as Playwright;
+  } catch {
+    return null;
+  }
+  // The package comes without its browser, which is installed apart; launched once to see it is.
+  try {
+    await (await playwright.chromium.launch()).close();
   } catch {
     return null;
   }
