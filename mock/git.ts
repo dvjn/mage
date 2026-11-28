@@ -154,6 +154,8 @@ export function gitStandIn(root: string) {
     });
     const out: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+    // http-backend may answer and exit before reading the whole body; its answer is what counts.
+    child.stdin.on("error", () => {});
     child.stdin.end(body);
     await new Promise((resolve) => child.on("close", resolve));
     const all = Buffer.concat(out);
