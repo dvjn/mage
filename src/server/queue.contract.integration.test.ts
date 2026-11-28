@@ -7,8 +7,9 @@ import { describe, it } from "vite-plus/test";
 import { eventually, expect, world } from "@/server/testing/contract.ts";
 
 describe("a message to an idle agent", () => {
-  it("is taken in at once and answered, whatever its delivery", async () => {
-    for (const mode of ["steer", "queue", "interrupt"]) {
+  it.each(["steer", "queue", "interrupt"])(
+    "is taken in at once and answered, sent to %s",
+    async (mode) => {
       const w = await world();
       const posted = await w.post(w.ada, "Hello", mode);
       expect(posted.status).toBe(202);
@@ -20,8 +21,8 @@ describe("a message to an idle agent", () => {
         waiting: [],
         run: null,
       });
-    }
-  });
+    },
+  );
 
   it("is not taken in when it is an aside between people, until the agent next runs", async () => {
     const w = await world();
