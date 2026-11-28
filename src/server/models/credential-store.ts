@@ -1,6 +1,6 @@
 // Credentials as JSON sealed by the cipher in the credential table, bound to their connection.
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
@@ -17,6 +17,24 @@ export function createCredentialStore(db: Db, cipher: Cipher): CredentialStore {
     return { keyVersion, sealed: data };
   }
 
+  async function getMany(connectionIds: string[]): Promise<Map<string, Credential>> {
+    if (connectionIds.length === 0) return new Map();
+    const rows = await db
+      .select({
+        connectionId: credential.connectionId,
+        keyVersion: credential.keyVersion,
+        data: credential.sealed,
+      })
+      .from(credential)
+      .where(inArray(credential.connectionId, connectionIds));
+    return new Map(
+      rows.map(({ connectionId, ...row }) => [
+        connectionId,
+        JSON.parse(cipher.open(row, connectionId).toString()) as Credential,
+      ]),
+    );
+  }
+
   return {
     async put(connectionId, value) {
       const row = sealed(connectionId, value);
@@ -30,16 +48,10 @@ export function createCredentialStore(db: Db, cipher: Cipher): CredentialStore {
     },
 
     async get(connectionId) {
-      const row = (
-        await db
-          .select({ keyVersion: credential.keyVersion, data: credential.sealed })
-          .from(credential)
-          .where(eq(credential.connectionId, connectionId))
-          .limit(1)
-      )[0];
-      if (!row) return null;
-      return JSON.parse(cipher.open(row, connectionId).toString()) as Credential;
+      return (await getMany([connectionId])).get(connectionId) ?? null;
     },
+
+    getMany,
 
     async delete(connectionId) {
       await db.delete(credential).where(eq(credential.connectionId, connectionId));

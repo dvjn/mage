@@ -52,14 +52,12 @@ export interface ModelChoice {
 }
 
 export interface ModelChoiceStore {
-  // Records the models of the list not seen before, turned on or off as given, and returns every
-  // model's choice by id.
+  // Records the models of each connection's list not seen before, turned on or off as given, and
+  // returns every model's choice by connection and model id, in one write and one read.
   sync(
-    connectionId: string,
-    modelIds: string[],
-    enableNew: boolean,
+    lists: { connectionId: string; modelIds: string[]; enableNew: boolean }[],
     now: Date,
-  ): Promise<Map<string, ModelChoice>>;
+  ): Promise<Map<string, Map<string, ModelChoice>>>;
   // Turns the models given on or off, recording those not seen before as first seen now.
   set(connectionId: string, modelIds: string[], enabled: boolean, now: Date): Promise<void>;
 }
@@ -249,18 +247,29 @@ export function createModels(options: ModelsOptions) {
     }
   }
 
-  // The connection's models with each one's choice, new ones recorded as the connection says.
+  // Each connection's models with each one's choice, new ones recorded as the connection says.
   async function withChoices(
+    lists: { connection: Connection; models: CatalogModel[]; slug: string }[],
+  ): Promise<ConnectionModel[][]> {
+    const synced = await choices.sync(
+      lists.map(({ connection, models }) => ({
+        connectionId: connection.id,
+        modelIds: models.map((m) => m.id),
+        enableNew: connection.autoEnableModels,
+      })),
+      now(),
+    );
+    return lists.map(({ connection, models, slug }) =>
+      withChosen(connection, models, slug, synced.get(connection.id) ?? new Map()),
+    );
+  }
+
+  function withChosen(
     connection: Connection,
     models: CatalogModel[],
     slug: string,
-  ): Promise<ConnectionModel[]> {
-    const chosen = await choices.sync(
-      connection.id,
-      models.map((m) => m.id),
-      connection.autoEnableModels,
-      now(),
-    );
+    chosen: Map<string, ModelChoice>,
+  ): ConnectionModel[] {
     return models.map((model) => ({
       ...model,
       ...(imagesOf(connection.host, model.id, model) && { images: true }),
@@ -340,6 +349,7 @@ export function createModels(options: ModelsOptions) {
 
     const results = await Promise.allSettled(list.map((c) => listOf(orgId, c, refresh)));
     const result: ModelList = { models: [], errors: [], turnedOff: [] };
+    const read: { connection: Connection; models: CatalogModel[]; slug: string }[] = [];
     for (const [index, settled] of results.entries()) {
       const connection = list[index]!;
       const { id: connectionId } = connection;
@@ -348,11 +358,15 @@ export function createModels(options: ModelsOptions) {
         result.errors.push({ connectionId, message });
         continue;
       }
-      for (const { enabled, firstSeenAt: _seen, ...model } of await withChoices(
+      read.push({
         connection,
-        settled.value,
-        slugs.get(connectionId) ?? connectionId,
-      )) {
+        models: settled.value,
+        slug: slugs.get(connectionId) ?? connectionId,
+      });
+    }
+    for (const [index, models] of (await withChoices(read)).entries()) {
+      const connectionId = read[index]!.connection.id;
+      for (const { enabled, firstSeenAt: _seen, ...model } of models) {
         if (enabled) result.models.push(model);
         else result.turnedOff.push({ ref: model.ref, name: model.name, connectionId });
       }
@@ -368,12 +382,12 @@ export function createModels(options: ModelsOptions) {
     const orgDefault = (await settings.get(orgId)).defaultModel;
     return {
       autoEnable: connection.autoEnableModels,
-      models: (await withChoices(connection, list, await slugIn(orgId, connection))).map(
-        (model) => ({
-          ...model,
-          orgDefault: model.ref === orgDefault,
-        }),
-      ),
+      models: (
+        await withChoices([{ connection, models: list, slug: await slugIn(orgId, connection) }])
+      )[0]!.map((model) => ({
+        ...model,
+        orgDefault: model.ref === orgDefault,
+      })),
     };
   }
 
@@ -584,7 +598,8 @@ export function createModels(options: ModelsOptions) {
       // A list that cannot be read leaves the model's reasoning unknown.
       const catalog = await listOf(orgId, connection, false).catch(() => []);
       const slug = connectionSlugs(list).get(connection.id) ?? connection.id;
-      const listed = (await withChoices(connection, catalog, slug)).find((m) => m.id === model);
+      const [shown] = await withChoices([{ connection, models: catalog, slug }]);
+      const listed = shown!.find((m) => m.id === model);
       if (listed && !listed.enabled) throw new ModelTurnedOff(listed.name);
       const gateway = gateways[connection.host];
       const images = imagesOf(connection.host, model, listed);

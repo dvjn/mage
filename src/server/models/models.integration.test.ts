@@ -1177,7 +1177,8 @@ describe("proxies", () => {
       baseUrl: null,
       headers: { "x-secret": null, "x-other": "o" },
     });
-    expect(await connections.proxyOf({ orgId, userId }, codexId)).toEqual({
+    const codex = (await connections.list({ orgId, userId })).filter((c) => c.id === codexId);
+    expect((await connections.shownOf(codex)).get(codexId)?.proxy).toEqual({
       baseUrl: null,
       headerNames: ["x-secret", "x-other"],
     });

@@ -152,13 +152,17 @@ export function modelRoutes(options: { connections: Connections; models: Models 
     await next();
   });
 
-  // A connection as the API shows it, with its proxy and the ends of its secrets.
-  async function shown(owner: Principal, connection: Connection) {
-    return summary(
-      connection,
-      await connections.proxyOf(owner, connection.id),
-      await connections.hintsOf(owner, connection.id),
-    );
+  // The connections as the API shows them, with their proxies and the ends of their secrets.
+  async function shown(list: Connection[]) {
+    const extra = await connections.shownOf(list);
+    return list.map((connection) => {
+      const { proxy, hints } = extra.get(connection.id)!;
+      return summary(connection, proxy, hints);
+    });
+  }
+
+  async function shownOne(connection: Connection) {
+    return (await shown([connection]))[0]!;
   }
 
   return new Hono<ApiEnv>()
@@ -204,21 +208,15 @@ export function modelRoutes(options: { connections: Connections; models: Models 
       return c.json({ ref, automatic } satisfies TitleModel, 200);
     })
     .get("/v1/connections", async (c) => {
-      const owner = signedIn(c.var.principal);
-      const list = await connections.list(owner);
-      return c.json(
-        await Promise.all(list.map(async (connection) => shown(owner, connection))),
-        200,
-      );
+      const list = await connections.list(signedIn(c.var.principal));
+      return c.json(await shown(list), 200);
     })
     .patch("/v1/connections/:id/proxy", manages, proxyInput, async (c) => {
       const owner = signedIn(c.var.principal);
       const id = c.req.param("id");
-      await connections.setProxy(owner, id, c.req.valid("json"));
+      const connection = await connections.setProxy(owner, id, c.req.valid("json"));
       await models.invalidate(id);
-      const connection = (await connections.list(owner)).find((found) => found.id === id);
-      if (!connection) throw new ServiceError(404, "Connection not found");
-      return c.json(await shown(owner, connection), 200);
+      return c.json(await shownOne(connection), 200);
     })
     .post("/v1/connections", manages, connectionInput, async (c) => {
       const owner = signedIn(c.var.principal);
@@ -235,7 +233,7 @@ export function modelRoutes(options: { connections: Connections; models: Models 
         secrets,
         proxy,
       });
-      return c.json(await shown(owner, connection), 200);
+      return c.json(await shownOne(connection), 200);
     })
     .patch("/v1/connections/:id", manages, connectionChange, async (c) => {
       const owner = signedIn(c.var.principal);
@@ -253,7 +251,7 @@ export function modelRoutes(options: { connections: Connections; models: Models 
         settings,
         secrets,
       });
-      return c.json(await shown(owner, changed), 200);
+      return c.json(await shownOne(changed), 200);
     })
     .get("/v1/connections/:id/models", refreshQuery, async (c) => {
       const { orgId } = signedIn(c.var.principal);

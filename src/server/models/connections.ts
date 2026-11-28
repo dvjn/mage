@@ -77,6 +77,9 @@ export interface CredentialStore {
   put(connectionId: string, credential: Credential): Promise<void>;
   // Null when the connection has none; throws when the stored value fails authentication.
   get(connectionId: string): Promise<Credential | null>;
+  // The credentials of the connections that have one, by connection id, in one read; throws as
+  // `get` does.
+  getMany(connectionIds: string[]): Promise<Map<string, Credential>>;
   delete(connectionId: string): Promise<void>;
   // Holds the credential for one renewal, if nobody else does; null when someone does or there is
   // none.
@@ -267,6 +270,32 @@ export function secretHint(name: string, value: string) {
     }
   }
   return value.length >= 12 ? `…${value.slice(-4)}` : "••••";
+}
+
+// What people see of a connection beyond its row.
+export interface ConnectionShown {
+  proxy: ProxySummary | null;
+  hints: Record<string, string>;
+}
+
+// The proxy a credential keeps, without its header values.
+function proxyOf(saved: Credential | undefined): ProxySummary | null {
+  const proxy = saved && anyCredentialSchema.parse(saved).proxy;
+  return proxy ? { baseUrl: proxy.baseUrl, headerNames: Object.keys(proxy.headers) } : null;
+}
+
+// The ends of the connection's secrets by field name, as people may see them again.
+function hintsOf(connection: Connection, saved: Credential | undefined): Record<string, string> {
+  if (connection.authKind === "oauth") return {};
+  const parsed = secretsCredentialSchema.safeParse(saved ?? {});
+  if (!parsed.success) return {};
+  const { apiKey, secrets = {} } = parsed.data;
+  return Object.fromEntries(
+    Object.entries({ ...secrets, ...(apiKey && { apiKey }) }).map(([name, value]) => [
+      name,
+      secretHint(name, value),
+    ]),
+  );
 }
 
 export function createConnections(options: ConnectionsOptions) {
@@ -537,21 +566,6 @@ export function createConnections(options: ConnectionsOptions) {
       return changed ?? { ...connection, ...changes };
     },
 
-    // The ends of the connection's secrets by field name, as people may see them again.
-    async hintsOf(owner: Owner, id: string): Promise<Record<string, string>> {
-      const connection = await connections.find(owner.orgId, id);
-      if (!connection || connection.authKind === "oauth") return {};
-      const saved = secretsCredentialSchema.safeParse((await credentials.get(id)) ?? {});
-      if (!saved.success) return {};
-      const { apiKey, secrets = {} } = saved.data;
-      return Object.fromEntries(
-        Object.entries({ ...secrets, ...(apiKey && { apiKey }) }).map(([name, value]) => [
-          name,
-          secretHint(name, value),
-        ]),
-      );
-    },
-
     // Removes a connection of the org with its credential. The provider is not told: these
     // sign-ins have no revocation.
     async remove(owner: Owner, id: string) {
@@ -725,20 +739,27 @@ export function createConnections(options: ConnectionsOptions) {
       });
     },
 
-    // The connection's proxy without its header values, or null when it has none.
-    async proxyOf(owner: Owner, id: string): Promise<ProxySummary | null> {
-      if (!(await connections.find(owner.orgId, id)))
-        throw new ServiceError(404, "Connection not found");
-      const saved = await credentials.get(id);
-      const proxy = saved && anyCredentialSchema.parse(saved).proxy;
-      return proxy ? { baseUrl: proxy.baseUrl, headerNames: Object.keys(proxy.headers) } : null;
+    // What people see of the connections beyond their rows, by id, from one read of their
+    // credentials: each one's proxy without its header values, or null when it has none, and the
+    // ends of its secrets by field name, none for a sign-in.
+    async shownOf(list: Connection[]): Promise<Map<string, ConnectionShown>> {
+      const saved = await credentials.getMany(list.map((connection) => connection.id));
+      return new Map(
+        list.map((connection) => {
+          const credential = saved.get(connection.id);
+          return [
+            connection.id,
+            { proxy: proxyOf(credential), hints: hintsOf(connection, credential) },
+          ];
+        }),
+      );
     },
 
     // Sets where the connection's provider API requests go and the headers they add. A null header
     // value keeps the stored one; a proxy with no base URL and no headers is removed.
-    async setProxy(owner: Owner, id: string, input: ProxyInput) {
-      if (!(await connections.find(owner.orgId, id)))
-        throw new ServiceError(404, "Connection not found");
+    async setProxy(owner: Owner, id: string, input: ProxyInput): Promise<Connection> {
+      const connection = await connections.find(owner.orgId, id);
+      if (!connection) throw new ServiceError(404, "Connection not found");
       const saved = await savedAny(id);
       const headers: Record<string, string> = {};
       for (const [name, value] of Object.entries(input.headers)) {
@@ -752,6 +773,7 @@ export function createConnections(options: ConnectionsOptions) {
         id,
         empty ? rest : { ...rest, proxy: { baseUrl: input.baseUrl, headers } },
       );
+      return connection;
     },
   };
 }

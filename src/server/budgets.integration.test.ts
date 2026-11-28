@@ -63,16 +63,8 @@ const GROWS: Record<string, { counts: [number, number]; why: string }> = {
     why: "a guest's access is read one thread at a time, seven reads each, on every beat",
   },
   "spaces list": {
-    counts: [14, 28],
-    why: "each space reads its org, its creator and its model choices on its own",
-  },
-  "connections list": {
-    counts: [8, 24],
-    why: "each connection finds itself and its credential again, for its proxy and its hints",
-  },
-  "models list": {
-    counts: [7, 15],
-    why: "each connection reads and syncs its model choices on its own",
+    counts: [14, 20],
+    why: "each space reads its org and its creator on its own",
   },
   "thread stream event": {
     counts: [127, 379],
@@ -125,17 +117,7 @@ const REPEATS: Record<string, Record<string, string>> = {
   },
   "spaces list": {
     "org (orgs/directory-store.ts) 5× (1 distinct)": "each space's standing reads its org",
-    "sync (models/choice-store.ts) 5×": "each connection's model choices are read on their own",
     "userOf [as user] (orgs/directory-store.ts) 5× (1 distinct)": "each space reads its creator",
-  },
-  "connections list": {
-    "find (models/connection-store.ts) 10× (5 distinct)":
-      "each connection's proxy and hints find it again",
-    "get (models/credential-store.ts) 9× (5 distinct)":
-      "each connection's proxy and hints read its credential",
-  },
-  "models list": {
-    "sync (models/choice-store.ts) 5×": "each connection's model choices are read on their own",
   },
   "thread stream event": {
     "activitySeen (views/read-store.ts) 12× (1 distinct)": FOLLOWER,
