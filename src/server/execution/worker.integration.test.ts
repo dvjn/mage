@@ -7,6 +7,7 @@ import { threadDetailSchema } from "@/shared/threads/detail.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { namedOtherwise } from "@/server/testing/named-tools.ts";
 import { expireLeases } from "@/server/testing/database.ts";
+import { eventually } from "@/server/testing/contract.ts";
 
 import { LeaseLost } from "./worker.ts";
 
@@ -508,6 +509,54 @@ describe("run leases", () => {
       }),
     ).rejects.toThrow(LeaseLost);
   });
+
+  // Two connections at once, which the database in the test's process cannot show.
+  it.skipIf(!process.env.TEST_DATABASE_URL)(
+    "keep a takeover waiting until the write that checked the lease commits",
+    async () => {
+      const { ada, post, runStore, sync, db } = await agentThread();
+      await post(ada, "Hello");
+      const claimed = await runStore.claim("worker-a", 60_000);
+      const lease = { runId: claimed!.id, owner: "worker-a", epoch: claimed!.leaseEpoch };
+      // The lease runs out before the write begins, as when its holder stalls.
+      await expireLeases(db, "run");
+      // A's write checks its lease, then stays open until the takeover is under way.
+      let commit!: () => void;
+      const committing = new Promise<void>((resolve) => (commit = resolve));
+      let checked!: () => void;
+      const held = new Promise<void>((resolve) => (checked = resolve));
+      const writing = sync.transact(async () => {
+        await runStore.hold(lease);
+        checked();
+        await committing;
+      });
+      await held;
+      const taking = runStore.takeOver(lease.runId, "worker-b", 60_000);
+      const blocked = eventually(
+        async () =>
+          (
+            await db.execute<{ waiting: number }>(
+              sql`select count(*)::int as waiting from pg_stat_activity
+                  where datname = current_database() and wait_event_type = 'Lock'`,
+            )
+          ).rows[0]!.waiting,
+        (waiting) => waiting > 0,
+      );
+      const first = await Promise.race([
+        taking.then(() => "taken"),
+        blocked.then(
+          () => "waiting",
+          () => "never",
+        ),
+      ]);
+      commit();
+      await writing;
+      expect(first).toBe("waiting");
+      // Once A's write is kept, the takeover goes on, under the next epoch.
+      expect((await taking)?.leaseEpoch).toBe(lease.epoch + 1);
+      await expect(runStore.hold(lease)).rejects.toThrow(LeaseLost);
+    },
+  );
 
   it("fail runs a stopped server left running and try their input again", async () => {
     const workspace = await agentThread();

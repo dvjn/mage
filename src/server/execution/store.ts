@@ -238,8 +238,11 @@ export function createRunStore(db: Db): RunStore {
       return await db.select(columns).from(run).where(staleWhere()).orderBy(asc(run.id));
     },
 
+    // Locks the run's row in share mode until the caller's transaction ends, so a takeover, whose
+    // update locks it for no key update, waits for the write that checked the lease to commit and
+    // only then takes the run. Key share would not make it wait.
     async hold(lease) {
-      const row = (await db.select(columns).from(run).where(held(lease)).limit(1))[0];
+      const row = (await db.select(columns).from(run).where(held(lease)).limit(1).for("share"))[0];
       if (!row) throw new LeaseLost(lease.runId);
       return row;
     },
