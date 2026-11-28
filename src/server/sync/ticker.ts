@@ -1,14 +1,14 @@
 // Periodic work: a pass now and then every so often, never two at once. A pass asked for while one
 // is under way makes that one go round once more. A pass that throws is logged and the next runs
 // as planned. The timer does not keep the process alive. A pass belongs to no trace, whoever asked
-// for it.
+// for it. Without a period, passes run only when asked for, as work that something else wakes.
 
 import { context, ROOT_CONTEXT } from "@opentelemetry/api";
 
 import type { Logger } from "@/server/kernel/logger.ts";
 
 export interface Ticker {
-  // A pass now, then one every period.
+  // A pass now, then one every period if it has one.
   start(): Promise<void>;
   // No more passes; resolves once the one under way is done.
   stop(): Promise<void>;
@@ -19,7 +19,7 @@ export interface Ticker {
 export function createTicker(
   name: string,
   pass: () => Promise<unknown>,
-  everyMs: number,
+  everyMs: number | undefined,
   logger: Logger,
 ): Ticker {
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -54,8 +54,10 @@ export function createTicker(
     async start() {
       if (timer) return;
       stopped = false;
-      timer = setInterval(() => void now(), everyMs);
-      timer.unref();
+      if (everyMs !== undefined) {
+        timer = setInterval(() => void now(), everyMs);
+        timer.unref();
+      }
       await now();
     },
 

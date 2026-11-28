@@ -65,7 +65,7 @@ export function createSync(deps: {
   function ticker(
     name: string,
     pass: () => Promise<unknown>,
-    everyMs: number,
+    everyMs?: number,
     opts: { singleton?: boolean } = {},
   ): Ticker {
     // A pass asked for inside a transaction runs outside it all the same.

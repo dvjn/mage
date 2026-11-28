@@ -1403,6 +1403,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       options.traces?.ended(run.id);
       // The run that follows this one, if any, is linked to it.
       options.traces?.caused(run.threadId, true);
+      strandedMaybe = true;
       await tick();
     }
   }
@@ -1491,15 +1492,19 @@ export function createRunWorker(options: RunWorkerOptions) {
       .finally(release);
   }
 
-  // Claims and begins the runs waiting, after failing those others left: one pass at a time,
-  // and asked for while one is under way, that one goes round once more.
-  const ticker = options.sync.ticker(
-    "runs",
-    async () => {
-      if (stopped) return;
-      await recover();
-      // Threads with something to start on and nothing under way start now, whatever start was
-      // missed.
+  // Whether the next pass looks for stranded threads: set by what may leave one, a wake of a
+  // thread with no run under way here, a run's end, which frees a place for its siblings, and
+  // every poll. A wake of a thread whose run is under way here is that run's to take in.
+  let strandedMaybe = false;
+
+  // Starts the threads with something to start on and nothing under way, whatever start was missed,
+  // when something may have left one; then claims and begins the runs waiting. One pass at a time,
+  // and asked for while one is under way, that one goes round once more. Wakes ask for this, so
+  // they pay for no recovery.
+  const claims = options.sync.ticker("runs", async () => {
+    if (stopped) return;
+    if (strandedMaybe) {
+      strandedMaybe = false;
       for (const threadId of await stranded()) {
         try {
           await advance(threadId, {});
@@ -1507,20 +1512,29 @@ export function createRunWorker(options: RunWorkerOptions) {
           logger.error({ err, threadId }, "stranded thread not started");
         }
       }
-      for (
-        let run = await runs.claim(owner, leaseMs);
-        run;
-        run = await runs.claim(owner, leaseMs)
-      ) {
-        await begin(run);
-      }
+    }
+    for (let run = await runs.claim(owner, leaseMs); run; run = await runs.claim(owner, leaseMs)) {
+      await begin(run);
+    }
+  });
+  const tick = () => claims.now();
+
+  // Every poll, and at once when signals may have been missed: fails the runs others left, then
+  // looks for stranded threads and claims. A run whose holder died is failed at most a poll after
+  // its lease runs out.
+  const sweeps = options.sync.ticker(
+    "run-sweep",
+    async () => {
+      if (stopped) return;
+      await recover();
+      strandedMaybe = true;
+      await tick();
     },
     pollMs,
   );
-  const tick = () => ticker.now();
 
-  // Keeps the leases of the runs in progress here, letting go of any no longer this worker's, and
-  // fails those others left.
+  // Keeps the leases of the runs in progress here, letting go of any no longer this worker's. What
+  // others left is the sweep's.
   const keeper = options.sync.keeper({
     name: "runs",
     everyMs: leaseMs / 3,
@@ -1539,12 +1553,11 @@ export function createRunWorker(options: RunWorkerOptions) {
     onLost: (execution: Running) => {
       execution.controller.abort({ kind: "lease" } satisfies Abort);
     },
-    sweep: recover,
   });
 
   return {
     // Fails the runs a stopped server left running whose leases have expired. Call before serving
-    // and starting; the worker looks again as it ticks.
+    // and starting; the worker looks again every poll.
     async recover() {
       await recover();
     },
@@ -1582,8 +1595,10 @@ export function createRunWorker(options: RunWorkerOptions) {
       const woken = async (threadId: string) => {
         // Whatever woke the thread is linked from its next run, and from the one under way.
         const cause = options.traces?.caused(threadId);
+        let underWay = false;
         for (const execution of executions.values()) {
           if (execution.run.threadId !== threadId) continue;
+          underWay = true;
           // Not the run's own work, as when one of its tools wakes its thread.
           const own = cause?.context.traceId === execution.span.spanContext().traceId;
           if (cause && !own) execution.span.addLink(cause);
@@ -1593,6 +1608,7 @@ export function createRunWorker(options: RunWorkerOptions) {
             if (!(err instanceof LeaseLost)) logger.error({ err }, "stop check failed");
           }
         }
+        if (!underWay) strandedMaybe = true;
         await tick();
       };
       const wakes = signals.onWake(
@@ -1601,18 +1617,20 @@ export function createRunWorker(options: RunWorkerOptions) {
       );
       // What may have been missed is looked for at once.
       const gaps = signals.onGap(() => {
-        void tick();
+        void sweeps.now();
         void keeper.beat();
       });
       unsubscribe = [wakes, gaps];
       await keeper.start();
-      await ticker.start();
+      await claims.start();
+      await sweeps.start();
     },
 
     // Stops claiming and lets the runs in progress go, for recovery here or elsewhere.
     async stop() {
       stopped = true;
-      await ticker.stop();
+      await sweeps.stop();
+      await claims.stop();
       await keeper.stop();
       for (const stop of unsubscribe) stop();
       unsubscribe = [];
@@ -1622,8 +1640,9 @@ export function createRunWorker(options: RunWorkerOptions) {
       await Promise.allSettled([...executions.values()].map((execution) => execution.done));
     },
 
-    // Resolves once no run is in progress and none is waiting to be claimed.
+    // Resolves once no run is in progress and none is waiting to be claimed or started.
     async idle() {
+      strandedMaybe = true;
       for (;;) {
         await tick();
         if (executions.size === 0) return;

@@ -98,6 +98,19 @@ describe("tickers", () => {
     await ticker.stop();
   });
 
+  it("without a period, pass only when asked", async () => {
+    let passes = 0;
+    const ticker = createTicker("t", async () => void (passes += 1), undefined, logged().logger);
+    await ticker.start();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(passes).toBe(1);
+    await ticker.now();
+    expect(passes).toBe(2);
+    await ticker.stop();
+    await ticker.now();
+    expect(passes).toBe(2);
+  });
+
   it("wait for the pass under way as they stop, and run no more", async () => {
     const held = heldPasses();
     const ticker = createTicker("t", held.pass, 100, logged().logger);
