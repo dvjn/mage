@@ -9,7 +9,14 @@ import { createRunTraces } from "@/server/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { uploaded } from "@/server/testing/files.ts";
 import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/testing/busy-thread.ts";
-import { queries } from "@/server/testing/tracing.ts";
+import {
+  describeRepeats,
+  finishedSpans,
+  queries,
+  repeated,
+  repeatKey,
+  type Statement,
+} from "@/server/testing/tracing.ts";
 import { createMemoryStore } from "@/server/memory/store.ts";
 import type { ToolSpec } from "@/server/tools/registry.ts";
 import { SAVE_MEMORY, SEARCH_MEMORY } from "@/shared/memory.ts";
@@ -30,8 +37,6 @@ const MAX = {
   busyDetail: { owner: 108, guest: 133 },
   // What a page of forty rows reads beyond one of ten: the other threads its rows name.
   longPageMore: 18,
-  // A guest's list feed over two hundred shared threads; its flush reads which they follow, once.
-  guestFeed: { flush: 1620, recheck: 1416 },
   // A thread's opening notice of a space's memory.
   memoryNotice: 20,
   // What each call a script makes adds to its run: its two writes, its tool's rules now, and
@@ -42,6 +47,151 @@ const MAX = {
   scriptPause: 228,
   // Going on reads the calls it waited on by their ids, however many it gathered.
   scriptResume: 207,
+};
+
+// The paths that read more the more they list, each with what it reads at the two sizes its shape
+// test measures and why it grows. A path not named here reads as much at both sizes; one named
+// here reads exactly this, so a change that makes it flat, or cheaper, takes its entry out or
+// lowers it, and one that makes it dearer says why.
+const GROWS: Record<string, { counts: [number, number]; why: string }> = {
+  "guest feed flush": {
+    counts: [35, 161],
+    why: "a guest's access is read one thread at a time, seven reads each",
+  },
+  "guest feed recheck": {
+    counts: [29, 155],
+    why: "a guest's access is read one thread at a time, seven reads each, on every beat",
+  },
+  "spaces list": {
+    counts: [14, 28],
+    why: "each space reads its org, its creator and its model choices on its own",
+  },
+  "connections list": {
+    counts: [10, 26],
+    why: "each connection finds itself and its credential again, for its proxy and its hints",
+  },
+  "models list": {
+    counts: [7, 15],
+    why: "each connection reads and syncs its model choices on its own",
+  },
+  "thread stream event": {
+    counts: [127, 379],
+    why: "each follower's listeners read the thread, access, activity and tasks again from its id",
+  },
+};
+
+// Why the reads repeat that the paths share.
+const ACCESS_AGAIN = "access is read again by the work it lets through";
+const GUEST_ACCESS = "a guest's access is read one thread at a time";
+const FOLLOWER = "each follower's listeners read it again from the thread's id";
+
+// The reads a path is known to run again in one piece of work, as `repeatKey` names them, each
+// with why. A repeat not named here fails its test, and so does one named that no longer happens,
+// so the entries leave as the re-reads go.
+const REPEATS: Record<string, Record<string, string>> = {
+  "thread sidebar": { "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN },
+  "thread list": { "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN },
+  "thread search": {
+    "get (orgs/setting-store.ts) 2× (1 distinct)": "the org's settings, again for its models",
+    "list (models/connection-store.ts) 2× (1 distinct)":
+      "model availability and the models shown each list the connections",
+    "org (orgs/directory-store.ts) 2× (1 distinct)": "each space's standing reads its org",
+  },
+  "guest feed flush": {
+    "find (guests/store.ts) 21×": GUEST_ACCESS,
+    "find (spaces/store.ts) 22× (1 distinct)": GUEST_ACCESS,
+    "get (orgs/setting-store.ts) 22× (1 distinct)": GUEST_ACCESS,
+    "groupRole (guests/store.ts) 21×": GUEST_ACCESS,
+    "hostSpaceName (guests/store.ts) 21×": GUEST_ACCESS,
+    "org (orgs/directory-store.ts) 21× (1 distinct)": GUEST_ACCESS,
+    "roleIn (orgs/directory-store.ts) 21× (1 distinct)": GUEST_ACCESS,
+  },
+  "guest feed recheck": {
+    "find (guests/store.ts) 21×": GUEST_ACCESS,
+    "find (spaces/store.ts) 21× (1 distinct)": GUEST_ACCESS,
+    "get (orgs/setting-store.ts) 21× (1 distinct)": GUEST_ACCESS,
+    "groupRole (guests/store.ts) 21×": GUEST_ACCESS,
+    "hostSpaceName (guests/store.ts) 21×": GUEST_ACCESS,
+    "org (orgs/directory-store.ts) 22× (2 distinct)": GUEST_ACCESS,
+    "roleIn (orgs/directory-store.ts) 21× (1 distinct)": GUEST_ACCESS,
+  },
+  "member feed flush": {
+    "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN,
+    "get (orgs/setting-store.ts) 2× (1 distinct)": ACCESS_AGAIN,
+  },
+  "member feed recheck": {
+    "org (orgs/directory-store.ts) 2× (1 distinct)":
+      "access and the space's standing each read the org",
+  },
+  "spaces list": {
+    "org (orgs/directory-store.ts) 5× (1 distinct)": "each space's standing reads its org",
+    "sync (models/choice-store.ts) 5×": "each connection's model choices are read on their own",
+    "userOf [as user] (orgs/directory-store.ts) 5× (1 distinct)": "each space reads its creator",
+  },
+  "connections list": {
+    "find (models/connection-store.ts) 10× (5 distinct)":
+      "each connection's proxy and hints find it again",
+    "get (models/credential-store.ts) 9× (5 distinct)":
+      "each connection's proxy and hints read its credential",
+  },
+  "models list": {
+    "sync (models/choice-store.ts) 5×": "each connection's model choices are read on their own",
+  },
+  "thread stream event": {
+    "activitySeen (views/read-store.ts) 12× (1 distinct)": FOLLOWER,
+    "branches (threads/store.ts) 3× (1 distinct)": FOLLOWER,
+    "children (threads/store.ts) 9× (1 distinct)": FOLLOWER,
+    "eventsWhere (threads/store.ts) 61× (6 distinct)": FOLLOWER,
+    "find (spaces/store.ts) 48× (1 distinct)": FOLLOWER,
+    "find (threads/store.ts) 75× (1 distinct)": FOLLOWER,
+    "get (orgs/setting-store.ts) 36× (1 distinct)": FOLLOWER,
+    "inThread (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
+    "ofParents (subagents/store.ts) 36× (1 distinct)": FOLLOWER,
+    "org (orgs/directory-store.ts) 24× (1 distinct)": FOLLOWER,
+    "person (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
+    "roleRows (spaces/store.ts) 24× (1 distinct)": FOLLOWER,
+    "sharedWith (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
+    "waiting (calls/store.ts) 12× (1 distinct)": FOLLOWER,
+    "waiting (queue/store.ts) 3× (1 distinct)": FOLLOWER,
+  },
+  "thread detail": {
+    "find (threads/store.ts) 2× (1 distinct)": ACCESS_AGAIN,
+    "get (orgs/setting-store.ts) 2× (1 distinct)": ACCESS_AGAIN,
+  },
+  "thread tray": {
+    "eventsWhere (threads/store.ts) 2× (1 distinct)":
+      "each fold of the thread checks its newest event",
+    "find (spaces/store.ts) 4× (1 distinct)": "tasks find the space for its agent, org and access",
+    "find (threads/store.ts) 5× (1 distinct)": "access, the fold and tasks each find the thread",
+    "get (orgs/setting-store.ts) 3× (1 distinct)":
+      "tasks read the org's settings for its agent and access",
+    "ofParents (subagents/store.ts) 3× (1 distinct)": "tasks and the tray each read the subagents",
+    "org (orgs/directory-store.ts) 2× (1 distinct)": "tasks check each writer's access again",
+    "roleRows (spaces/store.ts) 2× (1 distinct)": "tasks check each writer's access again",
+  },
+  "later run": {
+    "eventsWhere (threads/store.ts) 6× (4 distinct)":
+      "each append reads back its event, and each fold checks the newest",
+    "find (subagents/store.ts) 2× (1 distinct)":
+      "a run's end asks twice whether it is a subagent's",
+    "find (threads/store.ts) 3× (1 distinct)": "the worker and the run's step each find the thread",
+    "hold (execution/store.ts) 8× (1 distinct)": "every write of the run checks its lease",
+    "list (models/connection-store.ts) 2× (1 distinct)":
+      "model availability and opening the model each list the connections",
+    "lock (threads/store.ts) 4× (1 distinct)": "each write locks the thread in its own transaction",
+    "openFor (calls/store.ts) 2× (1 distinct)":
+      "a run's end and its calls each read the open calls",
+    "sync (models/choice-store.ts) 2× (1 distinct)":
+      "model availability and opening the model each read the choices",
+    "waiting (queue/store.ts) 3× (1 distinct)": "each write that admits messages reads the queue",
+  },
+};
+
+// Counts tracked as the work that lowers them lands, each read as what it is now.
+const TRACKED = {
+  // The activity contract's check that each reader sees the same tray and rows: all of it, from
+  // arranging the busy thread on, and the reads of its three readers alone.
+  busyThread: { all: 3000, reads: 1080 },
 };
 
 // Ada's space with twenty threads, and a thread of fifty notes.
@@ -67,19 +217,145 @@ async function arranged() {
   return { ...t, notes: threadId, get };
 }
 
+// What the path reads at a small and a larger size, judged against its entry in GROWS, and the
+// statements it runs again at the larger, against REPEATS. Soft, so one run names every offender.
+async function flat(
+  path: string,
+  sizes: [number, number],
+  measure: (size: number) => Promise<readonly Statement[]>,
+) {
+  const small = await measure(sizes[0]);
+  const large = await measure(sizes[1]);
+  // None counted would mean the driver is not traced, not that a path is free.
+  expect(small.length).toBeGreaterThan(0);
+  const counts = [small.length, large.length];
+  const known = GROWS[path];
+  if (known) {
+    expect
+      .soft(counts, `${path}, ${known.why}: lower its entry in GROWS, or take it out once flat`)
+      .toEqual(known.counts);
+  } else {
+    expect
+      .soft(counts, `${path} reads more for ${sizes[1]} than for ${sizes[0]}`)
+      .toEqual([counts[0], counts[0]]);
+  }
+  repeatsAre(path, large);
+}
+
+// What `make` arranges and measures at each size, made once however many paths read it.
+function bySize<T>(make: (size: number) => Promise<T>) {
+  const made = new Map<number, Promise<T>>();
+  return (size: number) => {
+    if (!made.has(size)) made.set(size, make(size));
+    return made.get(size)!;
+  };
+}
+
+// The statements the path runs again are those REPEATS names for it.
+function repeatsAre(path: string, statements: readonly Statement[]) {
+  const found = repeated(statements);
+  const allowed = REPEATS[path] ?? {};
+  const unknown = found.filter((one) => !(repeatKey(one) in allowed));
+  expect
+    .soft(
+      found.map(repeatKey).sort(),
+      `${path} runs these again, which REPEATS does not name:\n${describeRepeats(unknown)}\n`,
+    )
+    .toEqual(Object.keys(allowed).sort());
+}
+
+// Until the database has been quiet for a while, so what the work set off is counted too.
+async function settled() {
+  for (let seen = -1; seen !== finishedSpans().length;) {
+    seen = finishedSpans().length;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+}
+
+// What a person's GET of the path reads.
+async function read(
+  t: { api: Awaited<ReturnType<typeof agentThread>>["api"] },
+  path: string,
+  cookie: string,
+) {
+  const { statements } = await queries(async () => {
+    const res = await t.api("GET", path, cookie);
+    expect(res.status).toBe(200);
+    await res.text();
+  });
+  return statements;
+}
+
+// Ada's space with `count` threads besides her first, made at once.
+async function withThreads(count: number) {
+  const t = await agentThread({}, { traces: createRunTraces() });
+  const made = await t.app.request("/api/test/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ threads: { email: "ada@example.com", count, prefix: "Thread" } }),
+  });
+  expect(made.status).toBe(200);
+  return t;
+}
+
+// Ada's space with `count` threads, each shared with Hedy as a guest.
+async function sharedWith(count: number) {
+  const t = await withThreads(count);
+  const hedy = await t.signUp("Hedy Lamarr", "hedy@example.com");
+  const shared = await t.app.request("/api/test/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      shareThreads: { ownerEmail: "ada@example.com", guestEmail: "hedy@example.com" },
+    }),
+  });
+  expect(shared.status).toBe(200);
+  return { ...t, hedy };
+}
+
+// What the person's list feed reads as every thread of the space changes at once, and on its
+// beat's recheck.
+async function feedOf(
+  t: Awaited<ReturnType<typeof withThreads>>,
+  who: Parameters<Awaited<ReturnType<typeof withThreads>>["views"]["lists"]["feed"]>[0],
+) {
+  const ids = (await t.threadStore.listInSpace(t.space.id)).map((thread) => thread.id);
+  const told = new Set<string>();
+  const feed = await t.views.lists.feed(who, (item) => {
+    if (item.kind === "thread") told.add(item.thread.id);
+  });
+  // Announced at once, as one write that changes them all would, so the announcing reads the same
+  // for any number.
+  const flush = await queries(async () => {
+    await t.transact(async () => {
+      for (const threadId of ids) t.signals.changed({ threadId });
+    });
+    while (told.size < ids.length) await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+  const recheck = await queries(() => feed.recheck());
+  feed.stop();
+  return { flush: flush.statements, recheck: recheck.statements };
+}
+
 describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wait on", () => {
   it("stay within their budgets", async () => {
     const t = await arranged();
-    // None counted would mean the driver is not traced, not that a path is free.
-    const counted = async (path: string) => {
-      const { count } = await queries(() => t.get(path));
+    // None counted would mean the driver is not traced, not that a path is free. With a name,
+    // what the path runs again is judged against REPEATS too.
+    const counted = async (path: string, name?: string) => {
+      const { count, statements } = await queries(() => t.get(path));
       expect(count).toBeGreaterThan(0);
+      if (name) repeatsAre(name, statements);
       return count;
     };
-    expect(await counted(`/threads/${t.notes}`)).toBeLessThanOrEqual(MAX.detail);
-    expect(await counted(`/threads/${t.notes}/rows?before=40`)).toBeLessThanOrEqual(MAX.rows);
+    expect(await counted(`/threads/${t.notes}`, "thread detail")).toBeLessThanOrEqual(MAX.detail);
+    expect(await counted(`/threads/${t.notes}/rows?before=40`, "thread rows")).toBeLessThanOrEqual(
+      MAX.rows,
+    );
     expect(await counted(`/spaces/${t.space.id}/threads`)).toBeLessThanOrEqual(MAX.threadList);
-    expect(await counted(`/threads/${t.notes}/activity`)).toBeLessThanOrEqual(MAX.tray);
+    expect(await counted(`/threads/${t.notes}/activity`, "thread tray")).toBeLessThanOrEqual(
+      MAX.tray,
+    );
     // One message, one model step, no tools: what the run makes, not the post that woke it.
     await t.start();
     const first = await queries(async () => {
@@ -132,8 +408,37 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     const many = await later(15);
     expect(many.count).toBe(few.count);
     expect(few.count).toBeLessThanOrEqual(MAX.run);
+    repeatsAre("later run", few.statements);
     const settings = /\b(tool_setting|toolset_setting|tool_policy|mcp_server)\b/;
     expect(few.texts.filter((text) => settings.test(text))).toEqual([]);
+  });
+
+  it("of a busy thread's arranging and its readers' trays and rows are tracked", async () => {
+    // As the activity contract's check that each reader sees the same tray and rows does it.
+    const arranged = await queries(busyThread);
+    const { w, guest } = arranged.result;
+    const { count: reads } = await queries(async () => {
+      for (const who of [w.ada, w.alan, guest]) {
+        await w.activity(who);
+        await w.activity(who);
+        await w.detail(who);
+        await w.detail(who);
+      }
+    });
+    const count = arranged.count + reads;
+    // Arranging waits by polling, and what the readers read depends on how far the background
+    // work has got, so both vary; each is held under what was measured, and a change that lowers
+    // one well below it lowers its number too.
+    for (const [name, measured] of [
+      ["all", count],
+      ["reads", reads],
+    ] as const) {
+      const tracked = TRACKED.busyThread[name];
+      expect(measured).toBeLessThanOrEqual(tracked);
+      expect(measured, `lower TRACKED.busyThread.${name} to what it reads now`).toBeGreaterThan(
+        tracked * 0.8,
+      );
+    }
   });
 
   it("of a busy thread stay within their budgets, for its owner and a guest", async () => {
@@ -186,15 +491,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(forty.count).toBeLessThanOrEqual(ten.count + MAX.longPageMore);
   });
 
-  it("of a space's sidebar and list read as often for forty threads as for five, followed or not, with a level", async () => {
-    const counted = async (count: number) => {
-      const t = await agentThread({}, { traces: createRunTraces() });
-      const made = await t.app.request("/api/test/seed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ threads: { email: "ada@example.com", count, prefix: "Thread" } }),
-      });
-      expect(made.status).toBe(200);
+  it("of a space's thread lists read as often for twenty threads as for two, followed or not, with a level", async () => {
+    const listed = bySize(async (count) => {
+      const t = await withThreads(count);
       const ids = (await t.threadStore.listInSpace(t.space.id)).map((thread) => thread.id);
       // Every other one followed.
       for (const id of ids.filter((_, index) => index % 2 === 0)) await t.follow(t.ada.cookie, id);
@@ -204,25 +503,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
         followNew: true,
       });
       expect(level.status).toBe(200);
-      const read = async (path: string) =>
-        (
-          await queries(async () => {
-            const res = await t.api("GET", path, t.ada.cookie);
-            expect(res.status).toBe(200);
-            await res.text();
-          })
-        ).count;
       return {
-        sidebar: await read(`/spaces/${t.space.id}/threads/sidebar`),
-        list: await read(`/spaces/${t.space.id}/threads`),
-        unread: await read(`/spaces/${t.space.id}/threads/page?limit=50&show=unread`),
+        sidebar: await read(t, `/spaces/${t.space.id}/threads/sidebar`, t.ada.cookie),
+        list: await read(t, `/spaces/${t.space.id}/threads`, t.ada.cookie),
+        unread: await read(
+          t,
+          `/spaces/${t.space.id}/threads/page?limit=50&show=unread`,
+          t.ada.cookie,
+        ),
+        search: await read(t, "/threads/search?q=Thread", t.ada.cookie),
       };
-    };
-    const few = await counted(5);
-    const many = await counted(40);
-    expect(many.sidebar).toBeLessThanOrEqual(few.sidebar);
-    expect(many.list).toBeLessThanOrEqual(few.list);
-    expect(many.unread).toBeLessThanOrEqual(few.unread);
+    });
+    for (const path of ["sidebar", "list", "unread", "search"] as const) {
+      await flat(`thread ${path}`, [2, 20], async (count) => (await listed(count))[path]);
+    }
   });
 
   it("of a message read as often with ten images as with one", async () => {
@@ -256,31 +550,88 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(await counted(12)).toBeLessThanOrEqual(await counted(3));
   });
 
-  it("of a guest's list feed over two hundred shared threads stay where they are measured", async () => {
-    const t = await agentThread();
-    const seed = async (body: object) =>
-      t.app.request("/api/test/seed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+  it("of list feeds and a guest's shared list read as often for twenty threads as for two", async () => {
+    const guest = bySize(async (count) => {
+      const t = await sharedWith(count);
+      return {
+        ...(await feedOf(t, t.hedy)),
+        shared: await read(t, "/shared-threads", t.hedy.cookie),
+        sharedPage: await read(t, "/shared-threads/page?limit=50", t.hedy.cookie),
+      };
+    });
+    const member = bySize(async (count) => {
+      const t = await withThreads(count);
+      return feedOf(t, t.ada);
+    });
+    await flat("guest feed flush", [2, 20], async (count) => (await guest(count)).flush);
+    await flat("guest feed recheck", [2, 20], async (count) => (await guest(count)).recheck);
+    await flat("shared threads", [2, 20], async (count) => (await guest(count)).shared);
+    await flat("shared threads page", [2, 20], async (count) => (await guest(count)).sharedPage);
+    await flat("member feed flush", [2, 20], async (count) => (await member(count)).flush);
+    await flat("member feed recheck", [2, 20], async (count) => (await member(count)).recheck);
+  });
+
+  it("of the spaces, connections and models lists read as often for five as for one", async () => {
+    const listed = bySize(async (count) => {
+      const t = await agentThread({}, { traces: createRunTraces() });
+      // Each more model of a provider of its own, which is a connection of its own.
+      await t.models.offer(Array.from({ length: count - 1 }, (_, n) => `k${n}/m`));
+      for (let n = 1; n < count; n += 1) await t.createSpace(t.ada.cookie, `Space ${n}`);
+      const connections = await t.api("GET", "/connections", t.ada.cookie);
+      expect(((await connections.json()) as unknown[]).length).toBe(count);
+      return {
+        spaces: await read(t, "/spaces", t.ada.cookie),
+        connections: await read(t, "/connections", t.ada.cookie),
+        models: await read(t, "/models", t.ada.cookie),
+      };
+    });
+    for (const path of ["spaces", "connections", "models"] as const) {
+      await flat(`${path} list`, [1, 5], async (count) => (await listed(count))[path]);
+    }
+  });
+
+  it("of a thread's stream for one event stay the same however many follow it", async () => {
+    // What the followers read on one event, beyond what posting it reads alone.
+    const streamed = async (followers: number) => {
+      const t = await agentThread({}, { traces: createRunTraces() });
+      const post = async (text: string) => {
+        const res = await t.api("POST", `/threads/${t.thread.id}/messages`, t.ada.cookie, {
+          text,
+          mode: "queue",
+        });
+        expect(res.status).toBe(202);
+      };
+      await post("Warm");
+      await settled();
+      const alone = await queries(async () => {
+        await post("Alone");
+        await settled();
       });
-    await seed({ threads: { email: "ada@example.com", count: 200, prefix: "Shared" } });
-    const hedy = await t.signUp("Hedy Lamarr", "hedy@example.com");
-    await seed({ shareThreads: { ownerEmail: "ada@example.com", guestEmail: "hedy@example.com" } });
-    const shared = (await t.threadStore.listInSpace(t.space.id)).map((thread) => thread.id);
-    const told = new Set<string>();
-    const feed = await t.views.lists.feed(hedy, (item) => {
-      if (item.kind === "thread") told.add(item.thread.id);
-    });
-    const flush = await queries(async () => {
-      for (const threadId of shared) t.signals.changed({ threadId });
-      while (told.size < shared.length) await new Promise((resolve) => setTimeout(resolve, 5));
-    });
-    const recheck = await queries(() => feed.recheck());
-    feed.stop();
-    // The feed still checks a guest's threads one by one, so these grow with the threads shared.
-    expect(flush.count).toBeLessThanOrEqual(MAX.guestFeed.flush);
-    expect(recheck.count).toBeLessThanOrEqual(MAX.guestFeed.recheck);
+      let told = 0;
+      const follows = [];
+      for (let n = 0; n < followers; n += 1) {
+        follows.push(
+          await t.views.thread.follow(t.ada, t.thread.id, 0, (item) => {
+            if (item !== "ended" && item.kind === "rows") told += 1;
+          }),
+        );
+      }
+      while (told < followers) await new Promise((resolve) => setTimeout(resolve, 5));
+      await settled();
+      const followed = await queries(async () => {
+        await post("Followed");
+        await settled();
+      });
+      for (const follow of follows) follow.stop();
+      // Less one of each statement the post alone made, by its text, as its values differ.
+      const posting = alone.statements.map((one) => one.text);
+      return followed.statements.filter((one) => {
+        const at = posting.indexOf(one.text);
+        if (at >= 0) posting.splice(at, 1);
+        return at < 0;
+      });
+    };
+    await flat("thread stream event", [1, 3], streamed);
   });
 
   it("of a space's memory stay the same however many entries, topics and threads it has", async () => {

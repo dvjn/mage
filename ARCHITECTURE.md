@@ -54,7 +54,7 @@ The rules behind it:
 
 - **Ids at the edge, rows inside.** Routes, stream handlers and run steps turn ids into rows once and pass the rows down. A function that takes a `Thread` cannot quietly fetch it again, and its signature shows what it depends on.
 - **Sets across seams.** An interface used by a list takes the whole list. The loop lives inside one query, never around many calls.
-- **Query count is flat.** Reading a list, feed or stream costs the same number of queries for 2 items as for 200. Checked by the query budgets in `src/server/budgets.integration.test.ts`; **target**: shape assertions there (N=2 equals N=20) and a check that fails when the same statement runs twice in one request.
+- **Query count is flat.** Reading a list, feed or stream costs the same number of queries for 2 items as for 200. Checked by the query budgets in `src/server/budgets.integration.test.ts`: shape assertions (N=2 equals N=20), and a check that fails when a read runs twice with the same values, or once per item, in one request. Today's offenders are listed there, each with its count and why; an entry leaves when its path is fixed. **Target**: the list is empty, and every budget test runs the repeat check.
 - **Stamps, not re-reads.** **Target.** Each thread carries a version stamp; "did anything change" is one cheap read of it, not a rebuild.
 - **A write is one unit.** It locks, changes and returns what it wrote, in one transaction, without reading back what it just wrote.
 - **Push what changed.** A write announces what changed; listeners update from that, once per burst, rather than each rebuilding from scratch.
