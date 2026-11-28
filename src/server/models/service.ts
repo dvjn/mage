@@ -30,7 +30,6 @@ import type { Catalog, CatalogModel } from "./catalog.ts";
 import {
   type Connection,
   type ConnectionStore,
-  ConnectionError,
   type Connections,
   type HostConnectionChange,
   type NewHostConnection,
@@ -244,9 +243,9 @@ export function createModels(options: ModelsOptions) {
       keep(orgId, id, updatedAt, models);
       return models;
     } catch (err) {
-      if (err instanceof ConnectionError) throw err;
+      if (err instanceof ServiceError) throw err;
       logger.warn({ err, host }, "model list failed");
-      throw new ConnectionError(502, `Could not read the ${hostOf(host).label} models. Try again.`);
+      throw new ServiceError(502, `Could not read the ${hostOf(host).label} models. Try again.`);
     }
   }
 
@@ -284,7 +283,7 @@ export function createModels(options: ModelsOptions) {
 
   async function connectionIn(orgId: string, id: string) {
     const connection = await connections.find(orgId, id);
-    if (!connection) throw new ConnectionError(404, "Connection not found");
+    if (!connection) throw new ServiceError(404, "Connection not found");
     return connection;
   }
 
@@ -481,11 +480,16 @@ export function createModels(options: ModelsOptions) {
     request: ModelRequest,
     signal: AbortSignal,
   ): AsyncIterable<ModelEvent> {
+    // A connection that is gone, or whose sign-in cannot be renewed, fails as a sign-in would.
     const token = (force: boolean, refused?: string) =>
-      tokens.withFreshToken(orgId, connectionId, (fresh) => Promise.resolve(fresh), {
-        force,
-        refused,
-      });
+      tokens
+        .withFreshToken(orgId, connectionId, (fresh) => Promise.resolve(fresh), {
+          force,
+          refused,
+        })
+        .catch((err: unknown) => {
+          throw err instanceof ServiceError ? new ModelError("auth", err.message) : err;
+        });
     let begun = false;
     const first = await token(false);
     try {
@@ -519,10 +523,10 @@ export function createModels(options: ModelsOptions) {
     } catch (err) {
       logger.info({ err, host }, "connection refused");
       const said = err instanceof Error && err.message ? ` (${err.message})` : "";
-      throw new ConnectionError(400, `${hostOf(host).label} did not accept these details${said}.`);
+      throw new ServiceError(400, `${hostOf(host).label} did not accept these details${said}.`);
     }
     if (list.length === 0) {
-      throw new ConnectionError(400, `${hostOf(host).label} lists no models; give their ids.`);
+      throw new ServiceError(400, `${hostOf(host).label} lists no models; give their ids.`);
     }
     return list;
   }

@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import * as z from "zod";
 
+import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { OAuthAttempts } from "@/server/oauth/attempts.ts";
 import type { Sync, Transact } from "@/server/sync/sync.ts";
@@ -93,15 +94,6 @@ export interface CredentialStore {
 export type DeviceKind = "codex";
 export type CodeKind = "claude";
 export type AccountKind = DeviceKind | CodeKind;
-
-export class ConnectionError extends Error {
-  readonly status: 400 | 404 | 409 | 502;
-
-  constructor(status: ConnectionError["status"], message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 // The org's owner acting on its connections.
 export interface Owner {
@@ -280,7 +272,7 @@ export function createConnections(options: ConnectionsOptions) {
 
   async function rejectIfConnected(kind: AccountKind, orgId: string) {
     if ((await connections.list(orgId)).some((c) => c.authKind === "oauth" && c.host === kind)) {
-      throw new ConnectionError(409, `${providers[kind].label} is already connected`);
+      throw new ServiceError(409, `${providers[kind].label} is already connected`);
     }
   }
 
@@ -299,13 +291,13 @@ export function createConnections(options: ConnectionsOptions) {
 
   async function savedCredential(connectionId: string) {
     const saved = await credentials.get(connectionId);
-    if (!saved) throw new ConnectionError(404, "Connection not found");
+    if (!saved) throw new ServiceError(404, "Connection not found");
     return credentialSchema.parse(saved);
   }
 
   async function savedAny(connectionId: string) {
     const saved = await credentials.get(connectionId);
-    if (!saved) throw new ConnectionError(404, "Connection not found");
+    if (!saved) throw new ServiceError(404, "Connection not found");
     return anyCredentialSchema.parse(saved);
   }
 
@@ -325,7 +317,7 @@ export function createConnections(options: ConnectionsOptions) {
 
   function rejected(kind: AccountKind, err: unknown) {
     logger.warn({ err, kind }, "account sign-in failed");
-    return new ConnectionError(
+    return new ServiceError(
       502,
       `${providers[kind].label} did not accept the sign-in. Start again.`,
     );
@@ -375,7 +367,7 @@ export function createConnections(options: ConnectionsOptions) {
           await options.transact(async () => {
             const connection = await save(kind, owner, tokens);
             if (!(await attempts.completeHeld(lease, connection.id))) {
-              throw new ConnectionError(409, "Sign-in cancelled.");
+              throw new ServiceError(409, "Sign-in cancelled.");
             }
           });
           continue;
@@ -396,7 +388,7 @@ export function createConnections(options: ConnectionsOptions) {
           },
         );
       } catch (err) {
-        const error = err instanceof ConnectionError ? err : rejected(kind, err);
+        const error = err instanceof ServiceError ? err : rejected(kind, err);
         await attempts.failHeld(lease, error.message);
       }
     }
@@ -431,7 +423,7 @@ export function createConnections(options: ConnectionsOptions) {
       } catch (err) {
         await credentials.release(connectionId, lease);
         logger.warn({ err, kind }, "account token refresh failed");
-        throw new ConnectionError(
+        throw new ServiceError(
           502,
           `${providers[kind].label} sign-in could not be renewed. Connect again.`,
         );
@@ -480,9 +472,9 @@ export function createConnections(options: ConnectionsOptions) {
     // name, with the values given over them; a secret left blank keeps the stored one.
     async editValues(owner: Owner, id: string, values: Record<string, string>) {
       const connection = await connections.find(owner.orgId, id);
-      if (!connection) throw new ConnectionError(404, "Connection not found");
+      if (!connection) throw new ServiceError(404, "Connection not found");
       if (connection.authKind === "oauth") {
-        throw new ConnectionError(400, "A sign-in has nothing to change");
+        throw new ServiceError(400, "A sign-in has nothing to change");
       }
       const saved = secretsCredentialSchema.parse((await credentials.get(id)) ?? {});
       const stored: Record<string, string> = {
@@ -501,7 +493,7 @@ export function createConnections(options: ConnectionsOptions) {
     // its proxy kept. The caller has checked the host takes them.
     async edit(owner: Owner, id: string, change: HostConnectionChange): Promise<Connection> {
       const connection = await connections.find(owner.orgId, id);
-      if (!connection) throw new ConnectionError(404, "Connection not found");
+      if (!connection) throw new ServiceError(404, "Connection not found");
       const saved = await savedAny(id);
       const { apiKey, ...secrets } = change.secrets;
       const changes = {
@@ -540,7 +532,7 @@ export function createConnections(options: ConnectionsOptions) {
     // sign-ins have no revocation.
     async remove(owner: Owner, id: string) {
       if (!(await connections.find(owner.orgId, id)))
-        throw new ConnectionError(404, "Connection not found");
+        throw new ServiceError(404, "Connection not found");
       await credentials.delete(id);
       await connections.delete(id);
     },
@@ -556,7 +548,7 @@ export function createConnections(options: ConnectionsOptions) {
         code = await oauth.startDevice();
       } catch (err) {
         logger.warn({ err, kind }, "device code request failed");
-        throw new ConnectionError(
+        throw new ServiceError(
           502,
           `Could not get a code from ${providers[kind].label}. Try again.`,
         );
@@ -585,7 +577,7 @@ export function createConnections(options: ConnectionsOptions) {
     // Where the person's device sign-in stands, as its row says.
     async attempt(kind: DeviceKind, owner: Owner, id: string): Promise<AttemptStatus> {
       const attempt = await mine(kind, "device", owner, id);
-      if (!attempt) throw new ConnectionError(404, "Sign-in not found");
+      if (!attempt) throw new ServiceError(404, "Sign-in not found");
       if (attempt.status === "pending") return { status: "pending" };
       if (attempt.status === "completed") {
         const connection = attempt.resultId
@@ -599,7 +591,7 @@ export function createConnections(options: ConnectionsOptions) {
     // Stops a device code sign-in.
     async cancel(kind: DeviceKind, owner: Owner, id: string) {
       const attempt = await mine(kind, "device", owner, id);
-      if (!attempt) throw new ConnectionError(404, "Sign-in not found");
+      if (!attempt) throw new ServiceError(404, "Sign-in not found");
       await attempts.fail(id, "Sign-in cancelled.");
     },
 
@@ -637,24 +629,24 @@ export function createConnections(options: ConnectionsOptions) {
     ): Promise<Connection> {
       const pasted = parsePasted(pastedInput);
       if (pasted.state && pasted.state !== id) {
-        throw new ConnectionError(400, "This is from a different sign-in. Start again.");
+        throw new ServiceError(400, "This is from a different sign-in. Start again.");
       }
       const attempt = await mine<{ codeVerifier: string }>(kind, "code", owner, id);
       if (!attempt || attempt.status !== "pending") {
-        throw new ConnectionError(404, "Sign-in not found. Start again.");
+        throw new ServiceError(404, "Sign-in not found. Start again.");
       }
-      if (!pasted.error && !pasted.code) throw new ConnectionError(400, "Paste the code");
+      if (!pasted.error && !pasted.code) throw new ServiceError(400, "Paste the code");
       if (attempt.expiresAt <= now()) {
         await attempts.fail(id, "The sign-in expired.");
-        throw new ConnectionError(400, "The sign-in expired. Start again.");
+        throw new ServiceError(400, "The sign-in expired. Start again.");
       }
       if (pasted.error) {
         await attempts.fail(id, "The sign-in was declined.");
-        throw new ConnectionError(400, "The sign-in was declined. Start again.");
+        throw new ServiceError(400, "The sign-in was declined. Start again.");
       }
       // Tried once: a second try finds it finished, before the provider is asked.
       if (!(await attempts.complete(id))) {
-        throw new ConnectionError(404, "Sign-in not found. Start again.");
+        throw new ServiceError(404, "Sign-in not found. Start again.");
       }
       let tokens: OAuthTokens;
       try {
@@ -680,7 +672,7 @@ export function createConnections(options: ConnectionsOptions) {
       { force = false, refused }: { force?: boolean; refused?: string } = {},
     ): Promise<T> {
       const connection = await connections.find(orgId, connectionId);
-      if (!connection) throw new ConnectionError(404, "Connection not found");
+      if (!connection) throw new ServiceError(404, "Connection not found");
       // Keys and cloud credentials never expire here; the host says when they no longer work, and
       // the adapters renew what cloud credentials make.
       if (connection.authKind !== "oauth") {
@@ -712,7 +704,7 @@ export function createConnections(options: ConnectionsOptions) {
     // The connection's proxy without its header values, or null when it has none.
     async proxyOf(owner: Owner, id: string): Promise<ProxySummary | null> {
       if (!(await connections.find(owner.orgId, id)))
-        throw new ConnectionError(404, "Connection not found");
+        throw new ServiceError(404, "Connection not found");
       const saved = await credentials.get(id);
       const proxy = saved && anyCredentialSchema.parse(saved).proxy;
       return proxy ? { baseUrl: proxy.baseUrl, headerNames: Object.keys(proxy.headers) } : null;
@@ -722,12 +714,12 @@ export function createConnections(options: ConnectionsOptions) {
     // value keeps the stored one; a proxy with no base URL and no headers is removed.
     async setProxy(owner: Owner, id: string, input: ProxyInput) {
       if (!(await connections.find(owner.orgId, id)))
-        throw new ConnectionError(404, "Connection not found");
+        throw new ServiceError(404, "Connection not found");
       const saved = await savedAny(id);
       const headers: Record<string, string> = {};
       for (const [name, value] of Object.entries(input.headers)) {
         const kept = value ?? saved.proxy?.headers[name];
-        if (kept === undefined) throw new ConnectionError(400, `Give a value for ${name}`);
+        if (kept === undefined) throw new ServiceError(400, `Give a value for ${name}`);
         headers[name] = kept;
       }
       const { proxy: _proxy, ...rest } = saved;

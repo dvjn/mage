@@ -42,7 +42,6 @@ import { connectionOf, failureSentence } from "./failure-text.ts";
 import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { RunTraces } from "@/server/kernel/tracing.ts";
-import { ConnectionError } from "@/server/models/connections.ts";
 import {
   type Effort,
   ModelError,
@@ -308,12 +307,7 @@ export class RunFailure extends Error {
 function failureOf(err: unknown, ref: string | null): RunFailure {
   if (err instanceof RunFailure) return err;
   const connection = ref ? connectionOf(ref) : undefined;
-  const kinded =
-    err instanceof ModelError
-      ? err
-      : err instanceof ConnectionError
-        ? new ModelError("auth", err.message)
-        : null;
+  const kinded = err instanceof ModelError ? err : null;
   if (!kinded) return new RunFailure({ error: messageOf(err), kind: "model_error" });
   return new RunFailure({
     error: kinded.summary ?? "",

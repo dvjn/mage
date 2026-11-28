@@ -32,7 +32,7 @@ import { environmentRoutes } from "@/server/environments/routes.ts";
 import type { Environments } from "@/server/environments/service.ts";
 import { mcpRoutes } from "@/server/mcp/routes.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
-import { ConnectionError, type Connections } from "@/server/models/connections.ts";
+import type { Connections } from "@/server/models/connections.ts";
 import { modelRoutes } from "@/server/models/routes.ts";
 import type { Models } from "@/server/models/service.ts";
 import type { Groups } from "@/server/orgs/groups.ts";
@@ -244,7 +244,6 @@ export function createApp(options: AppOptions): App {
         err.status,
       );
     }
-    if (err instanceof ConnectionError) return c.json({ error: err.message }, err.status);
     logger.error({ reqId: c.var.requestId, err }, "unhandled error");
     return c.json({ error: "internal error" }, 500);
   });
