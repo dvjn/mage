@@ -23,30 +23,30 @@ import { SAVE_MEMORY, SEARCH_MEMORY } from "@/shared/memory.ts";
 import { EDITORS } from "@/shared/tools.ts";
 
 const MAX = {
-  detail: 36,
+  detail: 34,
   rows: 10,
   // A list reads the reader's levels in its spaces once.
   threadList: 19,
   tray: 26,
   // A thread's first run, which takes the tools and instructions the thread keeps.
-  firstRun: 82,
+  firstRun: 80,
   // A later run, which reads what the thread kept and no tool settings.
   run: 55,
   // A thread with every kind of background work, as its owner and as a guest read it.
-  busyTray: { owner: 85, guest: 98 },
-  busyDetail: { owner: 108, guest: 133 },
+  busyTray: { owner: 84, guest: 97 },
+  busyDetail: { owner: 105, guest: 130 },
   // What a page of forty rows reads beyond one of ten: the other threads its rows name.
   longPageMore: 18,
   // A thread's opening notice of a space's memory.
-  memoryNotice: 20,
+  memoryNotice: 18,
   // What each call a script makes adds to its run: its two writes, its tool's rules now, and
   // who may use it.
-  scriptCall: 17,
+  scriptCall: 16,
   // A thread's first run, which makes one call, then pauses its script at one that needs
   // approval; and the run that goes on once it is approved, to the reply.
-  scriptPause: 195,
+  scriptPause: 189,
   // Going on reads the calls it waited on by their ids, however many it gathered.
-  scriptResume: 165,
+  scriptResume: 160,
 };
 
 // The paths that read more the more they list, each with what it reads at the two sizes its shape
@@ -145,7 +145,7 @@ const REPEATS: Record<string, Record<string, string>> = {
 // Counts tracked as the work that lowers them lands, each read as what it is now.
 const TRACKED = {
   // The reads of the activity contract's check that each reader sees the same tray and rows.
-  busyThreadReads: 1080,
+  busyThreadReads: 1056,
 };
 
 // Ada's space with twenty threads, and a thread of fifty notes.

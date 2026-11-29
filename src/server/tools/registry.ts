@@ -16,6 +16,7 @@ import { ServiceError } from "@/server/kernel/errors.ts";
 import type { ModelTool } from "@/server/models/gateway.ts";
 import type { Directory } from "@/server/orgs/directory.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
+import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
 import type { Access, Reader, ThreadAccess } from "@/server/access/access.ts";
 import type { Thread, NewEvent } from "@/server/threads/types.ts";
@@ -349,22 +350,23 @@ export interface CallNames extends ToolNames {
 // the org did not set is open to everyone; one a space did not set adds no rule of its own.
 export interface ToolSettingStore {
   inOrg(orgId: string): Promise<Map<string, string>>;
+  // The org's and the space's together, in one read.
+  toolsAt(scope: SpaceScope): Promise<OrgAndSpace<Map<string, string>>>;
   // Sets the tools to the policy or off, or with null takes back what was set.
   setInOrg(orgId: string, toolIds: readonly string[], assignment: string | null): Promise<void>;
-  inSpace(spaceId: string): Promise<Map<string, string>>;
   setInSpace(spaceId: string, toolIds: readonly string[], assignment: string | null): Promise<void>;
   // Every tool set to a policy in the org or in any of its spaces.
   policyUses(
     orgId: string,
   ): Promise<{ spaceId: string | null; toolId: string; policyId: string }[]>;
   toolsetsInOrg(orgId: string): Promise<Map<string, boolean>>;
+  toolsetsAt(scope: SpaceScope): Promise<OrgAndSpace<Map<string, boolean>>>;
   setToolsetInOrg(orgId: string, toolsetId: string, enabled: boolean): Promise<void>;
-  toolsetsInSpace(spaceId: string): Promise<Map<string, boolean>>;
   setToolsetInSpace(spaceId: string, toolsetId: string, enabled: boolean): Promise<void>;
   // The options of built-in toolsets set on or off, by toolset and then option.
   optionsInOrg(orgId: string): Promise<Map<string, Map<string, boolean>>>;
+  optionsAt(scope: SpaceScope): Promise<OrgAndSpace<Map<string, Map<string, boolean>>>>;
   setOptionInOrg(orgId: string, toolsetId: string, option: string, enabled: boolean): Promise<void>;
-  optionsInSpace(spaceId: string): Promise<Map<string, Map<string, boolean>>>;
   setOptionInSpace(
     spaceId: string,
     toolsetId: string,
@@ -599,6 +601,10 @@ export function toolsShown(
   };
 }
 
+function scopeOf(space: Pick<Space, "id" | "orgId">): SpaceScope {
+  return { orgId: space.orgId, spaceId: space.id };
+}
+
 function ruleOf(policy: ToolPolicyRecord): Rule {
   return {
     use: policy.use,
@@ -673,8 +679,7 @@ export function createTools(options: ToolsOptions) {
     rules: (toolId: string) => ToolRules,
     loaded: ReadonlyMap<string, unknown>,
   ): Promise<Toolset[]> {
-    const org = await settings.toolsetsInOrg(space.orgId);
-    const own = await settings.toolsetsInSpace(space.id);
+    const { org, space: own } = await settings.toolsetsAt(scopeOf(space));
     // Toolsets and tools that share one test of whether they are of use, as the MCP toolset and
     // its tools do, are tested once.
     const tested = new Map<UseTest, Promise<boolean>>();
@@ -723,8 +728,7 @@ export function createTools(options: ToolsOptions) {
     const asking = new Set(
       orgSpecs.filter((spec) => spec.byDefault === "ask").map((spec) => spec.name),
     );
-    const org = await settings.inOrg(space.orgId);
-    const own = await settings.inSpace(space.id);
+    const { org, space: own } = await settings.toolsAt(scopeOf(space));
     const byId = new Map((await policies.inOrg(space.orgId)).map((policy) => [policy.id, policy]));
     const policyRule = (id: string, spaceOk: boolean) => {
       const policy = byId.get(id);
@@ -1234,10 +1238,8 @@ export function createTools(options: ToolsOptions) {
     // Whether the built-in toolset's option is on in the space: the org turned it on, and the
     // space did not turn it off.
     async optionOn(space: Pick<Space, "id" | "orgId">, toolsetId: string, option: string) {
-      return (
-        (await settings.optionsInOrg(space.orgId)).get(toolsetId)?.get(option) === true &&
-        (await settings.optionsInSpace(space.id)).get(toolsetId)?.get(option) !== false
-      );
+      const { org, space: own } = await settings.optionsAt(scopeOf(space));
+      return org.get(toolsetId)?.get(option) === true && own.get(toolsetId)?.get(option) !== false;
     },
 
     // The space's: those the org offers it as the org's, and the rest as its own.
@@ -1245,10 +1247,8 @@ export function createTools(options: ToolsOptions) {
       const org = new Set(
         [...toolsets, ...(await scoped.forOrgSettings(space.orgId))].map((toolset) => toolset.id),
       );
-      const orgSwitches = await settings.toolsetsInOrg(space.orgId);
-      const switches = await settings.toolsetsInSpace(space.id);
-      const orgOptions = await settings.optionsInOrg(space.orgId);
-      const options = await settings.optionsInSpace(space.id);
+      const { org: orgSwitches, space: switches } = await settings.toolsetsAt(scopeOf(space));
+      const { org: orgOptions, space: options } = await settings.optionsAt(scopeOf(space));
       return (await shownInSpace(space)).map((toolset) => ({
         ...withDefinitions(toolset, org.has(toolset.id) ? "org" : "space"),
         ...(toolset.source === "builtin" && {
@@ -1454,8 +1454,7 @@ export function createToolDecisions(options: ToolDecisionsOptions) {
     // The toolsets with what the org and the space set each tool to.
     async spaceTools(principal: Principal, spaceId: string): Promise<ToolsetSetting[]> {
       const space = await spaces.require(principal, spaceId, "manage");
-      const org = await settings.inOrg(space.orgId);
-      const own = await settings.inSpace(space.id);
+      const { org, space: own } = await settings.toolsAt(scopeOf(space));
       return settingsOf(await tools.toolsetsInSpace(space), (id, scope) => ({
         orgPolicy: scope === "org" ? (org.get(id) ?? null) : null,
         policy: own.get(id) ?? null,
