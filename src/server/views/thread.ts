@@ -12,16 +12,28 @@
 import type { Subagents } from "@/server/subagents/subagents.ts";
 import { influenceParts } from "@/server/calls/influence.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
-import type { CallPresentation, CallStates, Tools } from "@/server/tools/registry.ts";
+import {
+  type CallPresentation,
+  type CallStates,
+  type Tools,
+  toolsShown,
+} from "@/server/tools/registry.ts";
+import type { CapabilitiesLoader, Scope } from "@/server/tools/scope.ts";
 
 import type { Signals, ThreadHint } from "@/server/sync/signals.ts";
-import { type Models, replyTakesImages } from "@/server/models/service.ts";
+import { defaultsOf, type Models, replyFrom, replyTakesImages } from "@/server/models/service.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import { agentNameFrom, type Space } from "@/server/spaces/service.ts";
-import type { Access, Reader as AccessReader, ThreadAccess } from "@/server/access/access.ts";
+import type {
+  Access,
+  Reader as AccessReader,
+  ThreadAccess,
+  ThreadScope,
+} from "@/server/access/access.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { ThreadCan, ThreadDetail, ThreadHead } from "@/shared/threads/detail.ts";
+import type { SubagentSummary } from "@/shared/subagents.ts";
 import type { WaitingCall } from "@/server/calls/calls.ts";
 import type { Tasks } from "@/server/tasks/tasks.ts";
 import type { Live } from "@/server/calls/live.ts";
@@ -72,7 +84,9 @@ export interface ThreadViewsOptions {
   access: Pick<ThreadAccess, "can" | "canRead" | "of" | "require" | "reader">;
   threads: ThreadStore;
   deltas: Pick<DeltaStore, "inThread" | "from">;
-  models: Pick<Models, "inOrg" | "modelLabels">;
+  models: Pick<Models, "modelLabels">;
+  // What the agent can use in a thread, as one reader before it sees it.
+  capabilities: Pick<CapabilitiesLoader, "of">;
   signals: Signals;
   // What waits for the thread's agent.
   queue: Pick<Queue, "waiting">;
@@ -90,10 +104,7 @@ export interface ThreadViewsOptions {
   // tracing is off.
   runTrace?: (runId: string) => string | undefined;
   // The agent's tools, for each reader's level for them.
-  tools: Pick<
-    Tools,
-    "shownTo" | "movable" | "connectionFor" | "namesIn" | "present" | "callStatesFor"
-  >;
+  tools: Pick<Tools, "movable" | "connectionFor" | "namesIn" | "present" | "callStatesFor">;
   // The subagents threads' agents start, when given.
   subagents?: Pick<Subagents, "find" | "summaryOf">;
   // The thread's task list, when given.
@@ -261,6 +272,96 @@ function unreadBefore({ rows }: Transcript, from: number, end: number, userId: s
   return rows.slice(from, end).filter((row) => isUnread(row, seen, userId)).length;
 }
 
+// What the person may do in the thread, from their scope: with whether the thread is a retired
+// subagent's, which nobody posts in, whether files can be attached to posts at all, and whether the
+// model that replies takes images when known, which attaching then follows.
+export function canIn(
+  scope: ThreadScope,
+  facts: { retired: boolean; attaching: boolean; images?: boolean },
+): ThreadCan {
+  const { thread, space } = scope;
+  const post = scope.can("post") && !facts.retired;
+  const stored = post && facts.attaching;
+  return {
+    post,
+    attach: stored && facts.images !== false,
+    ...(stored && facts.images === false && { attachOff: "model" as const }),
+    arrange: scope.can("arrange"),
+    share: scope.can("share"),
+    move: scope.can("move"),
+    delete: scope.can("delete"),
+    // Anyone who reads a thread may follow it, outside an archived space, and stop following it;
+    // a subagent's goes by the thread that started it.
+    follow: !thread.rootThreadId && !space?.archived,
+    unfollow: !thread.rootThreadId,
+  };
+}
+
+// What the head of a thread shows beyond its scope and what the agent can use there, as read for
+// it by `loadHead`.
+export interface HeadFacts {
+  // For a subagent's thread, the subagent as it is now, and the title of the thread that started
+  // it when that is still there.
+  subagent: { summary: SubagentSummary; parentTitle: string | null } | null;
+  // Whether the reader follows the thread.
+  following: boolean;
+  // Whether the thread is a retired subagent's; asked only of a reader who may post.
+  retired: boolean;
+}
+
+// The thread as the reader sees it, without its rows: what they may do in it, the defaults it
+// follows, and the model it names and the one that replies, which differ while the one it names
+// is turned off; all from their scope, what the agent can use in the thread, and the facts
+// `loadHead` read. The thread's own org decides, whoever reads it.
+export function headOf(
+  scope: Scope & { via: Access },
+  facts: HeadFacts & { attaching: boolean },
+): ThreadHead {
+  const { thread, space, settings, capabilities, via } = scope;
+  const loaded = space && settings && capabilities;
+  const defaults = loaded ? defaultsOf(space, settings) : { model: null, effort: null };
+  // The default that replies, with its effort.
+  const following = loaded
+    ? replyFrom(space, { model: null, effort: null }, settings, capabilities.models)
+    : null;
+  const used = following?.used ? { used: following.used, effort: following.effort } : null;
+  const model = loaded
+    ? replyFrom(
+        space,
+        { model: thread.model, effort: thread.effort },
+        settings,
+        capabilities.models,
+      )
+    : null;
+  const shown = loaded ? toolsShown(capabilities.tools, capabilities.person) : null;
+  const { subagent } = facts;
+  const parentId = thread.parentThreadId;
+  return {
+    ...(subagent &&
+      parentId && {
+        subagent: {
+          ...subagent.summary,
+          parent: { id: parentId, title: subagent.parentTitle ?? UNTITLED },
+          canUnarchive: subagent.summary.state === "archived" && scope.can("post"),
+        },
+      }),
+    agentName: space && settings ? agentNameFrom(space, settings) : DEFAULT_AGENT_NAME,
+    thread: threadSummary(thread),
+    access: via,
+    archived: !!space?.archived,
+    can: canIn(scope, {
+      retired: facts.retired,
+      attaching: facts.attaching,
+      images: replyTakesImages(model),
+    }),
+    following: facts.following,
+    levels: shown?.levels ?? {},
+    tools: shown?.definitions ?? [],
+    defaults: { ...defaults, used: used && { ...used.used, effort: used.effort } },
+    model,
+  };
+}
+
 // A read of one reply's pieces from piece `from` on, begun once `upto` pieces were known stored.
 interface PieceRead {
   from: number;
@@ -327,32 +428,6 @@ export function createThreadViews(options: ThreadViewsOptions) {
     return thread && (await access.canRead(principal, thread, read)) ? thread : null;
   }
 
-  // What the person may do in the thread, from what was read of them before it when given; with
-  // whether the model that replies takes images when known, which attaching then follows.
-  async function canIn(
-    principal: AccessReader["principal"],
-    thread: Thread,
-    read?: AccessReader,
-    images?: boolean,
-  ): Promise<ThreadCan> {
-    const may = read ?? (await access.reader(principal, thread));
-    const post = may.can("post") && !(await retired(thread));
-    const stored = post && attaching;
-    return {
-      post,
-      attach: stored && images !== false,
-      ...(stored && images === false && { attachOff: "model" as const }),
-      arrange: may.can("arrange"),
-      share: may.can("share"),
-      move: may.can("move"),
-      delete: may.can("delete"),
-      // Anyone who reads a thread may follow it, outside an archived space, and stop following it;
-      // a subagent's goes by the thread that started it.
-      follow: !thread.rootThreadId && !may.space?.archived,
-      unfollow: !thread.rootThreadId,
-    };
-  }
-
   // The reader of the branch, the thread's current one when none is named, whose rows are given;
   // from what was read of them before the thread when given, which is then read no more.
   async function pageOf(
@@ -368,7 +443,11 @@ export function createThreadViews(options: ThreadViewsOptions) {
   ): Promise<Page> {
     const read = given ?? (await access.reader(principal, thread));
     const { space } = read;
-    const can = await canIn(principal, thread, read);
+    // Read for the thread as given, which may be newer than the one the scope was read with.
+    const can = canIn(
+      { ...read, thread },
+      { retired: read.can("post") && (await retired(thread)), attaching },
+    );
     const viewed = rows ?? (await transcripts.of(thread, branchId)).transcript().rows;
     let waiting: Promise<QueuedInput[]> | undefined;
     let presented: Promise<(row: TranscriptToolRow) => CallPresentation> | undefined;
@@ -727,66 +806,31 @@ export function createThreadViews(options: ThreadViewsOptions) {
     return shown.kind === "tool" && shown.state === "waiting" ? shown : null;
   }
 
-  // The thread as the reader sees it, without its rows: what they may do in it, the defaults it
-  // follows, and the model it names and the one that replies, which differ while the one it names
-  // is turned off.
-  async function headOf(
-    principal: AccessReader["principal"],
-    thread: Thread,
-    read: AccessReader & { via: Access },
-    states?: CallStates,
-  ): Promise<ThreadHead> {
-    const { space, via } = read;
-    // The thread's own org decides, whoever reads it; its models are read once for all three.
-    const org = space && (await models.inOrg(space.orgId, read.settings ?? undefined));
-    const defaults = space && org ? org.defaults(space) : { model: null, effort: null };
-    // The default that replies, with its effort.
-    const following = space && (await org!.replyModel(space, { model: null, effort: null }));
-    const used = following?.used ? { used: following.used, effort: following.effort } : null;
-    const subagent = await subagentOf(principal, thread, read);
-    // How they come to the thread was read in its space's org when that is theirs.
-    const sameOrg = !!space && principal.orgId === space.orgId;
-    const model = space
-      ? await org!.replyModel(space, { model: thread.model, effort: thread.effort })
-      : null;
-    const shown =
-      space &&
-      (await tools.shownTo(
-        principal.userId,
-        thread,
-        space,
-        sameOrg ? via : undefined,
-        states && (await states.person(thread, space)),
-      ));
-    return {
-      ...(subagent && { subagent }),
-      agentName: space && read.settings ? agentNameFrom(space, read.settings) : DEFAULT_AGENT_NAME,
-      thread: threadSummary(thread),
-      access: via,
-      archived: !!space?.archived,
-      can: await canIn(principal, thread, read, replyTakesImages(model)),
-      following: (await follows.of(principal.userId, [thread.id])).has(thread.id),
-      levels: shown?.levels ?? {},
-      tools: shown?.definitions ?? [],
-      defaults: { ...defaults, used: used && { ...used.used, effort: used.effort } },
-      model,
-    };
+  // What the head of the scope's thread shows beyond the scope and what the agent can use there:
+  // for a subagent's thread, the subagent and the title of the thread that started it; whether the
+  // reader follows it; and, for a reader who may post, whether it is a retired subagent's.
+  async function loadHead(scope: ThreadScope): Promise<HeadFacts> {
+    const { thread, principal } = scope;
+    const parentId = thread.parentThreadId;
+    const [subagent, followed, isRetired] = await Promise.all([
+      (async () => {
+        const summary = parentId ? await subagents?.summaryOf(thread.id) : null;
+        if (!summary) return null;
+        return { summary, parentTitle: (await threads.find(parentId!))?.title ?? null };
+      })(),
+      follows.of(principal.userId, [thread.id]),
+      scope.can("post") ? retired(thread) : false,
+    ]);
+    return { subagent, following: followed.has(thread.id), retired: isRetired };
   }
 
-  // For a subagent's thread, the subagent as it is now and the thread that started it.
-  async function subagentOf(
-    principal: AccessReader["principal"],
-    thread: Thread,
-    read: AccessReader,
-  ) {
-    const summary = thread.parentThreadId ? await subagents?.summaryOf(thread.id) : null;
-    if (!summary) return null;
-    const parent = await threads.find(thread.parentThreadId!);
-    return {
-      ...summary,
-      parent: { id: thread.parentThreadId!, title: parent?.title ?? UNTITLED },
-      canUnarchive: summary.state === "archived" && read.can("post"),
-    };
+  // The head of the scope's thread, with what the agent can use there, read for it once.
+  async function headIn(scope: ThreadScope & { via: Access }) {
+    const [capabilities, facts] = await Promise.all([
+      options.capabilities.of(scope),
+      loadHead(scope),
+    ]);
+    return { head: headOf({ ...scope, capabilities }, { ...facts, attaching }), capabilities };
   }
 
   return {
@@ -796,9 +840,10 @@ export function createThreadViews(options: ThreadViewsOptions) {
     async detail(read: AccessReader & { via: Access }, branchId?: string): Promise<ThreadDetail> {
       const { thread, principal } = read;
       const id = thread.id;
-      const states = tools.callStatesFor(read);
-      const head = await headOf(principal, thread, read, states);
-      // Read after the models, which wait on providers, so the rows are the newest.
+      const { head, capabilities } = await headIn(read);
+      const states = tools.callStatesFor(read, capabilities?.tools, capabilities?.person);
+      // Read again on purpose: the capabilities wait on providers for the org's models, and the
+      // thread may have moved on meanwhile, so its rows are read from it as it is now.
       const latest = (await threads.find(id)) ?? thread;
       const branch = await branches.branchIn(latest, branchId);
       const current = branch === latest.currentBranchId;
@@ -841,7 +886,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
 
     // The thread as the reader sees it, without its rows.
     async head(read: AccessReader & { via: Access }): Promise<ThreadHead> {
-      return headOf(read.principal, read.thread, read);
+      return (await headIn(read)).head;
     },
 
     // The rows before the place `before`, at most `limit` of them, or with `at` as many as reach
@@ -1167,7 +1212,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
       async function sendHead(thread: Thread, given?: AccessReader) {
         const read = given ?? (await access.of(principal, thread));
         if (!read?.via) return;
-        const head = await headOf(principal, thread, { ...read, via: read.via });
+        const { head } = await headIn({ ...read, thread, via: read.via });
         if (!stopped) deliver({ kind: "thread", head });
       }
       // The thread's task list, told again whenever it differs from what was last told.

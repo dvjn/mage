@@ -812,8 +812,8 @@
   },
   "script thread page": {
     "counts": {
-      "1": 35,
-      "10": 35
+      "1": 34,
+      "10": 34
     },
     "statements at 10": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
@@ -822,9 +822,8 @@
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < detail (views/thread.ts) × 1",
       "find (threads/store.ts) < require (access/access.ts) × 1",
-      "get (orgs/setting-store.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
+      "groupIdsOf (orgs/directory-store.ts) < personOfScope (tools/scope.ts) × 1",
       "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
@@ -934,7 +933,7 @@
     ]
   },
   "thread detail": {
-    "count": 29,
+    "count": 28,
     "statements": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
@@ -942,9 +941,8 @@
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < detail (views/thread.ts) × 1",
       "find (threads/store.ts) < require (access/access.ts) × 1",
-      "get (orgs/setting-store.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
+      "groupIdsOf (orgs/directory-store.ts) < personOfScope (tools/scope.ts) × 1",
       "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
       "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
@@ -993,8 +991,8 @@
   },
   "thread page with nested jobs": {
     "counts": {
-      "1": 36,
-      "4": 36
+      "1": 35,
+      "4": 35
     },
     "statements at 4": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
@@ -1003,9 +1001,8 @@
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < detail (views/thread.ts) × 1",
       "find (threads/store.ts) < require (access/access.ts) × 1",
-      "get (orgs/setting-store.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
+      "groupIdsOf (orgs/directory-store.ts) < personOfScope (tools/scope.ts) × 1",
       "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",

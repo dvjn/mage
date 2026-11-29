@@ -817,6 +817,7 @@ export function compose(deps: ComposeDeps) {
       threads: threadStore,
       deltas: deltaStore,
       models,
+      capabilities,
       signals,
       queue,
       transcripts,

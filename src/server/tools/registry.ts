@@ -885,11 +885,11 @@ export function createTools(options: ToolsOptions) {
 
   // Calls' states as one reader sees them across a request: each space's tools read once, and the
   // reader as they reach each thread tree read once, a subagent's thread as its starter's. `known`
-  // is how they reach one tree, when already read in its space's org; `loaded`, a space's tools
-  // already read.
+  // is how they reach one tree, when already read in its space's org, or the reader as tools'
+  // rules judge them there, when already read; `loaded`, a space's tools already read.
   function callStates(
     userId: string,
-    known?: { tree: string; via: Access | null },
+    known?: { tree: string; via?: Access | null; person?: Person },
     loaded?: { spaceId: string; now: CallTools },
   ) {
     const spaces = new Map<string, Promise<CallTools>>(
@@ -903,9 +903,12 @@ export function createTools(options: ToolsOptions) {
     };
     const person = (thread: Thread, space: Space) => {
       const tree = thread.rootThreadId ?? thread.id;
+      const ours = tree === known?.tree;
       const found =
         people.get(tree) ??
-        personIn(userId, thread, space, tree === known?.tree ? known.via : undefined);
+        (ours && known?.person
+          ? Promise.resolve(known.person)
+          : personIn(userId, thread, space, ours ? known?.via : undefined));
       people.set(tree, found);
       return found;
     };
@@ -1175,13 +1178,20 @@ export function createTools(options: ToolsOptions) {
     callState,
     callStates,
     // The calls' states as the reader of a thread sees them, how they reach its tree already read
-    // when the access rule read it in its space's org; the thread's space's tools, when given,
-    // not read again.
-    callStatesFor(read: Pick<Reader, "principal" | "space" | "thread" | "via">, now?: CallTools) {
+    // when the access rule read it in its space's org; the thread's space's tools and the reader
+    // as their rules judge them, when given, not read again.
+    callStatesFor(
+      read: Pick<Reader, "principal" | "space" | "thread" | "via">,
+      now?: CallTools,
+      person?: Person,
+    ) {
       const sameOrg = !!read.space && read.principal.orgId === read.space.orgId;
+      const tree = read.thread.rootThreadId ?? read.thread.id;
       return callStates(
         read.principal.userId,
-        sameOrg ? { tree: read.thread.rootThreadId ?? read.thread.id, via: read.via } : undefined,
+        sameOrg || person
+          ? { tree, ...(sameOrg && { via: read.via }), ...(person && { person }) }
+          : undefined,
         read.space && now ? { spaceId: read.space.id, now } : undefined,
       );
     },
