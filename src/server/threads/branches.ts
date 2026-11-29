@@ -129,6 +129,8 @@ export function createBranches(options: BranchesOptions) {
     can: Pick<ThreadCan, "post">,
     branchId: string,
     rows: readonly TranscriptRow[],
+    // The versions among the rows, when read already.
+    known?: Map<string, RowVersions>,
   ): Promise<BranchHistory> {
     const current = branchId === thread.currentBranchId;
     const currentRows = current ? rows : (await transcripts.of(thread)).transcript().rows;
@@ -149,7 +151,7 @@ export function createBranches(options: BranchesOptions) {
           !archived,
         othersPast: othersPast(currentRows, rows, principal.userId),
       },
-      versions: (await versionsIn(thread, branchId, rows)).versions,
+      versions: known ?? (await versionsIn(thread, branchId, rows)).versions,
     };
   }
 

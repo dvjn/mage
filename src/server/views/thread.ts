@@ -34,8 +34,8 @@ import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { ThreadCan, ThreadDetail, ThreadHead } from "@/shared/threads/detail.ts";
 import type { SubagentSummary } from "@/shared/subagents.ts";
-import type { WaitingCall } from "@/server/calls/calls.ts";
-import type { Tasks } from "@/server/tasks/tasks.ts";
+import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
+import type { ListLoaded, Tasks } from "@/server/tasks/tasks.ts";
 import type { Live } from "@/server/calls/live.ts";
 import { type ActivityList } from "@/shared/jobs.ts";
 import type { TaskList } from "@/shared/tasks.ts";
@@ -74,7 +74,7 @@ import type { Transcripts } from "@/server/threads/transcripts.ts";
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Reads } from "./reads.ts";
-import type { Activity, TrayGiven } from "./activity.ts";
+import type { Activity, Started, TrayGiven } from "./activity.ts";
 import { threadSummary } from "@/server/threads/threads.ts";
 
 // How long a stream gathers the hints and changes of one burst before it tells the reader of them.
@@ -93,10 +93,10 @@ export interface ThreadViewsOptions {
   // Threads' transcripts, shared with the agent so a thread's fold is kept once.
   transcripts: Transcripts;
   // The thread's branches: what the reader may do from its rows, and their versions.
-  branches: Pick<Branches, "branchIn" | "historyOf">;
+  branches: Pick<Branches, "branchIn" | "historyOf" | "versionsIn">;
   // Whether the thread is a retired subagent's, which nobody posts in.
   retired: (thread: Thread) => Promise<boolean>;
-  needs: Pick<Needs, "of" | "waitsFor">;
+  needs: Pick<Needs, "of" | "waitsFor" | "load">;
   reads: Pick<Reads, "seen">;
   follows: Pick<Follows, "of">;
   activity: Pick<Activity, "of">;
@@ -106,9 +106,9 @@ export interface ThreadViewsOptions {
   // The agent's tools, for each reader's level for them.
   tools: Pick<Tools, "movable" | "connectionFor" | "namesIn" | "present" | "callStatesFor">;
   // The subagents threads' agents start, when given.
-  subagents?: Pick<Subagents, "find" | "summaryOf">;
+  subagents?: Pick<Subagents, "find" | "summaryOf" | "ofParents">;
   // The thread's task list, when given.
-  tasks?: Pick<Tasks, "listIn" | "ownerOf">;
+  tasks?: Pick<Tasks, "listIn" | "ownerOf" | "loadList">;
   // What the thread's running calls have printed so far, when kept.
   live?: Pick<Live, "inThread" | "tail">;
   // Whether files can be attached to posts at all.
@@ -159,6 +159,26 @@ interface Page {
   history: BranchHistory;
   // What waits for the thread's agent on its current branch, read once when first asked.
   waiting(): Promise<QueuedInput[]>;
+}
+
+// What every follower of a thread here reads alike for one burst of changes, each part read once
+// when first asked: what waits for its agent, the versions among its rows, its subagents, what of
+// its calls waits for a person, its task list's owner and what the list is for everyone. A moment
+// begins after the change that marked the burst was heard, so it is as new as a read of the
+// follower's own would be; each follower's access is read on its own all the same.
+interface Moment {
+  // The thread's newest event as read by the follower that began it: it serves followers told of
+  // none newer.
+  stamp: number;
+  waiting?: Promise<QueuedInput[]>;
+  // By the rows of the transcript they are among, as each fold read gives them.
+  versions: WeakMap<readonly TranscriptRow[], Promise<Map<string, RowVersions>>>;
+  subagents?: Promise<readonly Started[] | undefined>;
+  calls?: Promise<WaitingLoaded>;
+  owner?: Promise<string>;
+  tasks?: Promise<ListLoaded>;
+  // The read, kept with the moment, which a failed read leaves for the next burst to begin anew.
+  keep<T>(read: Promise<T>): Promise<T>;
 }
 
 // The parts of a row that are the reader's, which can change while the row itself does not.
@@ -392,30 +412,81 @@ export function createThreadViews(options: ThreadViewsOptions) {
   } = options;
   const runTrace = options.runTrace ?? (() => undefined);
   const callWaitsFor = needs.waitsFor;
-  // The reads of reply pieces made for the streams open on each thread here, by reply: one read
-  // serves every stream whose cursor it starts at or before and that was told of no more pieces
-  // than it read, and each takes its own pieces from it. Kept while a stream follows the thread.
-  const pieceReads = new Map<string, { streams: number; reads: Map<string, PieceRead> }>();
-  function followPieces(threadId: string) {
-    const followed = pieceReads.get(threadId) ?? { streams: 0, reads: new Map() };
-    followed.streams += 1;
-    pieceReads.set(threadId, followed);
+  // What the streams open on each thread here read alike: the reads of reply pieces, by reply, one
+  // of which serves every stream whose cursor it starts at or before and that was told of no more
+  // pieces than it read, each taking its own pieces from it; and the moment of the burst under
+  // way. Kept while a stream follows the thread.
+  interface Followed {
+    streams: number;
+    reads: Map<string, PieceRead>;
+    moment: Moment | null;
+    stop: () => void;
+  }
+  const followedThreads = new Map<string, Followed>();
+  function followThread(threadId: string) {
+    let followed = followedThreads.get(threadId);
+    if (!followed) {
+      const entry: Followed = { streams: 0, reads: new Map(), moment: null, stop: () => {} };
+      // Whatever a change may touch is read afresh after it: any thread's change but someone's
+      // seen marks, as a subagent's or a list owner's, and a gap in what this instance heard; and,
+      // as each stream hears of them, the thread's events. A burst is told after the changes that
+      // mark it, so its moment is begun after them.
+      const forget = () => {
+        entry.moment = null;
+      };
+      const stops = [
+        signals.onChanged((change) => {
+          if (!change.read) forget();
+        }),
+        signals.onGap(forget),
+      ];
+      entry.stop = () => {
+        for (const stop of stops) stop();
+      };
+      followedThreads.set(threadId, entry);
+      followed = entry;
+    }
+    const held = followed;
+    held.streams += 1;
     const piecesOf = async (messageId: string, from: number, upto: number) => {
-      const known = followed.reads.get(messageId);
+      const known = held.reads.get(messageId);
       if (known && known.from <= from && known.upto >= upto) return known.batches;
       const read: PieceRead = { from, upto, batches: deltas.from(messageId, from) };
-      followed.reads.set(messageId, read);
+      held.reads.set(messageId, read);
       // A read that failed serves no one after.
       read.batches.catch(() => {
-        if (followed.reads.get(messageId) === read) followed.reads.delete(messageId);
+        if (held.reads.get(messageId) === read) held.reads.delete(messageId);
       });
       return read.batches;
     };
-    const unfollow = () => {
-      followed.streams -= 1;
-      if (followed.streams === 0) pieceReads.delete(threadId);
+    // The moment of the burst under way for a follower told of the thread up to `stamp`.
+    const momentAt = (stamp: number): Moment => {
+      const now = held.moment;
+      if (now && now.stamp >= stamp) return now;
+      const moment: Moment = {
+        stamp,
+        versions: new WeakMap(),
+        keep: (read) => {
+          read.catch(() => {
+            if (held.moment === moment) held.moment = null;
+          });
+          return read;
+        },
+      };
+      held.moment = moment;
+      return moment;
     };
-    return { piecesOf, unfollow };
+    const unfollow = () => {
+      held.streams -= 1;
+      if (held.streams > 0) return;
+      held.stop();
+      if (followedThreads.get(threadId) === held) followedThreads.delete(threadId);
+    };
+    // A new event of the thread, which a moment begun before it may lack.
+    const forget = () => {
+      held.moment = null;
+    };
+    return { piecesOf, momentAt, forget, unfollow };
   }
 
   // Whether the principal may still read the thread, from what was read of them for this page.
@@ -426,6 +497,23 @@ export function createThreadViews(options: ThreadViewsOptions) {
   ) {
     const thread = await threads.find(id);
     return thread && (await access.canRead(principal, thread, read)) ? thread : null;
+  }
+
+  // The versions among the rows of the thread's branch, read once for the moment.
+  function versionsAt(
+    moment: Moment,
+    thread: Thread,
+    branchId: string,
+    rows: readonly TranscriptRow[],
+  ) {
+    let read = moment.versions.get(rows);
+    if (!read) {
+      read = moment.keep(
+        branches.versionsIn(thread, branchId, rows).then(({ versions }) => versions),
+      );
+      moment.versions.set(rows, read);
+    }
+    return read;
   }
 
   // The reader of the branch, the thread's current one when none is named, whose rows are given;
@@ -440,6 +528,8 @@ export function createThreadViews(options: ThreadViewsOptions) {
     within?: Page,
     // The calls' states as the request reads them, when it read some already.
     known?: CallStates,
+    // What the followers of the thread read alike for the burst, when read for one.
+    moment?: Moment,
   ): Promise<Page> {
     const read = given ?? (await access.reader(principal, thread));
     const { space } = read;
@@ -474,8 +564,13 @@ export function createThreadViews(options: ThreadViewsOptions) {
         (waitingCalls ??= (async () =>
           new Map(
             (
-              (await needs.of({ userId: principal.userId, states }, [thread.id])).get(thread.id) ??
-              []
+              (
+                await needs.of(
+                  { userId: principal.userId, states },
+                  [thread.id],
+                  moment && (await (moment.calls ??= moment.keep(needs.load([thread.id])))),
+                )
+              ).get(thread.id) ?? []
             ).map((one) => [one.call.id, one]),
           ))()),
       folds: new Map(),
@@ -488,8 +583,19 @@ export function createThreadViews(options: ThreadViewsOptions) {
         }),
       ownName: async () =>
         (ownName ??= (async () => (await subagents?.find(thread.id))?.name ?? agentName)()),
-      history: await branches.historyOf(principal, thread, read, can, branchId, viewed),
-      waiting: () => (waiting ??= queue.waiting(thread.id)),
+      history: await branches.historyOf(
+        principal,
+        thread,
+        read,
+        can,
+        branchId,
+        viewed,
+        moment && (await versionsAt(moment, thread, branchId, viewed)),
+      ),
+      waiting: () =>
+        (waiting ??= moment
+          ? (moment.waiting ??= moment.keep(queue.waiting(thread.id)))
+          : queue.waiting(thread.id)),
     };
   }
 
@@ -946,7 +1052,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
       type Reading = Awaited<ReturnType<typeof access.require>>;
       const first = (await access.require(principal, id)).thread;
       const release = transcripts.hold(id);
-      const shared = followPieces(id);
+      const shared = followThread(id);
       let stopped = false;
       let last = after;
       // The reader's parts of each live row as last delivered, by row id.
@@ -981,7 +1087,12 @@ export function createThreadViews(options: ThreadViewsOptions) {
         JSON.stringify([shown.can ?? [], shown.versions ?? null]);
       // Each part is told to `to`, from the scope the access rule read of the reader for the
       // delivery, which its parts share and none reads again.
-      async function sendRows(read: Reading, to: (item: ThreadFollowItem) => void = deliver) {
+      // A burst's moment, when given, is what it shares with the thread's other followers.
+      async function sendRows(
+        read: Reading,
+        to: (item: ThreadFollowItem) => void = deliver,
+        moment?: Moment,
+      ) {
         const { thread } = read;
         const fold = await transcripts.of(thread);
         const transcript = fold.transcript();
@@ -991,6 +1102,9 @@ export function createThreadViews(options: ThreadViewsOptions) {
           thread.currentBranchId,
           transcript.rows,
           read,
+          undefined,
+          undefined,
+          moment,
         );
         const run = await shownRun(transcript, thread.id, runTrace, callWaitsFor);
         const waiting = await shownWaiting(transcript, reader);
@@ -1127,7 +1241,10 @@ export function createThreadViews(options: ThreadViewsOptions) {
           thread.parentThreadId && (await subagents?.summaryOf(thread.id)),
         ]);
       let place = "";
-      const unsubscribe = signals.subscribe(id, (hint) => later(() => send(hint)));
+      const unsubscribe = signals.subscribe(id, (hint) => {
+        if (hint.kind === "event") shared.forget();
+        later(() => send(hint));
+      });
       const stopGap = signals.onGap(() => later(catchUp));
       // The subagents started here, each of which shows where it stands on the line that started
       // it; a start writes here, so they are read again, once some other thread's change asks,
@@ -1192,6 +1309,8 @@ export function createThreadViews(options: ThreadViewsOptions) {
         const read = await readerNow();
         if (!read) return end();
         const { thread } = read;
+        // What the thread's other followers here read alike for the burst, read once for all.
+        const moment = shared.momentAt(thread.lastEventSeq);
         if (changed.place) started = null;
         // Where the thread is and what it is set to comes before the rows that follow from it.
         if (changed.place) {
@@ -1206,27 +1325,50 @@ export function createThreadViews(options: ThreadViewsOptions) {
           (changed.place && thread.currentBranchId !== branch) ||
           (await ours(changed.rowsOf))
         ) {
-          await sendRows(read);
+          await sendRows(read, deliver, moment);
         }
         const trayChanged = await ours(changed.backgroundOf);
         const tasksChanged =
-          changed.tasksOf.size > 0 && !!tasks && changed.tasksOf.has((await tasks.ownerOf(id))!);
+          changed.tasksOf.size > 0 &&
+          !!tasks &&
+          changed.tasksOf.has(await (moment.owner ??= moment.keep(tasks.ownerOf(id))));
         // The task list, which the tray counts its subagents' tasks from, is read once for both.
-        const list = trayChanged && tasksChanged ? await taskListOf(read) : undefined;
-        if (trayChanged) await sendBackground(read, false, deliver, list && { tasks: list });
+        const list = trayChanged || tasksChanged ? await taskListOf(read, moment) : undefined;
+        if (trayChanged) {
+          await sendBackground(read, false, deliver, {
+            ...(list && { tasks: list }),
+            ...(subagents && { subagents: await subagentsAt(moment) }),
+            waiting: await (moment.calls ??= moment.keep(needs.load([id]))),
+          });
+        }
         if (tasksChanged) await sendTasks(read, false, deliver, list);
       }
+      // The thread's subagents, retired ones among them, read once for the moment.
+      const subagentsAt = async (moment: Moment) =>
+        (moment.subagents ??= moment.keep(Promise.resolve(subagents?.ofParents([id]))));
       // The head, with what the agent can use in the thread, loaded only here.
       async function sendHead(read: Reading) {
         const { head } = await headIn(read);
         if (!stopped) deliver({ kind: "thread", head });
       }
-      // The reader's task list; none without tasks, or once the reader may no longer read the
-      // thread, which the stream says on its own.
-      async function taskListOf(read: Reading) {
+      // The reader's task list, from what the moment read of it for everyone when given; none
+      // without tasks, or once the reader may no longer read the thread, which the stream says on
+      // its own.
+      async function taskListOf(read: Reading, moment?: Moment) {
         if (!tasks) return undefined;
         try {
-          return await tasks.listIn(read);
+          const loaded =
+            moment &&
+            (await (moment.tasks ??= moment.keep(
+              (async () => {
+                const all = await subagentsAt(moment);
+                return tasks.loadList(read, {
+                  ...(all && { subagents: all }),
+                  owner: await (moment.owner ??= moment.keep(tasks.ownerOf(id))),
+                });
+              })(),
+            )));
+          return await tasks.listIn(read, { ...(loaded && { loaded }) });
         } catch (err) {
           if (!(err instanceof ServiceError)) throw err;
           return undefined;

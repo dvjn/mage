@@ -8,7 +8,7 @@ import { influenceIn } from "@/server/calls/influence.ts";
 import type { Tools } from "@/server/tools/registry.ts";
 
 import type { ThreadScope } from "@/server/access/access.ts";
-import type { WaitingCall } from "@/server/calls/calls.ts";
+import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Tasks } from "@/server/tasks/tasks.ts";
 import { type ActivityList, type TrayKind, trayKindOf } from "@/shared/jobs.ts";
@@ -36,12 +36,14 @@ export interface ActivityOptions {
 export type Activity = ReturnType<typeof createActivity>;
 
 type Presenter = Awaited<ReturnType<Tools["present"]>>;
-type Started = Awaited<ReturnType<Subagents["ofParents"]>>[number];
+export type Started = Awaited<ReturnType<Subagents["ofParents"]>>[number];
 
 // What the caller read already of what the tray is worked out from: the thread's subagents,
-// retired ones among them, and the reader's task list.
+// retired ones among them, what of its calls waits for a person as read for every reader, and the
+// reader's task list.
 export interface TrayGiven {
   subagents?: readonly Started[];
+  waiting?: WaitingLoaded;
   tasks?: TaskList;
 }
 
@@ -201,7 +203,9 @@ export function createActivity(options: ActivityOptions) {
     const states = tools.callStatesFor(scope);
     const waiting = new Map(
       (
-        (await needs.of({ userId: principal.userId, states }, [thread.id])).get(thread.id) ?? []
+        (await needs.of({ userId: principal.userId, states }, [thread.id], given.waiting)).get(
+          thread.id,
+        ) ?? []
       ).map((one) => [one.call.id, one]),
     );
     const names = tools.namesIn(space);
