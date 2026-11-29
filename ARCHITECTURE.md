@@ -13,21 +13,24 @@ These shape the code more than any layering does.
 
 ## Subsystems
 
-**Target.** The server is grouped into ranked subsystems. A module imports from its own subsystem or a lower rank; a higher rank reaches down, never up. `src/shared` holds the contracts both sides use and sits below everything.
+The server is grouped into ranked subsystems, each with one job. `src/server/subsystems.ts` maps every server folder, or file where a folder splits, to its subsystem; the lint rules in `vite.config.ts` and `src/server/architecture.test.ts` read it. `src/shared` holds the contracts both sides use and sits below everything.
 
-| Rank | Subsystem    | Folders in `src/server`                                            | Owns                                                                   |
-| ---- | ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| 0    | Platform     | `db`, `kernel`, `sync`, `http`, `testing`                          | Database access, transactions and locks, change signals, HTTP plumbing |
-| 1    | Identity     | `orgs`, `spaces`, `guests`, `access`, `oauth`                      | Who someone is and what they may do                                    |
-| 2    | Capabilities | `models`, `tools`, `mcp`, `skills`, `environments`                 | What the agent can use                                                 |
-| 3    | Runtime      | `execution`, `calls`, `subagents`, `queue`, `tasks`                | Running the agent                                                      |
-| 4    | Conversation | `threads`, `files`, `artifacts`, `memory`, `instructions`, `views` | Threads and what people see of them                                    |
-| 5    | Automation   | `schedules`, `webhooks`                                            | Work that starts without a person                                      |
-| 6    | Entry        | `app.ts`, `compose.ts`, `schema.ts`                                | Wiring every subsystem together and mounting routes                    |
+| Rank | Subsystem      | Job                                  | Takes in `src/server` today                                                                                                                                   |
+| ---- | -------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | `platform`     | Storage, transactions, signals, HTTP | `db`, `kernel`, `sync`, `http.ts`, the principal (`orgs/identity.ts`)                                                                                         |
+| 1    | `journal`      | Records what happened in a thread    | `threads`' log, store, types, transcripts, deltas, parent, titles, history and lists; `execution/failure-text.ts`                                             |
+| 2    | `tenancy`      | Who and where                        | `orgs`, `spaces`, `guests`, `oauth`                                                                                                                           |
+| 3    | `capabilities` | What the agent can reach             | `models`, `tools` (registry, scope, search, settings, signatures), `mcp`, `skills`, `environments`, `files`, `instructions`, `memory`, `execution/context.ts` |
+| 4    | `policy`       | Every "may"                          | `access`; `tools`' authority, policies and policy store; `calls`' lifecycle and influence                                                                     |
+| 5    | `admission`    | How work enters and changes threads  | `queue`, `schedules`, `webhooks`, the rest of `threads` (thread writes, commands, asides, branches)                                                           |
+| 6    | `runtime`      | Doing the work                       | `execution`, `calls`, `subagents`, `tasks`                                                                                                                    |
+| 7    | `views`        | What people see                      | `views`, `artifacts`                                                                                                                                          |
+| 8    | `app`          | Wiring                               | `app.ts`, `main.ts`, `compose.ts`, `schema.ts`, `schedules-and-webhooks.ts`, `testing`                                                                        |
 
-The thread log (append, lock, lease) is the piece Runtime and Conversation both build on; it belongs at or below Runtime's rank, with the scope types it passes.
-
-`src/web` mirrors the same names: Identity, Capabilities and Conversation pages over a shared shell.
+- **Ranks.** A module imports from its own subsystem or a lower rank, never a higher one. Table files (`schema.ts`) may import each other at any rank, for foreign keys and migrations. Tests may import anything in their own module plus `app/testing`. Checked by the rank rule in `vite.config.ts` and by the architecture test. The imports that break it today are listed per file in `src/server/subsystems.exceptions.json`; the test fails on an upward import the list lacks and on a listed one that no longer occurs, so the list only shrinks. **Target**: that list is empty.
+- **No runtime cycles.** Two subsystems never load each other at runtime; type-only imports don't count. Checked by the architecture test, against the cycles listed beside the exceptions.
+- **One interface.** **Target.** A module is flat files plus `index.ts`, its public interface, and another subsystem reaches it only through that file. Routes stay beside their module (`routes.ts`), and only `app` mounts them. Where a dependency would point up, the lower module declares a port (`ports.ts`) and `app` plugs in the implementation. The architecture test checks a module's `index.ts` once it has one.
+- **Split by job.** Where a file's functions belong to two ranks, each goes by what it does: deciding a "may" is `policy`, describing or running a tool is `capabilities`.
 
 ## Trust boundaries
 
