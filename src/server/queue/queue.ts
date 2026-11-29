@@ -15,8 +15,8 @@ import type { Reader, ThreadAccess } from "@/server/access/access.ts";
 import type { SpaceStore } from "@/server/spaces/service.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import { type Append, eventSummary, type ThreadLog } from "@/server/journal/log/index.ts";
-import type { ThreadStore } from "@/server/journal/thread/index.ts";
-import type { Delivery, Influencer, ThreadEventSummary } from "@/shared/threads/events.ts";
+import type { ThreadStore, Word } from "@/server/journal/thread/index.ts";
+import type { Delivery, ThreadEventSummary } from "@/shared/threads/events.ts";
 import type { FilePart } from "@/shared/files.ts";
 import { personName } from "@/shared/people.ts";
 import {
@@ -66,9 +66,6 @@ export interface QueuedInput {
   message?: PendingMessage;
   notice?: NoticeMessage;
 }
-
-// Whose words the thread's agent read, where its log put them before it.
-export type Word = Influencer & { seq: number };
 
 // The run that takes inputs in.
 export interface RunRef {

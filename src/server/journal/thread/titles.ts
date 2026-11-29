@@ -3,16 +3,43 @@
 // thread is never replaced, and a title that cannot be had leaves the one from the message.
 
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { ModelUsage } from "@/server/models/gateway.ts";
-import type { Models } from "@/server/models/service.ts";
 import { plainText } from "@/shared/plain-text.ts";
+import type { Usage } from "@/shared/threads/events.ts";
 import { addUsage } from "@/shared/usage.ts";
 
 import type { ThreadStore } from "./types.ts";
 import type { ThreadLog } from "@/server/journal/log/log.ts";
 
+// The org's models, as far as naming a thread asks of them: which model names it, and that model
+// opened for one step of plain text. The model service is plugged in where the app is composed.
+export interface TitleModels {
+  chosenTitleModel(orgId: string): Promise<string | null>;
+  automaticTitleModel(orgId: string): Promise<string | null>;
+  defaultModel(orgId: string): Promise<string | null>;
+  open(orgId: string, ref: string): Promise<TitleModel>;
+}
+
+interface TitleModel {
+  stream(request: TitleRequest, signal: AbortSignal): AsyncIterable<TitleEvent>;
+}
+
+interface TitleRequest {
+  instructions: string;
+  messages: { role: "user"; text: string }[];
+  maxSteps: number;
+  sessionId: string;
+  effort: "low";
+}
+
+// What naming reads of the model's stream: its answer's text and each step's usage.
+interface TitleEvent {
+  type: string;
+  text?: string;
+  usage?: Usage;
+}
+
 export interface TitlesOptions {
-  models: Pick<Models, "chosenTitleModel" | "automaticTitleModel" | "defaultModel" | "open">;
+  models: TitleModels;
   threads: Pick<ThreadStore, "find" | "update">;
   log: ThreadLog;
   logger: Logger;
@@ -68,7 +95,7 @@ export function createTitles(options: TitlesOptions) {
   async function titleOf(orgId: string, threadId: string, ref: string, text: string) {
     const model = await models.open(orgId, ref);
     let answer = "";
-    const usage: ModelUsage = { inputTokens: 0, outputTokens: 0 };
+    const usage: Usage = { inputTokens: 0, outputTokens: 0 };
     const stream = model.stream(
       {
         instructions: INSTRUCTIONS,
@@ -80,8 +107,8 @@ export function createTitles(options: TitlesOptions) {
       AbortSignal.timeout(timeoutMs),
     );
     for await (const event of stream) {
-      if (event.type === "delta") answer += event.text;
-      if (event.type === "step-end") {
+      if (event.type === "delta") answer += event.text ?? "";
+      if (event.type === "step-end" && event.usage) {
         addUsage(usage, event.usage);
       }
     }

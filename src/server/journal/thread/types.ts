@@ -3,16 +3,16 @@
 
 import type { SQL } from "drizzle-orm";
 
-import type { ThreadRequest } from "@/server/execution/compaction.ts";
-import type { OpenModel } from "@/server/models/service.ts";
 import type { Aside } from "@/shared/threads/history.ts";
-import type { BranchKind, DeltaBatch, EventDataMap } from "@/shared/threads/events.ts";
+import type { BranchKind, DeltaBatch, EventDataMap, Influencer } from "@/shared/threads/events.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
-import type { TranscriptRow } from "@/shared/transcript.ts";
 
 export type TitleSource = "message" | "agent" | "person";
 
 export type Actor = { kind: "user"; userId: string } | { kind: "agent" };
+
+// Whose words the thread's agent read, where its log put them before it.
+export type Word = Influencer & { seq: number };
 
 export interface Thread {
   id: string;
@@ -287,16 +287,3 @@ export interface DeltaStore {
   partsOf(messageId: string): Promise<{ text: string; reasoning: string }>;
   remove(messageId: string): Promise<void>;
 }
-
-// The thread's model, opened, and what its next call would send were the branch to end at the row,
-// or at its last; for asking from outside its runs.
-export type ThreadAsk = (
-  threadId: string,
-  branchId: string,
-  rowId?: string,
-) => Promise<{
-  model: OpenModel;
-  ref: string;
-  rows: readonly TranscriptRow[];
-  request: ThreadRequest;
-}>;

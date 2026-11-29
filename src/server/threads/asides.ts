@@ -8,19 +8,25 @@ import { asc, eq, inArray, and } from "drizzle-orm";
 import { ulid } from "ulid";
 
 import type { ThreadAccess } from "@/server/access/access.ts";
-import { modelPart, type ThreadRequest } from "@/server/execution/compaction.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import { user, userHandle } from "@/server/orgs/schema.ts";
-import type { ModelMessage, ModelRequest } from "@/server/models/gateway.ts";
+import {
+  type ModelMessage,
+  modelPart,
+  type ModelRequest,
+  type ThreadRequest,
+} from "@/server/models/gateway.ts";
+import type { OpenModel } from "@/server/models/service.ts";
 import { personLabel } from "@/shared/people.ts";
 import type { Aside } from "@/shared/threads/history.ts";
+import type { TranscriptRow } from "@/shared/transcript.ts";
 
 import type { Branches } from "./branches.ts";
 import { rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
 import { aside, asideTurn } from "@/server/journal/thread/schema.ts";
-import type { Asking, ThreadAsk } from "@/server/journal/thread/index.ts";
+import type { Asking } from "@/server/journal/thread/index.ts";
 
 export interface AsideStore {
   // The person's side questions in the thread, oldest first, each with its turns in order.
@@ -174,6 +180,19 @@ export function asideRequest(
     answerOnly: true,
   };
 }
+
+// The thread's model, opened, and what its next call would send were the branch to end at the row,
+// or at its last; for asking from outside its runs.
+export type ThreadAsk = (
+  threadId: string,
+  branchId: string,
+  rowId?: string,
+) => Promise<{
+  model: OpenModel;
+  ref: string;
+  rows: readonly TranscriptRow[];
+  request: ThreadRequest;
+}>;
 
 export interface AsidesOptions {
   store: AsideStore;

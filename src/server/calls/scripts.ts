@@ -17,10 +17,9 @@ import { ulid } from "ulid";
 import * as z from "zod";
 
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { Word } from "@/server/queue/queue.ts";
+import type { NewEvent, Thread, ThreadStore, Word } from "@/server/journal/thread/index.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
 import { LeaseLost } from "@/server/platform/sync/lease.ts";
-import type { NewEvent, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { Decision } from "@/server/tools/authority.ts";
 import {
   type AnyToolSpec,

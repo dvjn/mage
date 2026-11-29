@@ -4,7 +4,7 @@
 // of a branch, copied or summarised. What a call gave back that its row left out is read here too.
 
 import { someAsync } from "@/server/platform/kernel/async.ts";
-import { summarise, tokensOf } from "@/server/execution/compaction.ts";
+import { summarise } from "@/server/execution/compaction.ts";
 import type { RunReads } from "@/server/execution/execution.ts";
 import { silentChange } from "@/server/journal/notices/index.ts";
 import type { Posts } from "@/server/queue/posts.ts";
@@ -22,15 +22,15 @@ import type { Calls } from "@/server/calls/calls.ts";
 import { type Change, fileIdsOf } from "@/shared/threads/events.ts";
 import { type Effort, UNTITLED, type ThreadSummary } from "@/shared/threads/thread.ts";
 
+import type { ThreadAsk } from "./asides.ts";
 import type { Branches } from "./branches.ts";
-import type {
-  NewEvent,
-  StoredEvent,
-  Thread,
-  ThreadAsk,
-  ThreadStore,
-} from "@/server/journal/thread/index.ts";
-import { cutThrough, rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
+import type { NewEvent, StoredEvent, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
+import {
+  cutThrough,
+  rowActions,
+  tokensOf,
+  type Transcripts,
+} from "@/server/journal/transcripts/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 
 export interface ThreadsOptions {

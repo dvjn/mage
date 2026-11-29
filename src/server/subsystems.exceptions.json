@@ -3,13 +3,8 @@
     "journal → tenancy": {
       "journal/thread/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
     },
-    "journal → capabilities": {
-      "journal/thread/titles.ts": ["models/gateway.ts", "models/service.ts"],
-      "journal/thread/types.ts": ["models/service.ts"]
-    },
     "journal → runtime": {
-      "threads/parent.ts": ["subagents/schema.ts"],
-      "journal/thread/types.ts": ["execution/compaction.ts"]
+      "threads/parent.ts": ["subagents/schema.ts"]
     },
     "tenancy → capabilities": {
       "orgs/directory-store.ts": ["environments/schema.ts"],
@@ -25,20 +20,14 @@
       "tools/scope.ts": ["access/access.ts", "tools/authority.ts"]
     },
     "capabilities → admission": {
-      "environments/service.ts": ["queue/queue.ts"],
-      "tools/registry.ts": ["queue/queue.ts"]
+      "environments/service.ts": ["queue/queue.ts"]
     },
     "capabilities → runtime": {
-      "execution/context.ts": ["execution/compaction.ts"],
-      "tools/registry.ts": ["calls/live.ts", "execution/compaction.ts"],
+      "tools/registry.ts": ["calls/live.ts"],
       "tools/routes.ts": ["calls/calls.ts"]
-    },
-    "policy → admission": {
-      "calls/lifecycle.ts": ["queue/queue.ts"]
     },
     "admission → runtime": {
       "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"],
-      "threads/asides.ts": ["execution/compaction.ts"],
       "threads/branches.ts": ["execution/execution.ts"],
       "threads/routes.ts": ["execution/execution.ts", "subagents/subagents.ts"],
       "threads/threads.ts": ["calls/calls.ts", "execution/compaction.ts", "execution/execution.ts"]
@@ -58,9 +47,6 @@
     "capabilities → policy": {
       "tools/registry.ts": ["tools/authority.ts"],
       "tools/scope.ts": ["tools/authority.ts"]
-    },
-    "capabilities → runtime": {
-      "execution/context.ts": ["execution/compaction.ts"]
     }
   }
 }

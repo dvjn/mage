@@ -13,13 +13,13 @@ import { createHash } from "node:crypto";
 import * as z from "zod";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { ModelTool } from "@/server/models/gateway.ts";
+import type { ModelTool, ThreadRequest } from "@/server/models/gateway.ts";
 import type { Directory } from "@/server/orgs/directory.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
 import type { Access, Reader, ThreadAccess } from "@/server/access/access.ts";
-import type { NewEvent, Thread } from "@/server/journal/thread/index.ts";
+import type { NewEvent, Thread, Word } from "@/server/journal/thread/index.ts";
 import type { AskAnswers } from "@/shared/ask.ts";
 import { mcpToolOf } from "@/shared/mcp.ts";
 import type { Influencer, ToolRisk, ToolScope } from "@/shared/threads/events.ts";
@@ -45,7 +45,6 @@ import type { Work } from "@/shared/jobs.ts";
 import type { SubagentSummary } from "@/shared/subagents.ts";
 import type { CallEffect, ShownRow } from "@/shared/threads/rows.ts";
 
-import type { ThreadRequest } from "@/server/execution/compaction.ts";
 import type { LiveReporter } from "@/server/calls/live.ts";
 import type { AgentCapabilities } from "./scope.ts";
 import type { ThreadToolStore } from "./thread-tool-store.ts";
@@ -72,7 +71,6 @@ import {
   stillPosts,
   type ToolRule,
 } from "./authority.ts";
-import type { Word } from "@/server/queue/queue.ts";
 
 export type { ToolLevel };
 

@@ -28,7 +28,7 @@ import { QUIET_PREFIX } from "@/shared/threads/events.ts";
 import { textOf, type ToolText, wirePrefix, wireToolName } from "@/shared/tools.ts";
 import type { HumanRow, LimitRow, NoticeRow, ToolRow, TranscriptRow } from "@/shared/transcript.ts";
 
-import { readOf } from "./compaction.ts";
+import { readOf } from "@/server/journal/transcripts/index.ts";
 import { personLabel } from "@/shared/people.ts";
 
 type UserMessage = Extract<ModelMessage, { role: "user" }>;

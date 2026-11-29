@@ -98,14 +98,9 @@ import { createSpaceStore } from "@/server/spaces/store.ts";
 import { createAccess } from "@/server/access/access.ts";
 import { createCapabilities } from "@/server/tools/scope.ts";
 import { createDeltaStore, createThreadLog, type ThreadLog } from "@/server/journal/log/index.ts";
-import { createAsideStore, createAsides } from "@/server/threads/asides.ts";
+import { createAsideStore, createAsides, type ThreadAsk } from "@/server/threads/asides.ts";
 import { createBranches } from "@/server/threads/branches.ts";
-import {
-  createThreadStore,
-  createTitles,
-  type Thread,
-  type ThreadAsk,
-} from "@/server/journal/thread/index.ts";
+import { createThreadStore, createTitles, type Thread } from "@/server/journal/thread/index.ts";
 import { createActivity } from "@/server/views/activity.ts";
 import { createLists } from "@/server/views/lists.ts";
 import { createNeeds } from "@/server/views/needs.ts";

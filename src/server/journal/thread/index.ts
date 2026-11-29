@@ -16,8 +16,8 @@ export type {
   NewEvent,
   StoredEvent,
   Thread,
-  ThreadAsk,
   ThreadListFilter,
   ThreadStore,
   ThreadWriters,
+  Word,
 } from "./types.ts";

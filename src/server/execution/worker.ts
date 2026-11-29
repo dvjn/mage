@@ -42,7 +42,9 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import {
   connectionOf,
   failureSentence,
+  latestCompaction,
   type Transcripts,
+  wholeWhereRead,
 } from "@/server/journal/transcripts/index.ts";
 import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
@@ -51,8 +53,10 @@ import {
   type Effort,
   ModelError,
   type ModelMessage,
+  modelPart,
   type ModelToolCall,
   type ModelUsage,
+  type ThreadRequest,
 } from "@/server/models/gateway.ts";
 import type { AgentScope, ThreadAccess } from "@/server/access/access.ts";
 import type { Models, OpenModel } from "@/server/models/service.ts";
@@ -72,14 +76,7 @@ import type { CallContext, Calls, RequestContext, RunHold } from "@/server/calls
 import type { Notice } from "@/server/journal/notices/index.ts";
 
 import { type AgentView, type AgentViews, namesOf } from "./agent-view.ts";
-import {
-  compact,
-  COMPACT_TOOL,
-  latestCompaction,
-  modelPart,
-  type ThreadRequest,
-  wholeWhereRead,
-} from "./compaction.ts";
+import { compact, COMPACT_TOOL } from "./compaction.ts";
 import { hintKey, hintNotice, thresholdKey, thresholdNotice } from "./context-advisor.ts";
 import {
   contextOf,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
-import { wholeWhereRead } from "@/server/execution/compaction.ts";
 import type { ToolSpec } from "@/server/tools/registry.ts";
 import * as schema from "@/server/schema.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
@@ -10,7 +9,7 @@ import { LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
 import type { ToolRow } from "@/shared/threads/rows.ts";
 import { type TranscriptRow, transcriptOf } from "@/shared/transcript.ts";
 
-import { createTranscripts } from "@/server/journal/transcripts/index.ts";
+import { createTranscripts, wholeWhereRead } from "@/server/journal/transcripts/index.ts";
 
 // A tool that gives back a text of as many characters as it is asked for.
 const dump: ToolSpec<{ chars: number }> = {

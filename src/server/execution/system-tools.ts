@@ -12,17 +12,13 @@ import type { GuestStore } from "@/server/guests/service.ts";
 import type { Models, OpenModel } from "@/server/models/service.ts";
 import type { SpaceStore } from "@/server/spaces/service.ts";
 import type { ThreadStore } from "@/server/journal/thread/index.ts";
-import type { Transcripts } from "@/server/journal/transcripts/index.ts";
+import { type Transcripts, wholeWhereRead } from "@/server/journal/transcripts/index.ts";
 import { effortSchema } from "@/shared/threads/thread.ts";
 import { START_SUBAGENT } from "@/shared/subagents.ts";
 import { LIST_MODELS, SET_MODEL } from "@/shared/models.ts";
 
 import { askTool } from "@/server/calls/ask.ts";
-import {
-  COMPACT_TOOL,
-  compact as compactThread,
-  wholeWhereRead,
-} from "@/server/execution/compaction.ts";
+import { COMPACT_TOOL, compact as compactThread } from "@/server/execution/compaction.ts";
 import type { Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import { personLabel } from "@/shared/people.ts";
 import { parseModelRef } from "@/shared/model-ref.ts";

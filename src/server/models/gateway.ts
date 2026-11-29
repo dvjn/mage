@@ -135,6 +135,17 @@ export interface ModelRequest {
   answerOnly?: boolean;
 }
 
+// What the thread's next model call would send: its system prompt, messages, effort and tools,
+// with the name the model calls each tool by, from its id, for text written from the thread.
+export type ThreadRequest = Omit<ModelRequest, "model" | "maxSteps" | "beforeStep"> & {
+  toolName?: (toolId: string) => string;
+};
+
+// The thread's request as the model is sent it.
+export function modelPart({ toolName: _toolName, ...request }: ThreadRequest) {
+  return request;
+}
+
 export type ModelEvent =
   | { type: "step-start" }
   | { type: "delta"; text: string }

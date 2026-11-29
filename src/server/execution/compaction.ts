@@ -13,7 +13,13 @@
 // compaction changes nothing about whose words steered a call. A thread can also start from a
 // summary of all of another's.
 
-import { ModelError, type ModelRequest, type ModelUsage } from "@/server/models/gateway.ts";
+import {
+  ModelError,
+  modelPart,
+  type ModelRequest,
+  type ModelUsage,
+  type ThreadRequest,
+} from "@/server/models/gateway.ts";
 import type { OpenModel } from "@/server/models/service.ts";
 import { addUsage } from "@/shared/usage.ts";
 import type { Actor, NewEvent } from "@/server/journal/thread/index.ts";
@@ -21,11 +27,12 @@ import { valueForAgent } from "@/shared/mcp.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import {
   asksToCompact,
-  type CompactionRow,
   type HumanRow,
   type ToolRow,
   type TranscriptRow,
 } from "@/shared/transcript.ts";
+
+import { keptFrom, latestCompaction, tokensOf } from "@/server/journal/transcripts/index.ts";
 
 import { movedOutput, noticeLine } from "./context.ts";
 import { personLabel } from "@/shared/people.ts";
@@ -42,11 +49,6 @@ export const RESULT_CHARS = 2_000;
 // The most of the model's context window the thread's own request may take to ask for the summary
 // with; the rest allows for the estimate's error and the summary.
 export const FITS_SHARE = 0.8;
-
-// About how many tokens the text is, at four characters to a token.
-export function tokensOf(text: string) {
-  return Math.ceil(text.length / 4);
-}
 
 function json(value: unknown) {
   return typeof value === "string" ? value : (JSON.stringify(value) ?? "");
@@ -85,43 +87,6 @@ function rowTokens(row: TranscriptRow) {
     default:
       return 0;
   }
-}
-
-// The thread's latest compaction, if any.
-export function latestCompaction(rows: readonly TranscriptRow[]) {
-  return rows.findLast((row): row is CompactionRow => row.kind === "compaction") ?? null;
-}
-
-// The index of the first row the agent reads word for word: the one its latest compaction kept
-// from, or the first.
-export function keptFrom(rows: readonly TranscriptRow[]) {
-  const compaction = latestCompaction(rows);
-  if (!compaction) return 0;
-  const index = rows.findIndex((row) => row.seq >= compaction.firstKeptSeq);
-  return index === -1 ? rows.length : index;
-}
-
-// The rows with those the agent reads word for word made whole by `whole`, which reads the results
-// kept apart from the log back into the rows it is given; those before the latest compaction's cut
-// are left as they are.
-export async function wholeWhereRead<Row extends TranscriptRow>(
-  rows: readonly Row[],
-  whole: (rows: readonly Row[]) => Promise<readonly Row[]>,
-): Promise<readonly Row[]> {
-  const from = keptFrom(rows);
-  return from === 0
-    ? await whole(rows)
-    : [...rows.slice(0, from), ...(await whole(rows.slice(from)))];
-}
-
-// What the agent reads of the thread: the summary of its latest compaction, if any, and the rows
-// after that compaction's cut, compactions and requests for them left out.
-export function readOf(rows: readonly TranscriptRow[]) {
-  const compaction = latestCompaction(rows);
-  const read = rows
-    .slice(keptFrom(rows))
-    .filter((row) => row.kind !== "compaction" && !(row.kind === "human" && asksToCompact(row)));
-  return { summary: compaction?.summary ?? null, rows: read };
 }
 
 // Whether the agent reads the row as part of the conversation.
@@ -302,17 +267,6 @@ export function plainSummary(input: {
 // How many times the summary written on its own is asked for again, with less, when the model
 // refuses it as too long: the window is known only roughly, and not at all for some models.
 const SHORTER_TRIES = 3;
-
-// What the thread's next model call would send: its system prompt, messages, effort and tools,
-// with the name the model calls each tool by, from its id, for text written from the thread.
-export type ThreadRequest = Omit<ModelRequest, "model" | "maxSteps" | "beforeStep"> & {
-  toolName?: (toolId: string) => string;
-};
-
-// The thread's request as the model is sent it.
-export function modelPart({ toolName: _toolName, ...request }: ThreadRequest) {
-  return request;
-}
 
 // Said where the cut falls inside the agent's run, so the summary carries its task on: to the agent
 // when it writes the summary itself, or about it when the summary is written on its own.

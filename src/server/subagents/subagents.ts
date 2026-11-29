@@ -24,7 +24,11 @@ import type { CallEffect } from "@/shared/threads/rows.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import * as z from "zod";
 
-import { failureSentence, type Transcripts } from "@/server/journal/transcripts/index.ts";
+import {
+  failureSentence,
+  type Transcripts,
+  wholeWhereRead,
+} from "@/server/journal/transcripts/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Sync } from "@/server/platform/sync/sync.ts";
@@ -54,7 +58,6 @@ import { LIST_MODELS } from "@/shared/models.ts";
 import type { QueuedInput } from "@/server/queue/queue.ts";
 import type { AgentRow, NoticeRow, ToolRow, TranscriptRow } from "@/shared/transcript.ts";
 
-import { wholeWhereRead } from "@/server/execution/compaction.ts";
 import { contextOf, framingMessage, type ToolsetGuidance } from "@/server/execution/context.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
