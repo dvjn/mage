@@ -1,8 +1,8 @@
 {
   "background script": {
     "counts": {
-      "1": 350,
-      "2": 366
+      "1": 340,
+      "2": 356
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 3",
@@ -53,13 +53,8 @@
       "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 23",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 2",
       "holds (calls/store.ts) × 8",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 3",
       "inOrg (mcp/store.ts) < toolsetsForOrgSettings (mcp/service.ts) × 2",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 4",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 8",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 3",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 4",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 3",
       "insert (calls/store.ts) × 1",
       "insert (calls/store.ts) < requested (calls/calls.ts) × 3",
       "insert (calls/store.ts) < requested (calls/jobs.ts) × 1",
@@ -77,6 +72,8 @@
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 2",
       "org (orgs/directory-store.ts) < agentScope (access/access.ts) × 2",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 4",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 3",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 4",
       "readyIn (environments/workspaces.ts) × 3",
       "remove (calls/live-store.ts) < end (calls/live.ts) × 2",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 3",
@@ -100,8 +97,8 @@
   },
   "busy thread rows page": {
     "counts": {
-      "10": 42,
-      "40": 59
+      "10": 38,
+      "40": 55
     },
     "statements at 40": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 1",
@@ -122,12 +119,7 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
       "latestIn (execution/store.ts) < summariesOf (subagents/subagents.ts) × 1",
       "ofCalls (schedules/store.ts) < present (schedules/schedules.ts) × 2",
@@ -135,6 +127,8 @@
       "ofParents (subagents/store.ts) < present (subagents/subagents.ts) × 1",
       "ofParents (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
@@ -146,7 +140,7 @@
     ]
   },
   "busy thread tray, guest": {
-    "count": 62,
+    "count": 58,
     "statements": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "activitySeen (views/read-store.ts) × 1",
@@ -163,12 +157,7 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 2",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
       "latestIn (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
@@ -179,6 +168,8 @@
       "ofParents (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 2",
       "person (tasks/store.ts) < person (tasks/tasks.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleIn (orgs/directory-store.ts) < scopes (access/access.ts) × 2",
@@ -194,7 +185,7 @@
     ]
   },
   "busy thread tray, owner": {
-    "count": 54,
+    "count": 50,
     "statements": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "activitySeen (views/read-store.ts) × 1",
@@ -211,12 +202,7 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
       "latestIn (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
@@ -226,6 +212,8 @@
       "ofParents (subagents/store.ts) < present (subagents/subagents.ts) × 1",
       "ofParents (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
@@ -252,8 +240,8 @@
   },
   "decision beside waiting calls": {
     "counts": {
-      "2": 57,
-      "6": 57
+      "2": 52,
+      "6": 52
     },
     "statements at 6": [
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 1",
@@ -271,17 +259,14 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 3",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 2",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 2",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "lock (threads/store.ts) × 1",
       "move (calls/store.ts) × 1",
       "onCurrent (calls/store.ts) < recordOf (calls/calls.ts) × 1",
       "openFor (calls/store.ts) < waits (calls/calls.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 3",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "recordsOf (tools/policy-store.ts) × 2",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
@@ -298,7 +283,7 @@
     ]
   },
   "first run": {
-    "count": 74,
+    "count": 72,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 4",
@@ -322,10 +307,7 @@
       "hold (execution/store.ts) × 1",
       "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 7",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "lock (threads/store.ts) × 5",
       "notify write (threads/log.ts) < write (execution/worker.ts) × 5",
@@ -334,6 +316,7 @@
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
       "org (orgs/directory-store.ts) < agentScope (access/access.ts) × 1",
       "put (execution/agent-view.ts) < viewOf (execution/worker.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 1",
@@ -505,18 +488,16 @@
   },
   "memory notice": {
     "counts": {
-      "2": 13,
-      "10": 13
+      "2": 11,
+      "10": 11
     },
     "statements at 10": [
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "find (spaces/store.ts) < opening (memory/memory.ts) × 1",
       "get (orgs/setting-store.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "opening (memory/memory.ts) < counted (budgets.integration.test.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
@@ -609,8 +590,8 @@
   },
   "script pause": {
     "counts": {
-      "1": 178,
-      "2": 194
+      "1": 174,
+      "2": 190
     },
     "statements at 2": [
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 9",
@@ -638,10 +619,7 @@
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 4",
       "hold (execution/store.ts) × 12",
       "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 11",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 5",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "insert (calls/store.ts) × 1",
       "insert (calls/store.ts) < requested (calls/calls.ts) × 3",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
@@ -656,6 +634,7 @@
       "org (orgs/directory-store.ts) < agentScope (access/access.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 4",
       "pause (calls/store.ts) < pause (calls/calls.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "readyIn (environments/workspaces.ts) × 2",
       "remove (calls/live-store.ts) < keep (calls/live.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
@@ -674,7 +653,7 @@
     ]
   },
   "script resume": {
-    "count": 150,
+    "count": 146,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 5",
@@ -708,10 +687,7 @@
       "hold (execution/store.ts) × 7",
       "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 8",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 3",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "lock (threads/store.ts) × 10",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
@@ -723,6 +699,7 @@
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
       "org (orgs/directory-store.ts) < agentScope (access/access.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 3",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "readyIn (environments/workspaces.ts) × 2",
       "remove (calls/live-store.ts) < end (calls/live.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
@@ -741,8 +718,8 @@
   },
   "script run": {
     "counts": {
-      "1": 205,
-      "2": 221
+      "1": 201,
+      "2": 217
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
@@ -777,10 +754,7 @@
       "hold (execution/store.ts) × 12",
       "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 17",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 4",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "insert (calls/store.ts) × 1",
       "insert (calls/store.ts) < requested (calls/calls.ts) × 2",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
@@ -794,6 +768,7 @@
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
       "org (orgs/directory-store.ts) < agentScope (access/access.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 3",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 2",
       "readyIn (environments/workspaces.ts) × 2",
       "remove (calls/live-store.ts) < end (calls/live.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 2",
@@ -812,8 +787,8 @@
   },
   "script thread page": {
     "counts": {
-      "1": 34,
-      "10": 34
+      "1": 30,
+      "10": 30
     },
     "statements at 10": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
@@ -824,17 +799,14 @@
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personOfScope (tools/scope.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "ofCalls (schedules/store.ts) < present (schedules/schedules.ts) × 1",
       "ofCalls (webhooks/store.ts) < present (webhooks/webhooks.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "readyIn (environments/workspaces.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
@@ -933,7 +905,7 @@
     ]
   },
   "thread detail": {
-    "count": 28,
+    "count": 26,
     "statements": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
@@ -943,13 +915,11 @@
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personOfScope (tools/scope.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
@@ -991,8 +961,8 @@
   },
   "thread page with nested jobs": {
     "counts": {
-      "1": 35,
-      "4": 35
+      "1": 31,
+      "4": 31
     },
     "statements at 4": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
@@ -1003,18 +973,15 @@
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personOfScope (tools/scope.ts) × 1",
-      "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inOrg (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inSpace (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "inSpace (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
-      "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "ofCalls (schedules/store.ts) < present (schedules/schedules.ts) × 1",
       "ofCalls (webhooks/store.ts) < present (webhooks/webhooks.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
       "readyIn (environments/workspaces.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
