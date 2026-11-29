@@ -15,9 +15,8 @@ import { QueryPromise } from "drizzle-orm";
 import { PgSelectBase } from "drizzle-orm/pg-core";
 import { beforeEach } from "vite-plus/test";
 
-// What a statement was asked with: its values, and where the code that asked for it awaited it.
+// Where the code that asked for a statement awaited it.
 interface Asked {
-  values: readonly unknown[];
   at: Error;
 }
 
@@ -44,8 +43,7 @@ function started() {
       instrumentations: [
         new PgInstrumentation({
           requireParentSpan: true,
-          requestHook: (span, { query }) =>
-            asked.set(span, { values: query.values ?? [], at: awaited() ?? new Error() }),
+          requestHook: (span) => asked.set(span, { at: awaited() ?? new Error() }),
         }),
       ],
     });
@@ -92,8 +90,6 @@ const PG = "@opentelemetry/instrumentation-pg";
 // One statement sent to the database.
 export interface Statement {
   text: string;
-  // Its values, written out, so two statements asked with the same ones compare equal.
-  values: string;
   // The functions of the server that asked for it, nearest first, as `name (feature/file.ts:line)`.
   frames: () => string[];
 }
@@ -130,20 +126,11 @@ export async function queries<T>(work: () => Promise<T>, under?: string) {
       const how = asked.get(one);
       return {
         text: String(one.attributes["db.query.text"] ?? one.attributes["db.statement"] ?? ""),
-        values: written(how?.values ?? []),
         frames: () => framesOf(how?.at),
       };
     });
   const texts = statements.map((one) => one.text);
   return { result, count: texts.length, texts, statements };
-}
-
-function written(values: readonly unknown[]) {
-  try {
-    return JSON.stringify(values);
-  } catch {
-    return values.map(String).join(", ");
-  }
 }
 
 const SERVER = `${path.sep}src${path.sep}server${path.sep}`;
@@ -161,81 +148,34 @@ function framesOf(at: Error | undefined) {
 
 // Statements the platform makes for whoever called it: transactions, locks and notices.
 const FRAMING = /^\s*(begin|commit|rollback|savepoint|release)\b|\bpg_notify\(/i;
-// Statements that write, which a path runs once for each thing it writes, and which change what
-// they write each time even with the same values.
-const WRITES = /^\s*(insert|update|delete)\b/i;
 // The layers below the features, which ask for statements on a feature's behalf.
 const PLATFORM = /\((db|kernel|sync)\//;
 
-// A statement that ran more than once in one piece of work.
-export interface Repeat {
-  // The feature function that asked for it, as `name (feature/file.ts)`.
-  at: string;
-  // How often it ran, and with how many different sets of values.
-  times: number;
-  distinct: number;
-  text: string;
-  // The paths that asked for it, each with how often.
-  callers: string[];
-}
-
-// The reads of the work that ran with the same values more than once, which reads again what it
-// already read, or with different values more than `loop` times, which reads a list one item at a
-// time; one entry for each function that asked for them, most frequent first. Writes,
-// transactions and notifications are left out.
-export function repeated(statements: readonly Statement[], loop = 3): Repeat[] {
-  const byText = new Map<string, Statement[]>();
+// The statements of the work, one line for each place that asked, as `name (feature/file.ts) <
+// caller (feature/file.ts) × n`, sorted. The place is the nearest feature function, mostly a
+// store's, and its caller the nearest feature function in another file; framing statements are
+// named by their kind and the work they frame. Lines are left out, so an edit elsewhere in a file
+// changes none of it.
+export function grouped(statements: readonly Statement[]) {
+  const counted = new Map<string, number>();
   for (const one of statements) {
-    if (FRAMING.test(one.text) || WRITES.test(one.text)) continue;
-    byText.set(one.text, [...(byText.get(one.text) ?? []), one]);
+    const frames = one.frames().map((frame) => frame.replace(/:\d+\)$/, ")"));
+    const from = frames.findIndex((frame) => !PLATFORM.test(frame));
+    const at = frames[from];
+    const fileOf = (frame: string) => frame.slice(frame.lastIndexOf(" ("));
+    const by = at
+      ? frames
+          .slice(from + 1)
+          .find((frame) => !PLATFORM.test(frame) && fileOf(frame) !== fileOf(at))
+      : undefined;
+    const kind = FRAMING.exec(one.text);
+    const named = at
+      ? [at, by].filter(Boolean).join(" < ")
+      : `unknown: ${one.text.replace(/\s+/g, " ").trim().slice(0, 60)}`;
+    const line = kind ? `${(kind[1] ?? "notify").toLowerCase()} ${named}` : named;
+    counted.set(line, (counted.get(line) ?? 0) + 1);
   }
-  const byAt = new Map<string, Repeat & { counted: Map<string, number> }>();
-  for (const [text, all] of byText) {
-    const distinct = new Set(all.map((one) => one.values)).size;
-    if (all.length === distinct && all.length <= loop) continue;
-    const chains = all.map((one) => {
-      const frames = one.frames();
-      const from = frames.findIndex((frame) => !PLATFORM.test(frame));
-      return from < 0 ? [] : frames.slice(from, from + 4);
-    });
-    const at = (chains.find((chain) => chain[0])?.[0] ?? "unknown").replace(/:\d+\)$/, ")");
-    const repeat = byAt.get(at) ?? {
-      at,
-      times: 0,
-      distinct: 0,
-      text: text.replace(/\s+/g, " ").slice(0, 160),
-      callers: [],
-      counted: new Map<string, number>(),
-    };
-    repeat.times += all.length;
-    repeat.distinct += distinct;
-    for (const chain of chains.map((one) => one.join(" < ") || "unknown")) {
-      repeat.counted.set(chain, (repeat.counted.get(chain) ?? 0) + 1);
-    }
-    byAt.set(at, repeat);
-  }
-  return [...byAt.values()]
-    .map(({ counted, ...repeat }) => ({
-      ...repeat,
-      callers: [...counted]
-        .sort((a, b) => b[1] - a[1])
-        .map(([chain, count]) => `${count}× ${chain}`),
-    }))
-    .sort((a, b) => b.times - a.times || a.at.localeCompare(b.at));
-}
-
-// A repeat as an allow-list names it: the function that asked, and how often with how many sets
-// of values.
-export function repeatKey({ at, times, distinct }: Repeat) {
-  return `${at} ${times}×${distinct === times ? "" : ` (${distinct} distinct)`}`;
-}
-
-// The repeats written out for a failure message: each statement, and who asked for it.
-export function describeRepeats(repeats: readonly Repeat[]) {
-  return repeats
-    .map(
-      (one) =>
-        `${repeatKey(one)}\n  ${one.text}\n${one.callers.map((caller) => `    ${caller}`).join("\n")}`,
-    )
-    .join("\n");
+  return [...counted]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([line, count]) => `${line} × ${count}`);
 }

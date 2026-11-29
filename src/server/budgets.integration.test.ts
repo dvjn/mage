@@ -1,5 +1,7 @@
-// The most queries the paths people wait on may make. A step that makes one of them cheaper
-// lowers its number; one that makes it dearer says why.
+// The queries of the paths people wait on, kept in `budgets.snapshot.json`: for each path, how
+// many it makes and who asked for each. A change that alters them rewrites the snapshot, and its
+// diff is reviewed with the change. That a list, feed or stream reads as much for many items as
+// for few stays a check of its own, as does the busy thread's ceiling.
 
 import { describe, expect, it } from "vite-plus/test";
 import { sql } from "drizzle-orm";
@@ -9,144 +11,50 @@ import { createRunTraces } from "@/server/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { uploaded } from "@/server/testing/files.ts";
 import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/testing/busy-thread.ts";
-import {
-  describeRepeats,
-  finishedSpans,
-  queries,
-  repeated,
-  repeatKey,
-  type Statement,
-} from "@/server/testing/tracing.ts";
+import { finishedSpans, grouped, queries, type Statement } from "@/server/testing/tracing.ts";
 import { createMemoryStore } from "@/server/memory/store.ts";
 import type { ToolSpec } from "@/server/tools/registry.ts";
 import { SAVE_MEMORY, SEARCH_MEMORY } from "@/shared/memory.ts";
 import { EDITORS } from "@/shared/tools.ts";
 
-const MAX = {
-  detail: 34,
-  rows: 10,
-  // A list reads the reader's levels in its spaces once.
-  threadList: 19,
-  tray: 26,
-  // A thread's first run, which takes the tools and instructions the thread keeps.
-  firstRun: 80,
-  // A later run, which reads what the thread kept and no tool settings.
-  run: 55,
-  // A thread with every kind of background work, as its owner and as a guest read it.
-  busyTray: { owner: 84, guest: 97 },
-  busyDetail: { owner: 105, guest: 130 },
-  // What a page of forty rows reads beyond one of ten: the other threads its rows name.
-  longPageMore: 18,
-  // A thread's opening notice of a space's memory.
-  memoryNotice: 18,
-  // What each call a script makes adds to its run: its two writes, its tool's rules now, and
-  // who may use it.
-  scriptCall: 16,
-  // A thread's first run, which makes one call, then pauses its script at one that needs
-  // approval; and the run that goes on once it is approved, to the reply.
-  scriptPause: 189,
-  // Going on reads the calls it waited on by their ids, however many it gathered.
-  scriptResume: 160,
+const SNAPSHOT = "./budgets.snapshot.json";
+
+// The paths that read more the more they list, each with why. Any other path measured at two
+// sizes reads as much at both, and one named here that no longer grows leaves.
+const GROWING: Record<string, string> = {
+  "spaces list": "each space reads its org and its creator on its own",
+  "thread stream event": "each follower reads its access, tray and tasks once for the event",
 };
 
-// The paths that read more the more they list, each with what it reads at the two sizes its shape
-// test measures and why it grows. A path not named here reads as much at both sizes; one named
-// here reads exactly this, so a change that makes it flat, or cheaper, takes its entry out or
-// lowers it, and one that makes it dearer says why.
-const GROWS: Record<string, { counts: [number, number]; why: string }> = {
-  "spaces list": {
-    counts: [13, 19],
-    why: "each space reads its org and its creator on its own",
-  },
-  "thread stream event": {
-    counts: [27, 79],
-    why: "each follower reads its access, tray and tasks once for the event",
-  },
-};
+// The reads of the activity contract's check that each reader sees the same tray and rows. A
+// ceiling, as arranging the thread waits by polling, so what it reads differs from run to run.
+const BUSY_THREAD_READS = 1056;
+// What a busy thread's detail reads, as its owner and as a guest, a ceiling for the same reason.
+const BUSY_DETAIL = { owner: 105, guest: 130 };
 
-// Why the reads repeat that the paths share.
-const ACCESS_AGAIN = "access is read again by the work it lets through";
-const FOLLOWER = "each follower reads it again for its own access, tray and tasks";
+// What the snapshot holds, gathered as the tests run, for the last of them to check.
+const kept: Record<string, object> = {};
 
-// The reads a path is known to run again in one piece of work, as `repeatKey` names them, each
-// with why. A repeat not named here fails its test, and so does one named that no longer happens,
-// so the entries leave as the re-reads go.
-const REPEATS: Record<string, Record<string, string>> = {
-  "thread sidebar": { "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN },
-  "thread list": { "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN },
-  "thread search": {
-    "get (orgs/setting-store.ts) 2× (1 distinct)": "the org's settings, again for its models",
-    "list (models/connection-store.ts) 2× (1 distinct)":
-      "model availability and the models shown each list the connections",
-    "org (orgs/directory-store.ts) 2× (1 distinct)": "each space's standing reads its org",
-  },
-  "guest feed flush": {
-    "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN,
-    "get (orgs/setting-store.ts) 2× (1 distinct)": ACCESS_AGAIN,
-  },
-  "member feed flush": {
-    "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN,
-    "get (orgs/setting-store.ts) 2× (1 distinct)": ACCESS_AGAIN,
-  },
-  "member feed recheck": {
-    "org (orgs/directory-store.ts) 2× (1 distinct)":
-      "access and the space's standing each read the org",
-  },
-  "spaces list": {
-    "org (orgs/directory-store.ts) 5× (1 distinct)": "each space's standing reads its org",
-    "userOf [as user] (orgs/directory-store.ts) 5× (1 distinct)": "each space reads its creator",
-  },
-  "thread stream event": {
-    "activitySeen (views/read-store.ts) 3× (1 distinct)": FOLLOWER,
-    "branches (threads/store.ts) 3× (1 distinct)": FOLLOWER,
-    "children (threads/store.ts) 3× (1 distinct)": FOLLOWER,
-    "eventsWhere (threads/store.ts) 6× (2 distinct)": FOLLOWER,
-    "find (spaces/store.ts) 12× (1 distinct)": FOLLOWER,
-    "find (threads/store.ts) 6× (1 distinct)": FOLLOWER,
-    "get (orgs/setting-store.ts) 9× (1 distinct)": FOLLOWER,
-    "inThread (tasks/store.ts) 3× (1 distinct)": FOLLOWER,
-    "ofParents (subagents/store.ts) 9× (1 distinct)": FOLLOWER,
-    "org (orgs/directory-store.ts) 6× (1 distinct)": FOLLOWER,
-    "person (tasks/store.ts) 3× (1 distinct)": FOLLOWER,
-    "roleRows (spaces/store.ts) 6× (1 distinct)": FOLLOWER,
-    "sharedWith (tasks/store.ts) 3× (1 distinct)": FOLLOWER,
-    "waiting (calls/store.ts) 3× (1 distinct)": FOLLOWER,
-    "waiting (queue/store.ts) 3× (1 distinct)": FOLLOWER,
-  },
-  "thread detail": {
-    "find (threads/store.ts) 2× (1 distinct)": ACCESS_AGAIN,
-    "get (orgs/setting-store.ts) 2× (1 distinct)": ACCESS_AGAIN,
-  },
-  "thread tray": {
-    "eventsWhere (threads/store.ts) 2× (1 distinct)":
-      "each fold of the thread checks its newest event",
-    "find (spaces/store.ts) 4× (1 distinct)": "tasks find the space for its agent, org and access",
-    "find (threads/store.ts) 2× (1 distinct)": "access and tasks each find the thread",
-    "get (orgs/setting-store.ts) 3× (1 distinct)":
-      "tasks read the org's settings for its agent and access",
-    "ofParents (subagents/store.ts) 3× (1 distinct)": "tasks and the tray each read the subagents",
-    "org (orgs/directory-store.ts) 2× (1 distinct)": "tasks check each writer's access again",
-    "roleRows (spaces/store.ts) 2× (1 distinct)": "tasks check each writer's access again",
-  },
-  "later run": {
-    "eventsWhere (threads/store.ts) 3× (2 distinct)":
-      "each fold of the thread checks its newest event",
-    "find (subagents/store.ts) 2× (1 distinct)":
-      "a run's end asks twice whether it is a subagent's",
-    "find (threads/store.ts) 3× (1 distinct)": "the worker and the run's step each find the thread",
-    "hold (execution/store.ts) 8× (1 distinct)": "every write of the run checks its lease",
-    "lock (threads/store.ts) 4× (1 distinct)": "each write locks the thread in its own transaction",
-    "openFor (calls/store.ts) 2× (1 distinct)":
-      "a run's end and its calls each read the open calls",
-    "waiting (queue/store.ts) 3× (1 distinct)": "each write that admits messages reads the queue",
-  },
-};
+// The path's statements, as one measurement.
+function keep(path: string, statements: readonly Statement[]) {
+  // None counted would mean the driver is not traced, not that a path is free.
+  expect(statements.length).toBeGreaterThan(0);
+  kept[path] = { count: statements.length, statements: grouped(statements) };
+}
 
-// Counts tracked as the work that lowers them lands, each read as what it is now.
-const TRACKED = {
-  // The reads of the activity contract's check that each reader sees the same tray and rows.
-  busyThreadReads: 1056,
-};
+// The path's statements at a small and a larger size: both counts, and who asked at the larger.
+function keepSizes(
+  path: string,
+  sizes: [number, number],
+  small: readonly Statement[],
+  large: readonly Statement[],
+) {
+  expect(small.length).toBeGreaterThan(0);
+  kept[path] = {
+    counts: { [sizes[0]]: small.length, [sizes[1]]: large.length },
+    [`statements at ${sizes[1]}`]: grouped(large),
+  };
+}
 
 // Ada's space with twenty threads, and a thread of fifty notes.
 async function arranged() {
@@ -171,8 +79,7 @@ async function arranged() {
   return { ...t, notes: threadId, get };
 }
 
-// What the path reads at a small and a larger size, judged against its entry in GROWS, and the
-// statements it runs again at the larger, against REPEATS. Soft, so one run names every offender.
+// What the path reads at a small and a larger size, which is the same unless GROWING names it.
 async function flat(
   path: string,
   sizes: [number, number],
@@ -180,20 +87,16 @@ async function flat(
 ) {
   const small = await measure(sizes[0]);
   const large = await measure(sizes[1]);
-  // None counted would mean the driver is not traced, not that a path is free.
-  expect(small.length).toBeGreaterThan(0);
-  const counts = [small.length, large.length];
-  const known = GROWS[path];
-  if (known) {
-    expect
-      .soft(counts, `${path}, ${known.why}: lower its entry in GROWS, or take it out once flat`)
-      .toEqual(known.counts);
+  if (GROWING[path]) {
+    expect(large.length, `${path} no longer grows: take it out of GROWING`).toBeGreaterThan(
+      small.length,
+    );
   } else {
-    expect
-      .soft(counts, `${path} reads more for ${sizes[1]} than for ${sizes[0]}`)
-      .toEqual([counts[0], counts[0]]);
+    expect(large.length, `${path} reads more for ${sizes[1]} than for ${sizes[0]}`).toBe(
+      small.length,
+    );
   }
-  repeatsAre(path, large);
+  keepSizes(path, sizes, small, large);
 }
 
 // What `make` arranges and measures at each size, made once however many paths read it.
@@ -203,19 +106,6 @@ function bySize<T>(make: (size: number) => Promise<T>) {
     if (!made.has(size)) made.set(size, make(size));
     return made.get(size)!;
   };
-}
-
-// The statements the path runs again are those REPEATS names for it.
-function repeatsAre(path: string, statements: readonly Statement[]) {
-  const found = repeated(statements);
-  const allowed = REPEATS[path] ?? {};
-  const unknown = found.filter((one) => !(repeatKey(one) in allowed));
-  expect
-    .soft(
-      found.map(repeatKey).sort(),
-      `${path} runs these again, which REPEATS does not name:\n${describeRepeats(unknown)}\n`,
-    )
-    .toEqual(Object.keys(allowed).sort());
 }
 
 // Until the database has been quiet for a while, so what the work set off is counted too.
@@ -292,33 +182,22 @@ async function feedOf(
 }
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wait on", () => {
-  it("stay within their budgets", async () => {
+  it("of a thread's page, rows and tray, its space's list, and its first run are kept", async () => {
     const t = await arranged();
-    // None counted would mean the driver is not traced, not that a path is free. With a name,
-    // what the path runs again is judged against REPEATS too.
-    const counted = async (path: string, name?: string) => {
-      const { count, statements } = await queries(() => t.get(path));
-      expect(count).toBeGreaterThan(0);
-      if (name) repeatsAre(name, statements);
-      return count;
-    };
-    expect(await counted(`/threads/${t.notes}`, "thread detail")).toBeLessThanOrEqual(MAX.detail);
-    expect(await counted(`/threads/${t.notes}/rows?before=40`, "thread rows")).toBeLessThanOrEqual(
-      MAX.rows,
-    );
-    expect(await counted(`/spaces/${t.space.id}/threads`)).toBeLessThanOrEqual(MAX.threadList);
-    expect(await counted(`/threads/${t.notes}/activity`, "thread tray")).toBeLessThanOrEqual(
-      MAX.tray,
-    );
-    // One message, one model step, no tools: what the run makes, not the post that woke it.
+    const got = async (path: string) => (await queries(() => t.get(path))).statements;
+    keep("thread detail", await got(`/threads/${t.notes}`));
+    keep("thread rows", await got(`/threads/${t.notes}/rows?before=40`));
+    keep("space thread list", await got(`/spaces/${t.space.id}/threads`));
+    keep("thread tray", await got(`/threads/${t.notes}/activity`));
+    // One message, one model step, no tools: what the run makes, not the post that woke it. A
+    // thread's first run takes the tools and instructions the thread keeps.
     await t.start();
     const first = await queries(async () => {
       await t.post(t.ada, "Hello");
       (await t.model.next()).reply("Hello back.");
       await t.worker.idle();
     }, "run");
-    expect(first.count).toBeGreaterThan(0);
-    expect(first.count).toBeLessThanOrEqual(MAX.firstRun);
+    keep("first run", first.statements);
   });
 
   it("of a later run read no tool settings, and as many however many tools are offered", async () => {
@@ -359,17 +238,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
       }, "run");
     };
     const few = await later(5);
-    const many = await later(15);
-    expect(many.count).toBe(few.count);
-    expect(few.count).toBeLessThanOrEqual(MAX.run);
-    repeatsAre("later run", few.statements);
+    await flat("later run", [5, 15], async (tools) =>
+      tools === 5 ? few.statements : (await later(tools)).statements,
+    );
+    // A later run reads what the thread kept, and no tool settings.
     const settings = /\b(tool_setting|toolset_setting|tool_policy|mcp_server)\b/;
     expect(few.texts.filter((text) => settings.test(text))).toEqual([]);
   });
 
-  it("of a busy thread's readers' trays and rows are tracked", async () => {
+  it("of a busy thread's readers' trays and rows stay under their ceiling", async () => {
     // As the activity contract's check that each reader sees the same tray and rows does it.
-    // Arranging waits by polling, so only the reads are held: they are steady once arranged.
     const { w, guest } = await busyThread();
     const { count } = await queries(async () => {
       for (const who of [w.ada, w.alan, guest]) {
@@ -379,22 +257,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
         await w.detail(who);
       }
     });
-    expect(count).toBeLessThanOrEqual(TRACKED.busyThreadReads);
-    expect(count, "lower TRACKED.busyThreadReads to what it reads now").toBeGreaterThan(
-      TRACKED.busyThreadReads * 0.8,
+    expect(count).toBeLessThanOrEqual(BUSY_THREAD_READS);
+    expect(count, "lower BUSY_THREAD_READS to what it reads now").toBeGreaterThan(
+      BUSY_THREAD_READS * 0.8,
     );
   });
 
-  it("of a busy thread stay within their budgets, for its owner and a guest", async () => {
+  it("of a busy thread's tray with every kind of background work are kept, for its owner and a guest", async () => {
     const { w, guest } = await busyThread();
+    keep("busy thread tray, owner", (await queries(() => w.activity(w.ada))).statements);
+    keep("busy thread tray, guest", (await queries(() => w.activity(guest))).statements);
+    // Its detail is held under a ceiling instead: whether a message still waits in its queue when
+    // read differs from run to run, and so do the reads of what waits.
     for (const [name, who] of [
       ["owner", w.ada],
       ["guest", guest],
     ] as const) {
-      const tray = await queries(() => w.activity(who));
-      expect(tray.count).toBeLessThanOrEqual(MAX.busyTray[name]);
-      const detail = await queries(() => w.detail(who));
-      expect(detail.count).toBeLessThanOrEqual(MAX.busyDetail[name]);
+      const { count } = await queries(() => w.detail(who));
+      expect(count, `busy thread detail, ${name}`).toBeLessThanOrEqual(BUSY_DETAIL[name]);
     }
   });
 
@@ -432,7 +312,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(forty.result.length).toBe(total);
     expect(forty.result.some((row) => row.kind === "notice")).toBe(true);
     expect(forty.result.some((row) => row.state === "waiting")).toBe(true);
-    expect(forty.count).toBeLessThanOrEqual(ten.count + MAX.longPageMore);
+    // A longer page reads more only for the other threads its rows name.
+    keepSizes("busy thread rows page", [10, 40], ten.statements, forty.statements);
   });
 
   it("of a space's thread lists read as often for twenty threads as for two, followed or not, with a level", async () => {
@@ -466,7 +347,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
   it("of a message read as often with ten images as with one", async () => {
     const t = await agentThread({}, { traces: createRunTraces() });
     await t.models.seeing(["codex/gpt-big"]);
-    const posted = async (count: number) => {
+    const posted = async (count: number): Promise<readonly Statement[]> => {
       const files: string[] = [];
       for (let n = 0; n < count; n += 1) files.push((await uploaded(t, t.ada.cookie)).id);
       return (
@@ -478,20 +359,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
           });
           expect(res.status).toBe(202);
         })
-      ).count;
+      ).statements;
     };
     await posted(1);
     const one = await posted(1);
-    expect(one).toBeGreaterThan(0);
-    expect(await posted(10)).toBeLessThanOrEqual(one);
+    const ten = await posted(10);
+    expect(ten.length).toBeLessThanOrEqual(one.length);
+    keepSizes("message with images", [1, 10], one, ten);
   });
 
   it("of a tray read as often for twelve idle subagents as for three", async () => {
     const counted = async (count: number) => {
       const w = await subagentsIdle(count);
-      return (await queries(() => w.activity())).count;
+      return (await queries(() => w.activity())).statements;
     };
-    expect(await counted(12)).toBeLessThanOrEqual(await counted(3));
+    const three = await counted(3);
+    const twelve = await counted(12);
+    expect(twelve.length).toBeLessThanOrEqual(three.length);
+    keepSizes("tray with idle subagents", [3, 12], three, twelve);
   });
 
   it("of list feeds and a guest's shared list read as often for twenty threads as for two", async () => {
@@ -617,19 +502,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
           supersedesId: null,
         });
       }
-      const list = await queries(() => t.get(`/spaces/${t.space.id}/memory`));
-      const reads = (texts: string[]) => texts.filter((text) => /memory_entry/.test(text)).length;
       const replaced = threads[first]!.id;
       return {
-        list: list.count,
-        listReads: reads(list.texts),
-        notice: (await queries(() => t.memory.opening(thread))).count,
-        search: (await queries(() => run(SEARCH_MEMORY, { query: "from" }, `s${last}`))).count,
+        list: (await queries(() => t.get(`/spaces/${t.space.id}/memory`))).statements,
+        // With entries, the space and its tools, read once.
+        notice: (await queries(() => t.memory.opening(thread))).statements,
+        search: (await queries(() => run(SEARCH_MEMORY, { query: "from" }, `s${last}`))).statements,
         save: (
           await queries(() =>
             run(SAVE_MEMORY, { type: "fact", topic: "Deploys", text: "Tuesdays." }, `a${last}`),
           )
-        ).count,
+        ).statements,
         replace: (
           await queries(() =>
             run(
@@ -638,22 +521,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
               `r${last}`,
             ),
           )
-        ).count,
+        ).statements,
         forget: (
           await queries(() =>
             t.memory.forget(t.ada, t.space.id, threads[first + 1]?.id ?? replaced),
           )
-        ).count,
+        ).statements,
       };
     };
     // A space without memory pays the one read of its entries.
     expect((await queries(() => t.memory.opening(thread))).count).toBe(1);
-    const few = await counted(0, 2);
-    // With entries, the space and its tools, read once.
-    expect(few.notice).toBeLessThanOrEqual(MAX.memoryNotice);
+    // Two entries, then ten.
+    const measured = bySize((entries) => (entries === 2 ? counted(0, 2) : counted(2, 10)));
+    for (const path of ["list", "notice", "search", "save", "replace", "forget"] as const) {
+      await flat(`memory ${path}`, [2, 10], async (entries) => (await measured(entries))[path]);
+    }
     // The list is one read of memory beyond the space check.
-    expect(few.listReads).toBe(1);
-    expect(await counted(2, 10)).toEqual(few);
+    const listed = (await measured(2)).list.filter((one) => /memory_entry/.test(one.text));
+    expect(listed).toHaveLength(1);
   });
 
   it("of a script read its tools once, cost the same for each call it makes, and its page the same however many", async () => {
@@ -734,7 +619,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     // Each call costs what the one before it did.
     const each = two.run.count - one.run.count;
     expect(five.run.count - one.run.count).toBe(4 * each);
-    expect(each).toBeLessThanOrEqual(MAX.scriptCall);
+    keepSizes("script run", [1, 2], one.run.statements, two.run.statements);
     const page = async (threadId: string) =>
       (
         await queries(async () => {
@@ -742,10 +627,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
           expect(res.status).toBe(200);
           await res.text();
         })
-      ).count;
-    const short = await page(one.thread);
-    expect(short).toBeGreaterThan(0);
-    expect(await page(ten.thread)).toBe(short);
+      ).statements;
+    await flat("script thread page", [1, 10], async (calls) =>
+      page(calls === 1 ? one.thread : ten.thread),
+    );
 
     // A script that pauses at a call needing approval after `calls` calls; what its run read up
     // to the pause, and then once the call was approved.
@@ -780,17 +665,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
         (await t.model.next()).reply("Counted.");
         await t.worker.idle();
       }, "run");
-      expect(resume.count).toBeGreaterThan(0);
-      return { pause: pause.count, resume: resume.count };
+      return { pause: pause.statements, resume: resume.statements };
     };
     const after1 = await paused(1);
     const after2 = await paused(2);
     const after5 = await paused(5);
     // Going on reads nothing of the calls before; pausing adds only what each call costs.
-    expect(after5.resume).toBe(after1.resume);
-    expect(after1.pause).toBeLessThanOrEqual(MAX.scriptPause);
-    expect(after1.resume).toBeLessThanOrEqual(MAX.scriptResume);
-    expect(after5.pause - after1.pause).toBe(4 * (after2.pause - after1.pause));
+    expect(after5.resume.length).toBe(after1.resume.length);
+    expect(after5.pause.length - after1.pause.length).toBe(
+      4 * (after2.pause.length - after1.pause.length),
+    );
+    keepSizes("script pause", [1, 2], after1.pause, after2.pause);
+    keep("script resume", after1.resume);
 
     // The same script in the background: each call costs what one alone does.
     const background = async (calls: number) => {
@@ -819,15 +705,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
         (await t.model.next()).reply("Done.");
         await t.worker.idle();
       }, "run");
-      return job.count;
+      return job.statements;
     };
     const bg1 = await background(1);
     const bg2 = await background(2);
     const bg5 = await background(5);
-    expect(bg1).toBeGreaterThan(0);
-    expect(bg5 - bg1).toBe(4 * (bg2 - bg1));
-    expect(bg2 - bg1).toBeGreaterThan(0);
-    expect(bg2 - bg1).toBeLessThanOrEqual(MAX.scriptCall);
+    expect(bg5.length - bg1.length).toBe(4 * (bg2.length - bg1.length));
+    expect(bg2.length).toBeGreaterThan(bg1.length);
+    keepSizes("background script", [1, 2], bg1, bg2);
   });
 
   it("of a thread page stay the same however deep and however many the calls nested in it", async () => {
@@ -871,11 +756,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
         return (await read.json()) as { rows: { depth?: number }[] };
       });
       expect(page.result.rows.filter((row) => row.depth === 2)).toHaveLength(jobs);
-      return page.count;
+      return page.statements;
     };
-    const one = await nested(1);
-    expect(one).toBeGreaterThan(0);
-    expect(await nested(4)).toBe(one);
+    await flat("thread page with nested jobs", [1, 4], nested);
   });
 
   it("of a decision stay the same however many calls wait beside it", async () => {
@@ -919,7 +802,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
       call.endStep();
       call.end();
       await t.worker.idle();
-      const { texts } = await queries(async () => {
+      const { statements } = await queries(async () => {
         const allowed = await t.api(
           "POST",
           `/threads/${thread.id}/tools/a${calls}-0/decision`,
@@ -930,14 +813,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
       });
       // Signals sent once the write is kept come as the listeners are woken, some before the
       // count ends and some after.
-      const count = texts.filter((text) => !text.includes("pg_notify")).length;
+      const made = statements.filter((one) => !one.text.includes("pg_notify"));
       (await t.model.next()).reply("Said.");
       await t.worker.idle();
-      return count;
+      return made;
     };
     await decided(2);
-    const two = await decided(2);
-    expect(two).toBeGreaterThan(0);
-    expect(await decided(6)).toBe(two);
+    await flat("decision beside waiting calls", [2, 6], decided);
+  });
+
+  // Last, once every path above is measured; skipped when one failed, so `-u` never writes a
+  // snapshot that is missing paths.
+  it("are what the snapshot holds", async (ctx) => {
+    const others = ctx.task.suite?.tasks.filter((task) => task !== ctx.task) ?? [];
+    if (others.some((task) => task.result?.state !== "pass")) ctx.skip();
+    const sorted = Object.fromEntries(Object.entries(kept).sort(([a], [b]) => (a < b ? -1 : 1)));
+    await expect(`${JSON.stringify(sorted, null, 2)}\n`).toMatchFileSnapshot(SNAPSHOT);
   });
 });

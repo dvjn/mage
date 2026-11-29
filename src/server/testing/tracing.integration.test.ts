@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { setup } from "./workspace.ts";
-import { describeRepeats, queries, repeated, repeatKey } from "./tracing.ts";
+import { grouped, queries } from "./tracing.ts";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("counting queries", () => {
   it("counts the queries of the work, in and out of transactions", async () => {
@@ -22,40 +22,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("counting queries", () => {
     expect(count).toBe(4);
   });
 
-  it("names the reads made again with the same values, and those made with others more than a few times, with who asked", async () => {
+  it("groups the statements by the function that asked and its caller in another file, with no lines", async () => {
     const { db, transact } = setup();
-    // Named by the function that awaits each.
+    // Named by the function that awaits each, and the work that calls it from another file.
     async function again() {
       await db.execute(sql`select ${"same"}::text`);
-    }
-    async function each(n: number) {
-      await db.execute(sql`select ${n}::int as each`);
     }
     const { statements } = await queries(async () => {
       await again();
       await again();
-      for (let n = 0; n < 4; n += 1) await each(n);
-      // A few with different values, writes and transactions are no repeats.
-      for (let n = 0; n < 3; n += 1) await db.execute(sql`select ${n}::int as few`);
       await transact(async () => {
-        await db.execute(sql`create temporary table scratch (n int)`);
-        await db.execute(sql`insert into scratch values (1)`);
-      });
-      await transact(async () => {
-        await db.execute(sql`insert into scratch values (1)`);
+        await db.execute(sql`select 1`);
       });
     });
-    const found = repeated(statements);
-    expect(found.map(repeatKey)).toEqual([
-      "each (testing/tracing.integration.test.ts) 4×",
-      "again (testing/tracing.integration.test.ts) 2× (1 distinct)",
+    expect(grouped(statements)).toEqual([
+      "<anonymous> (testing/tracing.integration.test.ts) × 1",
+      "again (testing/tracing.integration.test.ts) × 2",
+      expect.stringMatching(/^begin .*\(testing\/tracing\.integration\.test\.ts\) × 1$/),
+      expect.stringMatching(/^commit .*\(testing\/tracing\.integration\.test\.ts\) × 1$/),
     ]);
-    // Each place that asked, with the functions above it.
-    const asked = expect.stringMatching(
-      /^1× again \(testing\/tracing\.integration\.test\.ts:\d+\) < /,
-    );
-    expect(found[1]!.callers).toEqual([asked, asked]);
-    expect(describeRepeats(found)).toContain(`select $1::int as each`);
   });
 
   it("counts none of work outside it, at once or on a timer", async () => {
