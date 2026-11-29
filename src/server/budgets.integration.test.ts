@@ -22,7 +22,7 @@ const SNAPSHOT = "./budgets.snapshot.json";
 // The paths that read more the more they list, each with why. Any other path measured at two
 // sizes reads as much at both, and one named here that no longer grows leaves.
 const GROWING: Record<string, string> = {
-  "thread stream event": "each follower reads its access, tray and tasks once for the event",
+  "thread stream event": "each follower reads its access and its seen marks once for the event",
 };
 
 // The reads of the activity contract's check that each reader sees the same tray and rows. A

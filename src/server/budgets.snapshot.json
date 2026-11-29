@@ -107,7 +107,7 @@
       "eventsWhere (threads/store.ts) × 4",
       "eventsWhere (threads/store.ts) < callRecords (calls/views.ts) × 2",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
-      "find (spaces/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "find (spaces/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "find (subagents/store.ts) × 4",
       "find (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "find (threads/store.ts) < of (threads/transcripts.ts) × 1",
@@ -115,7 +115,7 @@
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "find (threads/store.ts) < subagentWaitsOn (views/thread.ts) × 1",
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
-      "findAll (threads/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "findAll (threads/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
@@ -134,7 +134,7 @@
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "waiting (calls/store.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "wakesIn (queue/store.ts) × 1",
       "words (queue/store.ts) < words (queue/queue.ts) × 2"
     ]
@@ -148,17 +148,17 @@
       "eventsWhere (threads/store.ts) × 2",
       "eventsWhere (threads/store.ts) < callRecords (calls/views.ts) × 2",
       "find (spaces/store.ts) < scopes (access/access.ts) × 2",
-      "find (spaces/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "find (spaces/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "find (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "findAll (threads/store.ts) < load (views/activity.ts) × 1",
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
-      "findAll (threads/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "findAll (threads/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 2",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 1",
+      "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
       "latestIn (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "ofCalls (schedules/store.ts) < present (schedules/schedules.ts) × 1",
@@ -179,7 +179,7 @@
       "standingIn (guests/store.ts) < scopes (access/access.ts) × 2",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "waiting (calls/store.ts) × 2",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "wakesIn (queue/store.ts) × 2",
       "words (queue/store.ts) < words (queue/queue.ts) × 2"
     ]
@@ -193,17 +193,17 @@
       "eventsWhere (threads/store.ts) × 2",
       "eventsWhere (threads/store.ts) < callRecords (calls/views.ts) × 2",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
-      "find (spaces/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "find (spaces/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "find (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "findAll (threads/store.ts) < load (views/activity.ts) × 1",
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
-      "findAll (threads/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "findAll (threads/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
-      "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 1",
+      "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
       "latestIn (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "ofCalls (schedules/store.ts) < present (schedules/schedules.ts) × 1",
@@ -221,7 +221,7 @@
       "sharedWith (tasks/store.ts) < ownerOf (tasks/tasks.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "waiting (calls/store.ts) × 2",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 2",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "wakesIn (queue/store.ts) × 2",
       "words (queue/store.ts) < words (queue/queue.ts) × 2"
     ]
@@ -353,7 +353,7 @@
       "roleIn (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "seen (views/read-store.ts) × 1",
       "standingIn (guests/store.ts) < scopes (access/access.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -440,7 +440,7 @@
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "seen (views/read-store.ts) × 1",
       "standing (views/level-store.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -842,7 +842,7 @@
       "rows (guests/store.ts) < shared (views/lists.ts) × 1",
       "seen (views/read-store.ts) × 1",
       "threadsOf (guests/store.ts) < shared (views/lists.ts) × 2",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -864,7 +864,7 @@
       "seen (views/read-store.ts) × 1",
       "sharedListed (guests/store.ts) × 1",
       "sharedListed (guests/store.ts) < sharedPage (views/lists.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -887,7 +887,7 @@
       "seen (views/read-store.ts) × 1",
       "standing (views/level-store.ts) × 1",
       "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -959,7 +959,7 @@
       "seen (views/read-store.ts) × 1",
       "standing (views/level-store.ts) × 1",
       "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -1040,7 +1040,7 @@
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "threadsOf (guests/store.ts) < search (views/lists.ts) × 2",
       "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
@@ -1066,31 +1066,31 @@
       "sidebar (threads/store.ts) < sidebar (views/lists.ts) × 3",
       "standing (views/level-store.ts) × 1",
       "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
   "thread stream event": {
     "counts": {
       "1": 15,
-      "3": 43
+      "3": 27
     },
     "statements at 3": [
       "activitySeen (views/read-store.ts) × 3",
-      "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 3",
+      "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
       "eventsWhere (threads/store.ts) × 1",
-      "eventsWhere (threads/store.ts) < withContent (queue/queue.ts) × 3",
+      "eventsWhere (threads/store.ts) < withContent (queue/queue.ts) × 1",
       "find (spaces/store.ts) < scopes (access/access.ts) × 3",
       "find (threads/store.ts) < require (access/access.ts) × 3",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 3",
-      "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 3",
-      "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 3",
+      "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
+      "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 3",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 3",
-      "rolesOf (spaces/store.ts) < allowedAmong (access/access.ts) × 3",
-      "sharedWith (tasks/store.ts) < ownerOf (tasks/tasks.ts) × 3",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 3",
-      "waiting (queue/store.ts) < waiting (queue/queue.ts) × 3"
+      "rolesOf (spaces/store.ts) < allowedAmong (access/access.ts) × 1",
+      "sharedWith (tasks/store.ts) < ownerOf (tasks/tasks.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
+      "waiting (queue/store.ts) < waiting (queue/queue.ts) × 1"
     ]
   },
   "thread tray": {
@@ -1101,7 +1101,7 @@
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < require (access/access.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 1",
+      "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
       "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
@@ -1109,7 +1109,7 @@
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "rolesOf (spaces/store.ts) < allowedAmong (access/access.ts) × 1",
       "sharedWith (tasks/store.ts) < ownerOf (tasks/tasks.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1"
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1"
     ]
   },
   "thread unread": {
@@ -1142,7 +1142,7 @@
       "findAll (threads/store.ts) < load (views/activity.ts) × 1",
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "inThread (tasks/store.ts) < listIn (tasks/tasks.ts) × 1",
+      "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
       "latestIn (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "ofCalls (schedules/store.ts) < present (schedules/schedules.ts) × 1",
       "ofCalls (webhooks/store.ts) < present (webhooks/webhooks.ts) × 1",
@@ -1154,7 +1154,7 @@
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "rolesOf (spaces/store.ts) < allowedAmong (access/access.ts) × 1",
       "sharedWith (tasks/store.ts) < ownerOf (tasks/tasks.ts) × 1",
-      "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
+      "waiting (calls/store.ts) < waitingLoad (calls/calls.ts) × 1",
       "wakesIn (queue/store.ts) × 2"
     ]
   }
