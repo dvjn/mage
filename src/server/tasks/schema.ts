@@ -4,7 +4,7 @@ import { pgTable, text, integer, index, json } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 import type { TaskActor, TaskAssignee, TaskStatus } from "@/shared/tasks.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 
 // A task in a thread's list: its title, where it stands, whom it is for, its place in the list, and
 // who made and last changed it, by the names they went by, and when it was archived.

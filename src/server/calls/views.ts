@@ -3,7 +3,7 @@
 // are read by seq, one statement for the calls at hand.
 
 import type { CallView } from "@/server/tools/registry.ts";
-import type { ThreadStore } from "@/server/threads/types.ts";
+import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import type { ToolRisk } from "@/shared/threads/events.ts";
 import type { ToolState } from "@/shared/transcript.ts";
 

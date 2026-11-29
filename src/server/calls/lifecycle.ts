@@ -6,7 +6,7 @@ import { type Span, SpanStatusCode } from "@opentelemetry/api";
 import type { Files } from "@/server/files/service.ts";
 import { contentRecorded, tracer } from "@/server/platform/kernel/tracing.ts";
 import type { Space } from "@/server/spaces/service.ts";
-import type { Thread } from "@/server/threads/types.ts";
+import type { Thread } from "@/server/journal/thread/index.ts";
 import type { Decision } from "@/server/tools/authority.ts";
 import type {
   AnyToolSpec,

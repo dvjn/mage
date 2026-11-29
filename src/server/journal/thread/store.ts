@@ -16,7 +16,7 @@ import { ulid } from "ulid";
 
 import { NOW } from "@/server/platform/db/columns.ts";
 import type { Db } from "@/server/platform/db/db.ts";
-import { failureSentence } from "@/server/execution/failure-text.ts";
+import { failureSentence } from "@/server/journal/transcripts/failure-text.ts";
 import { orgFormerMember, user, userHandle } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { previewText } from "@/shared/plain-text.ts";
@@ -34,7 +34,7 @@ import type {
   ThreadStore,
   ThreadWriters,
 } from "./types.ts";
-import { parentOf } from "./parent.ts";
+import { parentOf } from "@/server/threads/parent.ts";
 
 // The events a reader is told about: a person's message, a finished reply and a failed run.
 const NOTABLE = ["message", "message.completed", "run.failed"];

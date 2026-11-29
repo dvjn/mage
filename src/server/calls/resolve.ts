@@ -5,7 +5,7 @@
 import * as z from "zod";
 
 import type { Space } from "@/server/spaces/service.ts";
-import type { Thread } from "@/server/threads/types.ts";
+import type { Thread } from "@/server/journal/thread/index.ts";
 import {
   type AnyToolSpec,
   type ModelNames,

@@ -6,7 +6,7 @@ import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import * as schema from "@/server/schema.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { namedOtherwise } from "@/server/testing/named-tools.ts";
-import type { Thread } from "@/server/threads/types.ts";
+import type { Thread } from "@/server/journal/thread/index.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
 import type { Call } from "@/server/testing/scripted-model.ts";
 import { expireLeases } from "@/server/testing/database.ts";

@@ -9,7 +9,7 @@ import { plainText } from "@/shared/plain-text.ts";
 import { addUsage } from "@/shared/usage.ts";
 
 import type { ThreadStore } from "./types.ts";
-import type { ThreadLog } from "./log.ts";
+import type { ThreadLog } from "@/server/journal/log/log.ts";
 
 export interface TitlesOptions {
   models: Pick<Models, "chosenTitleModel" | "automaticTitleModel" | "defaultModel" | "open">;

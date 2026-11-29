@@ -15,7 +15,7 @@ import { at, NOW } from "@/server/platform/db/columns.ts";
 import { leaseColumns } from "@/server/platform/sync/lease.ts";
 import { machine } from "@/server/platform/sync/machine.ts";
 import { user } from "@/server/orgs/schema.ts";
-import { thread, threadBranch } from "@/server/threads/schema.ts";
+import { thread, threadBranch } from "@/server/journal/thread/schema.ts";
 
 const RUN_STATES = ["queued", "running", "waiting", "completed", "failed", "cancelled"] as const;
 

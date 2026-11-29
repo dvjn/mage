@@ -9,7 +9,7 @@ import { customType, index, json, pgTable, text, uniqueIndex } from "drizzle-orm
 import { at, NOW } from "@/server/platform/db/columns.ts";
 import { user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import { MEMORY_TYPES } from "@/shared/memory.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 

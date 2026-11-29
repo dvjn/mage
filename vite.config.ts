@@ -104,7 +104,7 @@ const sharedPartFiles = [
 const nearby: Pattern[] = [outOfFolder, readModels, webCode];
 const serverPatterns: Pattern[] = [...nearby, storeOfAnother, routesOfAnother];
 // What wakes the agent later, of one kind, the other kind named: neither knows the other, a
-// thread's log, its runs or its agent but for the tools' registry.
+// thread's log, its runs or its agent but for the tools' registry and the notices it is told.
 function timedOrPosted(own: string, other: string): Pattern[] {
   return [
     ...serverPatterns,
@@ -115,7 +115,9 @@ function timedOrPosted(own: string, other: string): Pattern[] {
         "@/server/subagents/**",
         "@/server/tasks/**",
         "@/server/threads/**",
-        "!@/server/threads/schema.ts",
+        "@/server/journal/**",
+        "!@/server/journal/thread/schema.ts",
+        "!@/server/journal/notices/index.ts",
         "@/server/tools/**",
         "!@/server/tools/registry.ts",
         "@/server/calls/live.ts",

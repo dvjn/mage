@@ -4,7 +4,7 @@
 import { sql } from "drizzle-orm";
 import { expect, onTestFinished } from "vite-plus/test";
 
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 import { transcriptOf, waitingIn } from "@/shared/transcript.ts";
 
 import { setup } from "./workspace.ts";

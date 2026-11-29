@@ -13,8 +13,8 @@ import type { GuestStore } from "@/server/guests/service.ts";
 import { member, session, user } from "@/server/orgs/schema.ts";
 import { space, spaceMember } from "@/server/spaces/schema.ts";
 import type { SpaceRole } from "@/server/spaces/service.ts";
-import type { ThreadLog } from "@/server/threads/log.ts";
-import type { NewEvent, ThreadStore } from "@/server/threads/types.ts";
+import type { ThreadLog } from "@/server/journal/log/index.ts";
+import type { NewEvent, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { ThreadReadStore } from "@/server/views/read-store.ts";
 import type { ThreadFollowStore } from "@/server/views/follow-store.ts";
 import {

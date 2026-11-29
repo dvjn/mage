@@ -7,7 +7,7 @@ import type { ToolRisk } from "@/shared/threads/events.ts";
 import { EDITORS, TOOL_OFF, WIRE_NAME_MAX, wireToolName } from "@/shared/tools.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
-import type { Thread } from "@/server/threads/types.ts";
+import type { Thread } from "@/server/journal/thread/index.ts";
 import type { Call } from "@/server/testing/scripted-model.ts";
 import type { ThreadFollowItem } from "@/server/views/thread.ts";
 

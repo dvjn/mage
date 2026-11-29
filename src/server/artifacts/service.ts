@@ -28,7 +28,7 @@ import { spaceNameFor } from "@/shared/spaces.ts";
 import type { ThreadAccess } from "@/server/access/access.ts";
 import { type Page, PAGE_LIMIT } from "@/shared/paging.ts";
 import type { GuestStore } from "@/server/guests/service.ts";
-import type { ThreadStore } from "@/server/threads/types.ts";
+import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import {
   ARTIFACT_TOOLS,
   ARTIFACT_TOOLSET,

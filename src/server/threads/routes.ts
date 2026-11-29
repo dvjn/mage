@@ -28,7 +28,7 @@ import type { Asides } from "./asides.ts";
 import type { Branches } from "./branches.ts";
 import type { Commands } from "./commands.ts";
 import { COMMAND_FILES, type Threads } from "./threads.ts";
-import type { Asking } from "./types.ts";
+import type { Asking } from "@/server/journal/thread/index.ts";
 
 const newThread = jsonBody(
   newThreadSchema,

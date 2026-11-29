@@ -28,11 +28,11 @@ import {
   othersPast,
   rowActions,
   type Source,
+  type Transcripts,
   versionsOf,
-} from "./history.ts";
-import type { Append, ThreadLog } from "./log.ts";
-import type { Transcripts } from "./transcripts.ts";
-import type { Thread, ThreadStore } from "./types.ts";
+} from "@/server/journal/transcripts/index.ts";
+import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
+import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 
 export interface BranchesOptions {
   threads: Pick<

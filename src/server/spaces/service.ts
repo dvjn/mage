@@ -18,7 +18,7 @@ import type { Directory, Org } from "@/server/orgs/directory.ts";
 import type { OrgRole } from "@/server/platform/identity.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
-import type { ThreadStore } from "@/server/threads/types.ts";
+import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import type { PageParams, Page } from "@/shared/paging.ts";
 import {

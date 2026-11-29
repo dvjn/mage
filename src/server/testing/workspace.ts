@@ -22,7 +22,7 @@ import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
 import { createLogger } from "@/server/platform/kernel/logger.ts";
 import type { OrgRole } from "@/server/platform/identity.ts";
 import * as schema from "@/server/schema.ts";
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 import { transcriptOf, waitingIn } from "@/shared/transcript.ts";
 
 import { createFixtures, gitStandIn } from "../../../mock/git.ts";

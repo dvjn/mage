@@ -14,8 +14,8 @@ import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
 import type { SpaceStore } from "@/server/spaces/service.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
-import { type Append, eventSummary, type ThreadLog } from "@/server/threads/log.ts";
-import type { ThreadStore } from "@/server/threads/types.ts";
+import { type Append, eventSummary, type ThreadLog } from "@/server/journal/log/index.ts";
+import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import type { Delivery, Influencer, ThreadEventSummary } from "@/shared/threads/events.ts";
 import type { FilePart } from "@/shared/files.ts";
 import { personName } from "@/shared/people.ts";
@@ -27,7 +27,7 @@ import {
   waitingIn,
 } from "@/shared/transcript.ts";
 
-import { actorOf, type Notice } from "./notices.ts";
+import { actorOf, type Notice } from "@/server/journal/notices/index.ts";
 import type { INPUT_STATES, ORIGIN_KINDS } from "./schema.ts";
 import type { InputRow, QueueStore } from "./store.ts";
 

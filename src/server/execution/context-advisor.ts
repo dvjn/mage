@@ -2,7 +2,7 @@
 // left, the share used and how near the end that is; a quiet notice each time the share used
 // passes another level, once each between compactions; and, past the first, hints for long runs.
 
-import type { Notice } from "@/server/queue/notices.ts";
+import type { Notice } from "@/server/journal/notices/index.ts";
 import { tokensLabel } from "@/shared/tokens.ts";
 import type { ThreadContext } from "@/shared/threads/rows.ts";
 import { CONTEXT_LEVELS, type ContextUse, type TranscriptRow } from "@/shared/transcript.ts";

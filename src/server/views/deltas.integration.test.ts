@@ -7,7 +7,7 @@ import type { DeltaBatch } from "@/shared/threads/events.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 import { withPieces } from "@/web/threads/event-stream.ts";
 
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 
 async function until(check: () => boolean | Promise<boolean>) {
   for (let tries = 0; tries < 200; tries += 1) {

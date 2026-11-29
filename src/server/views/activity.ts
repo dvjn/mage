@@ -16,8 +16,8 @@ import type { Task, TaskList } from "@/shared/tasks.ts";
 import { attentionOf, liveFor, subagentStatus, underway } from "./tray.ts";
 import type { ToolRow as TranscriptToolRow, TranscriptRow } from "@/shared/transcript.ts";
 
-import type { Thread, ThreadStore } from "@/server/threads/types.ts";
-import type { Transcripts } from "@/server/threads/transcripts.ts";
+import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
+import type { Transcripts } from "@/server/journal/transcripts/index.ts";
 
 import type { Needs } from "./needs.ts";
 import type { Reads } from "./reads.ts";

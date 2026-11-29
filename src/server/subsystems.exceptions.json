@@ -1,15 +1,15 @@
 {
   "upward": {
     "journal → tenancy": {
-      "threads/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
+      "journal/thread/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
     },
     "journal → capabilities": {
-      "threads/titles.ts": ["models/gateway.ts", "models/service.ts"],
-      "threads/types.ts": ["models/service.ts"]
+      "journal/thread/titles.ts": ["models/gateway.ts", "models/service.ts"],
+      "journal/thread/types.ts": ["models/service.ts"]
     },
     "journal → runtime": {
       "threads/parent.ts": ["subagents/schema.ts"],
-      "threads/types.ts": ["execution/compaction.ts"]
+      "journal/thread/types.ts": ["execution/compaction.ts"]
     },
     "tenancy → capabilities": {
       "orgs/directory-store.ts": ["environments/schema.ts"],
@@ -25,8 +25,7 @@
       "tools/scope.ts": ["access/access.ts", "tools/authority.ts"]
     },
     "capabilities → admission": {
-      "environments/service.ts": ["queue/notices.ts", "queue/queue.ts"],
-      "memory/memory.ts": ["queue/notices.ts"],
+      "environments/service.ts": ["queue/queue.ts"],
       "tools/registry.ts": ["queue/queue.ts"]
     },
     "capabilities → runtime": {
@@ -47,7 +46,7 @@
   },
   "cycles": {
     "journal → tenancy": {
-      "threads/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
+      "journal/thread/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
     },
     "journal → runtime": {
       "threads/parent.ts": ["subagents/schema.ts"]
@@ -60,16 +59,8 @@
       "tools/registry.ts": ["tools/authority.ts"],
       "tools/scope.ts": ["tools/authority.ts"]
     },
-    "capabilities → admission": {
-      "environments/service.ts": ["queue/notices.ts"]
-    },
     "capabilities → runtime": {
       "execution/context.ts": ["execution/compaction.ts"]
-    },
-    "admission → runtime": {
-      "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"],
-      "threads/asides.ts": ["execution/compaction.ts"],
-      "threads/threads.ts": ["execution/compaction.ts"]
     }
   }
 }

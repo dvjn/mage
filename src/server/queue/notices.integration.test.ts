@@ -6,7 +6,7 @@ import type { Influencer } from "@/shared/threads/events.ts";
 
 import { NOTICES_HEADING } from "@/server/execution/context.ts";
 
-import { type Notice, silentChange } from "./notices.ts";
+import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 
 // A thread whose agent is sent notices, as any feature sends them.
 async function notifiedThread() {

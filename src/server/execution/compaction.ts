@@ -16,7 +16,7 @@
 import { ModelError, type ModelRequest, type ModelUsage } from "@/server/models/gateway.ts";
 import type { OpenModel } from "@/server/models/service.ts";
 import { addUsage } from "@/shared/usage.ts";
-import type { Actor, NewEvent } from "@/server/threads/types.ts";
+import type { Actor, NewEvent } from "@/server/journal/thread/index.ts";
 import { valueForAgent } from "@/shared/mcp.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import {

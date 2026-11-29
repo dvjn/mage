@@ -35,14 +35,14 @@ import type { ThreadSearchResult } from "@/shared/threads/search.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";
 
 import type {
-  ListedThread,
   Listed,
+  ListedThread,
   ListWindow,
   Thread,
   ThreadListFilter,
   ThreadStore,
   ThreadWriters,
-} from "@/server/threads/types.ts";
+} from "@/server/journal/thread/index.ts";
 
 import { threadSummary } from "@/server/threads/threads.ts";
 import type { Needs } from "./needs.ts";

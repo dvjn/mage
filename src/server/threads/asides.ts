@@ -18,10 +18,9 @@ import { personLabel } from "@/shared/people.ts";
 import type { Aside } from "@/shared/threads/history.ts";
 
 import type { Branches } from "./branches.ts";
-import { rowActions } from "./history.ts";
-import { aside, asideTurn } from "./schema.ts";
-import type { Transcripts } from "./transcripts.ts";
-import type { Asking, ThreadAsk } from "./types.ts";
+import { rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
+import { aside, asideTurn } from "@/server/journal/thread/schema.ts";
+import type { Asking, ThreadAsk } from "@/server/journal/thread/index.ts";
 
 export interface AsideStore {
   // The person's side questions in the thread, oldest first, each with its turns in order.

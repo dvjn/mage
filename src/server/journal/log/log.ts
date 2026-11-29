@@ -9,7 +9,7 @@ import type { Sync, Transact } from "@/server/platform/sync/sync.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { ThreadEventSummary } from "@/shared/threads/events.ts";
 
-import type { NewEvent, StoredEvent, ThreadStore } from "./types.ts";
+import type { NewEvent, StoredEvent, ThreadStore } from "@/server/journal/thread/types.ts";
 
 export interface ThreadLogOptions {
   threads: Pick<ThreadStore, "append" | "lock">;

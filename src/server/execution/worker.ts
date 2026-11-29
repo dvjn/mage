@@ -39,7 +39,11 @@ import { ulid } from "ulid";
 import type { AfterCommit, Sync, Transact } from "@/server/platform/sync/sync.ts";
 import { type Lease as RowLease, LeaseLost } from "@/server/platform/sync/lease.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
-import { connectionOf, failureSentence } from "./failure-text.ts";
+import {
+  connectionOf,
+  failureSentence,
+  type Transcripts,
+} from "@/server/journal/transcripts/index.ts";
 import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
@@ -53,9 +57,8 @@ import {
 import type { AgentScope, ThreadAccess } from "@/server/access/access.ts";
 import type { Models, OpenModel } from "@/server/models/service.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
-import type { Append, ThreadLog } from "@/server/threads/log.ts";
-import type { DeltaStore, Thread, ThreadStore } from "@/server/threads/types.ts";
-import type { Transcripts } from "@/server/threads/transcripts.ts";
+import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
+import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { EventDataMap, ReplyPart, ReplyStatus, RunReason } from "@/shared/threads/events.ts";
 import {
@@ -66,7 +69,7 @@ import {
 } from "@/shared/transcript.ts";
 
 import type { CallContext, Calls, RequestContext, RunHold } from "@/server/calls/calls.ts";
-import { type Notice } from "@/server/queue/notices.ts";
+import type { Notice } from "@/server/journal/notices/index.ts";
 
 import { type AgentView, type AgentViews, namesOf } from "./agent-view.ts";
 import {

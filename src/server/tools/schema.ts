@@ -5,7 +5,7 @@ import { pgTable, text, integer, index, primaryKey, boolean } from "drizzle-orm/
 import { at, NOW } from "@/server/platform/db/columns.ts";
 import { POLICY_COLORS } from "@/shared/tools.ts";
 import { organization } from "@/server/orgs/schema.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import { scopeColumns, scopeIndexes } from "@/server/spaces/scope.ts";
 import { space } from "@/server/spaces/schema.ts";
 

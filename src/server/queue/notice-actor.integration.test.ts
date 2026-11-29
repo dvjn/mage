@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { agentThread } from "@/server/testing/agent-thread.ts";
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 import type { NoticeActor, NoticeKind } from "@/shared/threads/events.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 
-import { actorOf, type Notice, silentChange } from "./notices.ts";
+import { actorOf, type Notice, silentChange } from "@/server/journal/notices/index.ts";
 
 const source = { threadId: "worker", name: "Researcher", main: false };
 

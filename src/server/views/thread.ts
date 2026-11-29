@@ -65,11 +65,10 @@ import type {
 } from "@/shared/transcript.ts";
 
 import type { BranchHistory, Branches } from "@/server/threads/branches.ts";
-import type { DeltaStore, Thread, ThreadStore } from "@/server/threads/types.ts";
-import { rowActions } from "@/server/threads/history.ts";
+import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
+import { rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
 import { anythingToCompact } from "@/server/execution/compaction.ts";
 import { shownContext } from "@/server/execution/context-advisor.ts";
-import type { Transcripts } from "@/server/threads/transcripts.ts";
 
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";

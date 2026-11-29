@@ -8,7 +8,7 @@ import type { Db } from "@/server/platform/db/db.ts";
 import { run } from "@/server/execution/schema.ts";
 import { subagent } from "@/server/subagents/schema.ts";
 import { user } from "@/server/orgs/schema.ts";
-import { thread, threadBranchSource } from "@/server/threads/schema.ts";
+import { thread, threadBranchSource } from "@/server/journal/thread/schema.ts";
 
 import { inputMachine, threadInput, threadWord } from "./schema.ts";
 

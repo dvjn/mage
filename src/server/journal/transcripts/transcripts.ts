@@ -16,8 +16,8 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Hooks } from "@/server/platform/kernel/hooks.ts";
 import { createFold, type TranscriptFold, type TranscriptRow } from "@/shared/transcript.ts";
 
-import { eventSummary } from "./log.ts";
-import type { Thread, ThreadStore } from "./types.ts";
+import { eventSummary } from "@/server/journal/log/log.ts";
+import type { Thread, ThreadStore } from "@/server/journal/thread/types.ts";
 
 export type Transcripts = ReturnType<typeof createTranscripts>;
 

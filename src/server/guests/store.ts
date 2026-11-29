@@ -12,8 +12,8 @@ import {
   statused,
   type StatusedRow,
   windowOf,
-} from "@/server/threads/lists.ts";
-import { thread } from "@/server/threads/schema.ts";
+} from "@/server/journal/thread/index.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { OrgAccess, ThreadRole } from "@/shared/guests.ts";
 import { FIRST_SPACE_NAME, spaceNameFor } from "@/shared/spaces.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";

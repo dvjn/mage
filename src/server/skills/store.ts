@@ -12,7 +12,7 @@ import {
   splitScoped,
 } from "@/server/spaces/scope.ts";
 import { space } from "@/server/spaces/schema.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 
 import type { Scope, Skill, SkillSource, SkillStore, WithinSpace } from "./service.ts";
 import {

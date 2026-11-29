@@ -3,7 +3,7 @@ import { ulid } from "ulid";
 import { describe, expect, it } from "vite-plus/test";
 
 import * as schema from "@/server/schema.ts";
-import type { Thread } from "@/server/threads/types.ts";
+import type { Thread } from "@/server/journal/thread/index.ts";
 import { setup } from "@/server/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;

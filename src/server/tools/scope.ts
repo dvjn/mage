@@ -5,7 +5,7 @@
 import type { AgentScope, ThreadAccess, ThreadScope } from "@/server/access/access.ts";
 import type { Models } from "@/server/models/service.ts";
 import type { Directory } from "@/server/orgs/directory.ts";
-import type { Thread } from "@/server/threads/types.ts";
+import type { Thread } from "@/server/journal/thread/index.ts";
 
 import { canPostIn, type Person, personOf } from "./authority.ts";
 import type { AnyToolSpec, OrgRead, People, SpaceTools, Tools } from "./registry.ts";

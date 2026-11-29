@@ -4,7 +4,7 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { Level, SpaceLevel } from "@/shared/space-level.ts";
 
 import { spaceLevel, threadFollow } from "./schema.ts";

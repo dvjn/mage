@@ -6,11 +6,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { NOTICES_HEADING } from "@/server/execution/context.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 import type { NoticeKind } from "@/shared/threads/events.ts";
 import { waitingIn } from "@/shared/transcript.ts";
 
-import type { Notice } from "./notices.ts";
+import type { Notice } from "@/server/journal/notices/index.ts";
 import type { QueuedInput } from "./queue.ts";
 
 function notice(text: string, kind: NoticeKind = "agent.idle", wake = true): Notice {

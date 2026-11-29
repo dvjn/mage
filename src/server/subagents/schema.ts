@@ -3,7 +3,7 @@
 import { pgTable, text, index, primaryKey } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 
 // A subagent a thread's agent started: the thread it works in, the thread whose agent started it,
 // the name it was given, its instructions, and once it is retired, when.

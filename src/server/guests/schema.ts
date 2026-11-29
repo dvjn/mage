@@ -2,7 +2,7 @@ import { pgTable, text, index, primaryKey } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import { scimGroup, user } from "@/server/orgs/schema.ts";
 
 // Someone outside the thread's space let into that one thread, until their access runs out or is

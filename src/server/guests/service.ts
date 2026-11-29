@@ -11,13 +11,13 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { SpaceRole } from "@/server/spaces/service.ts";
 import type {
-  ThreadStore,
   Listed,
   ListedThread,
   ListWindow,
   Thread,
   ThreadListFilter,
-} from "@/server/threads/types.ts";
+  ThreadStore,
+} from "@/server/journal/thread/index.ts";
 import type { Directory } from "@/server/orgs/directory.ts";
 import type { PageParams, Page } from "@/shared/paging.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";

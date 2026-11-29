@@ -18,7 +18,7 @@ import {
 import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 import { leaseColumns } from "@/server/platform/sync/lease.ts";
 import { machine } from "@/server/platform/sync/machine.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { LiveProgress } from "@/shared/threads/events.ts";
 
 export const CALL_STATES = [

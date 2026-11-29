@@ -15,7 +15,7 @@ import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 import { scopeColumns, scopeIndexes } from "@/server/spaces/scope.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { user, organization } from "@/server/orgs/schema.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 
 // A git repository an org or a space reads skills from, at the commit last read, with the token a

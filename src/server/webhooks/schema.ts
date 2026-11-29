@@ -6,7 +6,7 @@ import { index, integer, json, pgTable, text, uniqueIndex } from "drizzle-orm/pg
 
 import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 import { machine } from "@/server/platform/sync/machine.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 
 export const WEBHOOK_STATES = ["active", "paused", "deleted"] as const;

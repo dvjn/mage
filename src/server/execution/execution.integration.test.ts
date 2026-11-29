@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
 import type { ToolSpec } from "@/server/tools/registry.ts";
-import type { Notice } from "@/server/queue/notices.ts";
+import type { Notice } from "@/server/journal/notices/index.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { deadlockOnce } from "@/server/testing/workspace.ts";
 

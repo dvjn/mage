@@ -5,7 +5,7 @@ import * as schema from "@/server/schema.ts";
 import { setup } from "@/server/testing/workspace.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 
-import { titleFrom } from "./titles.ts";
+import { titleFrom } from "@/server/journal/thread/index.ts";
 
 // Any handle; one stays with a person gone altogether.
 const HANDLE = expect.stringMatching(/^[0-9A-Z]{6,}$/);

@@ -97,11 +97,15 @@ import { agentNameFrom, agentNameIn, createSpaces } from "@/server/spaces/servic
 import { createSpaceStore } from "@/server/spaces/store.ts";
 import { createAccess } from "@/server/access/access.ts";
 import { createCapabilities } from "@/server/tools/scope.ts";
-import { createDeltaStore } from "@/server/threads/delta-store.ts";
+import { createDeltaStore, createThreadLog, type ThreadLog } from "@/server/journal/log/index.ts";
 import { createAsideStore, createAsides } from "@/server/threads/asides.ts";
 import { createBranches } from "@/server/threads/branches.ts";
-import type { Thread, ThreadAsk } from "@/server/threads/types.ts";
-import { createThreadLog, type ThreadLog } from "@/server/threads/log.ts";
+import {
+  createThreadStore,
+  createTitles,
+  type Thread,
+  type ThreadAsk,
+} from "@/server/journal/thread/index.ts";
 import { createActivity } from "@/server/views/activity.ts";
 import { createLists } from "@/server/views/lists.ts";
 import { createNeeds } from "@/server/views/needs.ts";
@@ -115,9 +119,7 @@ import type { Views } from "@/server/views/routes.ts";
 import { createThreadViews } from "@/server/views/thread.ts";
 import { createThreads } from "@/server/threads/threads.ts";
 import { createCommands } from "@/server/threads/commands.ts";
-import { createThreadStore } from "@/server/threads/store.ts";
-import { createTranscripts } from "@/server/threads/transcripts.ts";
-import { createTitles } from "@/server/threads/titles.ts";
+import { createTranscripts } from "@/server/journal/transcripts/index.ts";
 import type { HostId } from "@/shared/hosts.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { CHOOSE_MODELS, SUBAGENTS_TOOLSET } from "@/shared/subagents.ts";

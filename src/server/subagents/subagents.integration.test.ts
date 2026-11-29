@@ -4,7 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { namedOtherwise } from "@/server/testing/named-tools.ts";
 import type { Call } from "@/server/testing/scripted-model.ts";
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 import type { ActivityItem } from "@/shared/jobs.ts";
 import type { ThreadListItem } from "@/shared/threads/list.ts";
 import type { ShownRow } from "@/shared/threads/rows.ts";

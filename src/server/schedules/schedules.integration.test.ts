@@ -5,7 +5,7 @@ import { NOTICES_HEADING } from "@/server/execution/context.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { setup } from "@/server/testing/workspace.ts";
 import type { Call } from "@/server/testing/scripted-model.ts";
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 import { describeCron } from "@/shared/schedules.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
 import { transcriptOf } from "@/shared/transcript.ts";

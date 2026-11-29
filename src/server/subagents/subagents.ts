@@ -24,14 +24,13 @@ import type { CallEffect } from "@/shared/threads/rows.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import * as z from "zod";
 
-import { failureSentence } from "@/server/execution/failure-text.ts";
+import { failureSentence, type Transcripts } from "@/server/journal/transcripts/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Sync } from "@/server/platform/sync/sync.ts";
 import type { ModelMessage } from "@/server/models/gateway.ts";
-import type { ThreadLog } from "@/server/threads/log.ts";
-import type { Thread, ThreadStore } from "@/server/threads/types.ts";
-import type { Transcripts } from "@/server/threads/transcripts.ts";
+import type { ThreadLog } from "@/server/journal/log/index.ts";
+import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import {
   AGENT,
   CHOOSE_MODELS,
@@ -57,7 +56,7 @@ import type { AgentRow, NoticeRow, ToolRow, TranscriptRow } from "@/shared/trans
 
 import { wholeWhereRead } from "@/server/execution/compaction.ts";
 import { contextOf, framingMessage, type ToolsetGuidance } from "@/server/execution/context.ts";
-import type { Notice } from "@/server/queue/notices.ts";
+import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "./watches.ts";
 import type { Run, RunReads, StopTarget } from "@/server/execution/execution.ts";

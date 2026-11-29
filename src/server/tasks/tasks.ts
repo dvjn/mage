@@ -13,9 +13,9 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Reader, ThreadAccess, ThreadScope } from "@/server/access/access.ts";
-import type { Thread, ThreadStore } from "@/server/threads/types.ts";
-import type { Transcripts } from "@/server/threads/transcripts.ts";
-import type { ThreadLog } from "@/server/threads/log.ts";
+import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
+import type { Transcripts } from "@/server/journal/transcripts/index.ts";
+import type { ThreadLog } from "@/server/journal/log/index.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";
 import { agentNameFrom } from "@/server/spaces/service.ts";
@@ -41,8 +41,7 @@ import {
 } from "@/shared/tasks.ts";
 import type { Change, NoticeActor, Influencer } from "@/shared/threads/events.ts";
 
-import type { Notice } from "@/server/queue/notices.ts";
-import { silentChange } from "@/server/queue/notices.ts";
+import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "@/server/subagents/watches.ts";
 import { influenceIn } from "@/server/calls/influence.ts";

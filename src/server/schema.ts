@@ -13,7 +13,7 @@ export * from "@/server/subagents/schema.ts";
 export * from "@/server/tasks/schema.ts";
 export * from "@/server/queue/schema.ts";
 export * from "@/server/calls/schema.ts";
-export * from "@/server/threads/schema.ts";
+export * from "@/server/journal/thread/schema.ts";
 export * from "@/server/views/schema.ts";
 export * from "@/server/guests/schema.ts";
 export * from "@/server/artifacts/schema.ts";

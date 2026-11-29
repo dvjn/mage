@@ -6,7 +6,7 @@ import { check, index, json, pgTable, text, uniqueIndex } from "drizzle-orm/pg-c
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 import { machine } from "@/server/platform/sync/machine.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 
 export const SCHEDULE_STATES = ["active", "paused", "completed", "deleted"] as const;

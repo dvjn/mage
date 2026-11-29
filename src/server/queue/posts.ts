@@ -11,15 +11,19 @@ import type { Files } from "@/server/files/service.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space } from "@/server/spaces/service.ts";
-import type { ThreadLog } from "@/server/threads/log.ts";
-import { type Titles, titleFrom } from "@/server/threads/titles.ts";
-import type { Thread, ThreadStore } from "@/server/threads/types.ts";
+import type { ThreadLog } from "@/server/journal/log/index.ts";
+import {
+  type Thread,
+  type ThreadStore,
+  titleFrom,
+  type Titles,
+} from "@/server/journal/thread/index.ts";
 import { NO_IMAGES } from "@/shared/files.ts";
 import { BTW, COMPACT, type CommandInput, RELOAD } from "@/shared/threads/commands.ts";
 import { type Delivery, QUIET_PREFIX } from "@/shared/threads/events.ts";
 import type { SentCommand } from "@/shared/transcript.ts";
 
-import { type Notice, reloadNotice } from "./notices.ts";
+import { type Notice, reloadNotice } from "@/server/journal/notices/index.ts";
 import type { Queue } from "./queue.ts";
 
 export interface PostsOptions {

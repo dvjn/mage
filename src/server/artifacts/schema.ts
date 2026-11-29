@@ -17,7 +17,7 @@ import { call } from "@/server/calls/schema.ts";
 import { scimGroup, user } from "@/server/orgs/schema.ts";
 import { scopeColumns, scopeIndexes } from "@/server/spaces/scope.ts";
 import { space } from "@/server/spaces/schema.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 
 // A page the agent published in a space, shared by all the space's threads and gone with the space
 // or when a person deletes it. What it shows is its newest version.

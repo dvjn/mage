@@ -23,7 +23,7 @@ import {
   type SpaceStore,
   type Spaces,
 } from "@/server/spaces/service.ts";
-import type { Thread, ThreadStore } from "@/server/threads/types.ts";
+import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { ThreadRole } from "@/shared/guests.ts";
 
 export interface AccessOptions {

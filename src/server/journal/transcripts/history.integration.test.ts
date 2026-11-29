@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { agentThread } from "@/server/testing/agent-thread.ts";
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/log.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import type { Aside, AsideStreamItem } from "@/shared/threads/history.ts";
 import type { ShownRow } from "@/shared/threads/rows.ts";

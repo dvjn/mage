@@ -3,8 +3,8 @@ import { and, asc, eq, gte } from "drizzle-orm";
 import type { Db } from "@/server/platform/db/db.ts";
 import type { DeltaBatch } from "@/shared/threads/events.ts";
 
-import { messageDelta } from "./schema.ts";
-import type { DeltaStore } from "./types.ts";
+import { messageDelta } from "@/server/journal/thread/schema.ts";
+import type { DeltaStore } from "@/server/journal/thread/types.ts";
 
 // Pieces in order, each run of one reply's pieces of one part as one batch.
 function batched(rows: (typeof messageDelta.$inferSelect)[]) {

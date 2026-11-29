@@ -7,7 +7,7 @@ import { index, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 import { user } from "@/server/orgs/schema.ts";
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 
 export const file = pgTable("file", {
   id: text("id").primaryKey(),

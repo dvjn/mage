@@ -3,7 +3,7 @@
 import { and, asc, desc, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import { thread } from "@/server/threads/schema.ts";
+import { thread } from "@/server/journal/thread/schema.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { leasesOn } from "@/server/platform/sync/lease.ts";
 

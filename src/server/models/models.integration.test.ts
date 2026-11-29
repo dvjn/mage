@@ -30,7 +30,7 @@ import type { Artifacts } from "@/server/artifacts/service.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
 import { createSpaceStore } from "@/server/spaces/store.ts";
 import type { Threads } from "@/server/threads/threads.ts";
-import { createThreadStore } from "@/server/threads/store.ts";
+import { createThreadStore } from "@/server/journal/thread/index.ts";
 import { HOST_IDS, type HostId } from "@/shared/hosts.ts";
 import { replyCandidates } from "@/shared/models.ts";
 import { FIRST_SPACE_NAME } from "@/shared/spaces.ts";

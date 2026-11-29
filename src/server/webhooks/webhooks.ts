@@ -13,7 +13,7 @@ import * as z from "zod";
 import type { Reader } from "@/server/access/access.ts";
 import type { CallPresentation, Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import { type Notice, silentChange } from "@/server/queue/notices.ts";
+import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";

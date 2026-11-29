@@ -6,7 +6,7 @@
 import { someAsync } from "@/server/platform/kernel/async.ts";
 import { summarise, tokensOf } from "@/server/execution/compaction.ts";
 import type { RunReads } from "@/server/execution/execution.ts";
-import { silentChange } from "@/server/queue/notices.ts";
+import { silentChange } from "@/server/journal/notices/index.ts";
 import type { Posts } from "@/server/queue/posts.ts";
 import type { Files } from "@/server/files/service.ts";
 import type { Queue } from "@/server/queue/queue.ts";
@@ -23,10 +23,15 @@ import { type Change, fileIdsOf } from "@/shared/threads/events.ts";
 import { type Effort, UNTITLED, type ThreadSummary } from "@/shared/threads/thread.ts";
 
 import type { Branches } from "./branches.ts";
-import type { NewEvent, StoredEvent, Thread, ThreadAsk, ThreadStore } from "./types.ts";
-import { cutThrough, rowActions } from "./history.ts";
-import type { ThreadLog } from "./log.ts";
-import type { Transcripts } from "./transcripts.ts";
+import type {
+  NewEvent,
+  StoredEvent,
+  Thread,
+  ThreadAsk,
+  ThreadStore,
+} from "@/server/journal/thread/index.ts";
+import { cutThrough, rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
+import type { ThreadLog } from "@/server/journal/log/index.ts";
 
 export interface ThreadsOptions {
   spaces: Spaces;
