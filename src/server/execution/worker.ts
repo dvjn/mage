@@ -192,8 +192,9 @@ export interface RunStore {
   stale(): Promise<Run[]>;
   // Ends the lease now, so that whoever looks next takes the run over.
   expire(lease: Lease): Promise<void>;
-  // The run as it is now; throws LeaseLost unless the lease holds.
-  hold(lease: Lease): Promise<Run>;
+  // The run as it is now; throws LeaseLost unless the lease holds. With `withThread`, it also
+  // locks the run's thread as a write to it does, in the same statement.
+  hold(lease: Lease, withThread?: boolean): Promise<Run>;
   // Extends the lease; throws LeaseLost unless it holds.
   renew(lease: Lease, leaseMs: number): Promise<Run>;
   // Records the model the run replies with.
@@ -525,12 +526,10 @@ export function createRunWorker(options: RunWorkerOptions) {
     return (
       await log.write(
         run.threadId,
-        async (append) => {
-          await runs.hold(lease);
-          return work(append);
-        },
+        async (append) => work(append),
         run.branchId,
         also,
+        async (withThread) => runs.hold(lease, withThread),
       )
     ).result;
   }
@@ -975,7 +974,11 @@ export function createRunWorker(options: RunWorkerOptions) {
   // The run as its calls are made and run for it, held under its lease.
   function holdOf(execution: Running): RunHold {
     const { run, lease } = execution;
-    return { run, hold: async () => runs.hold(lease), ref: execution.ref };
+    return {
+      run,
+      hold: async (withThread?: boolean) => runs.hold(lease, withThread),
+      ref: execution.ref,
+    };
   }
 
   // The run's first open call that may run now; when none may and some wait for a person, the

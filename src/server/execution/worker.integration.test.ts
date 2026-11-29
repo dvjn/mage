@@ -515,9 +515,12 @@ describe("run leases", () => {
   });
 
   // Two connections at once, which the database in the test's process cannot show.
-  it.skipIf(!process.env.TEST_DATABASE_URL)(
-    "keep a takeover waiting until the write that checked the lease commits",
-    async () => {
+  it.skipIf(!process.env.TEST_DATABASE_URL).each([
+    ["alone", false],
+    ["with its thread's lock", true],
+  ])(
+    "keep a takeover waiting until the write that checked the lease %s commits",
+    async (_, withThread) => {
       const { ada, post, runStore, sync, db } = await agentThread();
       await post(ada, "Hello");
       const claimed = await runStore.claim("worker-a", 60_000);
@@ -530,11 +533,23 @@ describe("run leases", () => {
       let checked!: () => void;
       const held = new Promise<void>((resolve) => (checked = resolve));
       const writing = sync.transact(async () => {
-        await runStore.hold(lease);
+        await runStore.hold(lease, withThread);
         checked();
         await committing;
       });
       await held;
+      // The thread is locked with the lease check when asked, as a write to it locks it.
+      const locked = await db
+        .transaction(async (tx) =>
+          tx.execute(
+            sql`select id from thread where id = ${claimed!.threadId} for no key update nowait`,
+          ),
+        )
+        .then(
+          () => false,
+          () => true,
+        );
+      expect(locked).toBe(withThread);
       const taking = runStore.takeOver(lease.runId, "worker-b", 60_000);
       const blocked = eventually(
         async () =>

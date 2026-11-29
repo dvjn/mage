@@ -76,10 +76,11 @@ export interface RunRef {
 }
 
 // The run a call is made for, held by the caller: `hold` throws LeaseLost once the run's lease no
-// longer holds; `ref` is the model it replies with.
+// longer holds, and with `withThread` locks the run's thread as a write to it does; `ref` is the
+// model it replies with.
 export interface RunHold {
   run: RunRef;
-  hold(): Promise<unknown>;
+  hold(withThread?: boolean): Promise<unknown>;
   ref: string | null;
 }
 
@@ -408,13 +409,8 @@ export function createCalls(options: CallsOptions) {
   // A write for the run, made only while the caller holds it.
   async function held<T>(hold: RunHold, work: (append: Append) => Promise<T>) {
     return (
-      await log.write(
-        hold.run.threadId,
-        async (append) => {
-          await hold.hold();
-          return work(append);
-        },
-        hold.run.branchId,
+      await log.write(hold.run.threadId, work, hold.run.branchId, [], async (withThread) =>
+        hold.hold(withThread),
       )
     ).result;
   }

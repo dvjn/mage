@@ -57,19 +57,28 @@ export function createThreadLog(options: ThreadLogOptions) {
     // Runs `work` in one transaction with the events it appends, to the branch named or else the
     // thread's current one, then publishes them once it is kept. Returns what `work` returns and
     // the events. `also` names the other threads the work writes to, locked with this one in
-    // order.
+    // order. `hold` checks whatever the write is made under, as a run's lease, before the work;
+    // told `withThread`, it locks the thread too, so the write's lock costs no statement of its
+    // own.
     async write<T>(
       threadId: string,
       work: (append: Append) => Promise<T>,
       branchId?: string,
       also: string[] = [],
+      hold?: (withThread: boolean) => Promise<unknown>,
     ) {
       let appended: StoredEvent[] = [];
       const run = options.join && held([threadId, ...also]) ? options.join : transact;
       const result = await run(async () => {
         appended = [];
+        let checked = false;
         // Writes to one thread take turns, so what one reads of it holds until it is done.
-        await ordered("thread", [threadId, ...also], async (ids) => threads.lock(ids));
+        await ordered("thread", [threadId, ...also], async (ids) => {
+          if (!hold || ids.length !== 1 || ids[0] !== threadId) return threads.lock(ids);
+          await hold(true);
+          checked = true;
+        });
+        if (hold && !checked) await hold(false);
         const result = await work(async (event, title, to) => {
           const stored = await threads.append(threadId, event, title, to ?? branchId);
           appended.push(stored);

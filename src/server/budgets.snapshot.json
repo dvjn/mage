@@ -1,8 +1,8 @@
 {
   "background script": {
     "counts": {
-      "1": 340,
-      "2": 356
+      "1": 321,
+      "2": 337
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 3",
@@ -49,8 +49,8 @@
       "getMany (models/credential-store.ts) < renew (models/connections.ts) × 3",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 4",
       "hasReady (calls/store.ts) < <anonymous> (calls/jobs.ts) × 1",
-      "hold (execution/store.ts) × 9",
-      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 23",
+      "hold (execution/store.ts) × 24",
+      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 8",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 2",
       "holds (calls/store.ts) × 8",
       "inOrg (mcp/store.ts) < toolsetsForOrgSettings (mcp/service.ts) × 2",
@@ -60,7 +60,7 @@
       "insert (calls/store.ts) < requested (calls/jobs.ts) × 1",
       "insert (queue/store.ts) < <anonymous> (queue/queue.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 2",
-      "lock (threads/store.ts) × 27",
+      "lock (threads/store.ts) × 8",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 6",
       "notify write (threads/log.ts) < end (calls/jobs.ts) × 1",
@@ -283,7 +283,7 @@
     ]
   },
   "first run": {
-    "count": 72,
+    "count": 67,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 4",
@@ -304,12 +304,11 @@
       "get (orgs/setting-store.ts) × 1",
       "get (orgs/setting-store.ts) < agentScope (access/access.ts) × 1",
       "getMany (models/credential-store.ts) < renew (models/connections.ts) × 1",
-      "hold (execution/store.ts) × 1",
-      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 7",
+      "hold (execution/store.ts) × 6",
+      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 2",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "lock (threads/store.ts) × 5",
       "notify write (threads/log.ts) < write (execution/worker.ts) × 5",
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 1",
@@ -379,8 +378,8 @@
   },
   "later run": {
     "counts": {
-      "5": 54,
-      "15": 54
+      "5": 50,
+      "15": 50
     },
     "statements at 15": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
@@ -399,11 +398,10 @@
       "find (threads/store.ts) < drive (execution/worker.ts) × 1",
       "get (orgs/setting-store.ts) < agentScope (access/access.ts) × 1",
       "getMany (models/credential-store.ts) < renew (models/connections.ts) × 1",
-      "hold (execution/store.ts) × 1",
-      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 6",
+      "hold (execution/store.ts) × 5",
+      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 2",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "lock (threads/store.ts) × 4",
       "notify write (threads/log.ts) < write (execution/worker.ts) × 4",
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 1",
@@ -594,8 +592,8 @@
   },
   "script pause": {
     "counts": {
-      "1": 174,
-      "2": 190
+      "1": 160,
+      "2": 174
     },
     "statements at 2": [
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 9",
@@ -621,13 +619,12 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 4",
       "getMany (models/credential-store.ts) < renew (models/connections.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 4",
-      "hold (execution/store.ts) × 12",
-      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 11",
+      "hold (execution/store.ts) × 19",
+      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 4",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 5",
       "insert (calls/store.ts) × 1",
       "insert (calls/store.ts) < requested (calls/calls.ts) × 3",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "lock (threads/store.ts) × 16",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 3",
       "move (calls/store.ts) < pause (calls/calls.ts) × 1",
@@ -657,7 +654,7 @@
     ]
   },
   "script resume": {
-    "count": 146,
+    "count": 136,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 5",
@@ -688,12 +685,11 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 3",
       "getMany (models/credential-store.ts) < renew (models/connections.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 3",
-      "hold (execution/store.ts) × 7",
-      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 8",
+      "hold (execution/store.ts) × 12",
+      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 3",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 3",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "lock (threads/store.ts) × 10",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 4",
       "notify write (threads/log.ts) < held (calls/calls.ts) × 5",
@@ -722,8 +718,8 @@
   },
   "script run": {
     "counts": {
-      "1": 201,
-      "2": 217
+      "1": 184,
+      "2": 198
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
@@ -755,14 +751,13 @@
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 3",
       "getMany (models/credential-store.ts) < renew (models/connections.ts) × 2",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 3",
-      "hold (execution/store.ts) × 12",
-      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 17",
+      "hold (execution/store.ts) × 23",
+      "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 6",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 4",
       "insert (calls/store.ts) × 1",
       "insert (calls/store.ts) < requested (calls/calls.ts) × 2",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "lock (threads/store.ts) × 19",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 4",
       "notify write (threads/log.ts) < held (calls/calls.ts) × 8",

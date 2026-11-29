@@ -1,6 +1,6 @@
 // Claims and lease checks are single conditional statements, so two workers never both hold a run.
 
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
 import { thread } from "@/server/threads/schema.ts";
@@ -240,9 +240,26 @@ export function createRunStore(db: Db): RunStore {
 
     // Locks the run's row in share mode until the caller's transaction ends, so a takeover, whose
     // update locks it for no key update, waits for the write that checked the lease to commit and
-    // only then takes the run. Key share would not make it wait.
-    async hold(lease) {
-      const row = (await db.select(columns).from(run).where(held(lease)).limit(1).for("share"))[0];
+    // only then takes the run. Key share would not make it wait. With `thread`, the run's thread
+    // is locked for no key update first, in the same statement, as a write to it locks it.
+    async hold(lease, withThread = false) {
+      const locked = withThread
+        ? exists(
+            db
+              .select({ id: thread.id })
+              .from(thread)
+              .where(eq(thread.id, run.threadId))
+              .for("no key update"),
+          )
+        : undefined;
+      const row = (
+        await db
+          .select(columns)
+          .from(run)
+          .where(and(held(lease), locked))
+          .limit(1)
+          .for("share")
+      )[0];
       if (!row) throw new LeaseLost(lease.runId);
       return row;
     },
