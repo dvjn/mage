@@ -290,4 +290,34 @@ describe("a list feed", () => {
     expect(told[0]).toEqual({ run: true, failed: false });
     feed.stop();
   });
+
+  it("tells more threads than one flush reads over several, each once and in order", async () => {
+    const t = await agentThread();
+    const ids: string[] = [];
+    for (let made = 0; made < 250; made += 1) {
+      ids.push(
+        (
+          await t.threadStore.create({
+            spaceId: t.space.id,
+            model: null,
+            createdBy: t.ada.userId,
+          })
+        ).id,
+      );
+    }
+    const read = vi.spyOn(t.runStore, "activeIn");
+    const told: string[] = [];
+    const feed = await t.views.lists.feed(t.ada, (item) => {
+      if (item.kind === "thread") told.push(item.thread.id);
+    });
+    await t.transact(async () => {
+      for (const threadId of ids) t.signals.changed({ threadId });
+    });
+    await vi.waitFor(() => expect(told.length).toBeGreaterThanOrEqual(ids.length), {
+      timeout: 10_000,
+    });
+    expect(told).toEqual(ids);
+    expect(Math.max(...read.mock.calls.map(([asked]) => asked.length))).toBe(200);
+    feed.stop();
+  });
 });

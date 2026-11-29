@@ -94,6 +94,10 @@ interface ItemsOptions {
 export const SEARCH_LIMIT = 200;
 // How long an feed gathers changes before telling them.
 const INBOX_DELAY_MS = 50;
+// The most threads one flush reads; the rest wait for the next. Many threads changing at once would
+// otherwise be read in one go, every query of the flush taking all their ids and its snapshot held
+// open for as long as that takes.
+const FLUSH_LIMIT = 200;
 // How far back the feed's next ask is held by a write still open. A run's writes are held no longer
 // than its lease (30 s by default): an instance that stalls past it has its run taken over and what
 // it writes after refused, so a transaction open longer holds back nothing that is still to be told.
@@ -620,9 +624,10 @@ export function createLists(options: ListsOptions) {
       };
       async function flush() {
         timer = undefined;
-        // What changes while these are read waits for the next time.
-        const ids = [...pending];
-        pending.clear();
+        // What changes while these are read, and those past the limit, wait for the next time.
+        const ids = [...pending].slice(0, FLUSH_LIMIT);
+        for (const id of ids) pending.delete(id);
+        if (pending.size > 0) soon();
         let items: Awaited<ReturnType<typeof feedItems>>;
         let popups: Awaited<ReturnType<typeof popupsOf>>;
         try {
@@ -636,8 +641,11 @@ export function createLists(options: ListsOptions) {
             };
           }));
         } catch (err) {
-          // Told at the next flush, as the beat that found them does not find them again.
-          for (const id of ids) pending.add(id);
+          // Told at the next flush, as the beat that found them does not find them again, ahead
+          // of what came after them.
+          const after = [...pending];
+          pending.clear();
+          for (const id of [...ids, ...after]) pending.add(id);
           throw err;
         }
         // One thread's pop-up goes with the first change that tells it.
