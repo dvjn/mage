@@ -114,6 +114,12 @@ export interface ModelList {
   errors: { connectionId: string; message: string }[];
 }
 
+// An org's connections and the models their lists have, as read once.
+export interface OrgModelLists {
+  connections: Pick<Connection, "id" | "authKind" | "host">[];
+  list: ModelList;
+}
+
 export interface ModelsOptions {
   connections: ConnectionStore;
   // Reads each connection's token, renewed when it is about to expire, and adds connections.
@@ -181,16 +187,16 @@ export function defaultsOf(
 
 // The model a thread replies with, and its effort: the first of `replyCandidates` that can reply,
 // or, when none can, the first of them, to fail saying why; null with none.
-export async function pickReplyModel(
+export function pickReply(
   candidates: { ref: string | null; effort: Effort | null }[],
-  availabilityOf: (ref: string) => Promise<ModelAvailability>,
-): Promise<ReplyModel | null> {
+  availability: (ref: string) => ModelAvailability,
+): ReplyModel | null {
   let first: ReplyModel | null = null;
   const seen = new Set<string>();
   for (const { ref, effort } of candidates) {
     if (!ref || seen.has(ref)) continue;
     seen.add(ref);
-    const found = await availabilityOf(ref);
+    const found = availability(ref);
     first ??= { chosen: found, used: null, effort };
     if (found.status === "ok") return { chosen: first.chosen, used: found, effort };
   }
@@ -200,6 +206,60 @@ export async function pickReplyModel(
 // Whether a model takes images: as its list says, else as the vendored data says.
 function imagesOf(host: HostId, id: string, listed?: { images?: boolean }): boolean {
   return listed?.images ?? takesImages(host, id);
+}
+
+// The connection of the org's that a ref's prefix names, or null.
+function namedBy<C extends Pick<Connection, "id" | "authKind" | "host">>(
+  connections: C[],
+  prefix: string,
+): C | null {
+  return (
+    connections.find((c) => (c.authKind === "oauth" ? c.host === prefix : c.id === prefix)) ?? null
+  );
+}
+
+// Whether a ref names a model the org can use: ok, turned off, or gone (its provider or the model
+// itself); a model of a provider whose list cannot be read is taken to be ok. Decided from the
+// org's connections and their lists as read.
+export function availabilityIn(
+  { models, errors, turnedOff }: ModelList,
+  connections: Pick<Connection, "id" | "authKind" | "host">[],
+  ref: string,
+): ModelAvailability {
+  const found = models.find((model) => model.ref === ref);
+  if (found) return { ref, name: found.name, status: "ok", images: !!found.images };
+  const off = turnedOff.find((model) => model.ref === ref);
+  if (off) return { ref, name: off.name, status: "off" };
+  const { connectionId, modelId } = parseModelRef(ref);
+  const connection = namedBy(connections, connectionId);
+  const unread = !!connection && errors.some((e) => e.connectionId === connection.id);
+  if (!unread) return { ref, name: modelId, status: "unavailable" };
+  return { ref, name: modelId, status: "ok", images: imagesOf(connection.host, modelId) };
+}
+
+// The model and effort a thread with `own` replies with, from the org's connections and their
+// lists as read; a thread that follows the defaults has neither of its own. When neither its own
+// nor a default can reply, the first model still on, with its usual effort.
+export function replyFrom(
+  space: Pick<Space, "defaultModel" | "defaultEffort">,
+  own: ModelPair,
+  settings: Pick<OrgSettings, "defaultModel" | "defaultEffort">,
+  { connections, list }: OrgModelLists,
+): ReplyModel | null {
+  const picked = pickReply(
+    replyCandidates(
+      own,
+      { model: space.defaultModel, effort: space.defaultEffort },
+      { model: settings.defaultModel, effort: settings.defaultEffort },
+    ),
+    (ref) => availabilityIn(list, connections, ref),
+  );
+  if (picked?.used) return picked;
+  // The org default gone too: the first model still on, in the list's order.
+  const first = list.models[0];
+  if (!first) return picked;
+  const used = { ref: first.ref, name: first.name, status: "ok" as const, images: !!first.images };
+  return { chosen: picked?.chosen ?? used, used, effort: null };
 }
 
 export function createModels(options: ModelsOptions) {
@@ -296,11 +356,6 @@ export function createModels(options: ModelsOptions) {
     return connection;
   }
 
-  // The connection of the list that a ref's prefix names, or null.
-  function namedBy(list: Connection[], prefix: string) {
-    return list.find((c) => (c.authKind === "oauth" ? c.host === prefix : c.id === prefix)) ?? null;
-  }
-
   // The connection a ref names, or null.
   async function connectionOf(orgId: string, prefix: string) {
     return namedBy(await connections.list(orgId), prefix);
@@ -391,67 +446,25 @@ export function createModels(options: ModelsOptions) {
     };
   }
 
-  // Whether a ref names a model the org can use: ok, turned off, or gone (its provider or the model
-  // itself); a model of a provider whose list cannot be read is taken to be ok. Decided from the
-  // same lists as everything else.
-  async function availability(orgId: string, ref: string): Promise<ModelAvailability> {
+  // The org's connections and their lists, from one read of its connections.
+  async function modelsOf(orgId: string): Promise<{ connections: Connection[]; list: ModelList }> {
     const list = await connections.list(orgId);
-    return availabilityIn(await resolveFrom(orgId, list, false), list, ref);
+    return { connections: list, list: await resolveFrom(orgId, list, false) };
   }
 
-  function availabilityIn(
-    { models, errors, turnedOff }: ModelList,
-    list: Connection[],
-    ref: string,
-  ): ModelAvailability {
-    const found = models.find((model) => model.ref === ref);
-    if (found) return { ref, name: found.name, status: "ok", images: !!found.images };
-    const off = turnedOff.find((model) => model.ref === ref);
-    if (off) return { ref, name: off.name, status: "off" };
-    const { connectionId, modelId } = parseModelRef(ref);
-    const connection = namedBy(list, connectionId);
-    const unread = !!connection && errors.some((e) => e.connectionId === connection.id);
-    if (!unread) return { ref, name: modelId, status: "unavailable" };
-    return { ref, name: modelId, status: "ok", images: imagesOf(connection.host, modelId) };
+  // Whether a ref names a model the org can use, as `availabilityIn` decides it.
+  async function availability(orgId: string, ref: string): Promise<ModelAvailability> {
+    const { connections: list, list: models } = await modelsOf(orgId);
+    return availabilityIn(models, list, ref);
   }
 
-  // The model and effort a thread with `own` replies with; a thread that follows the defaults has
-  // neither of its own.
+  // The model and effort a thread with `own` replies with, as `replyFrom` picks it.
   async function replyModel(
     space: Pick<Space, "orgId" | "defaultModel" | "defaultEffort">,
     own: ModelPair,
   ): Promise<ReplyModel | null> {
-    return replyIn(space, own, await settings.get(space.orgId), {
-      availability: async (ref) => availability(space.orgId, ref),
-      models: async () => resolveModels(space.orgId),
-    });
-  }
-
-  async function replyIn(
-    space: Pick<Space, "defaultModel" | "defaultEffort">,
-    own: ModelPair,
-    org: Pick<OrgSettings, "defaultModel" | "defaultEffort">,
-    read: { availability(ref: string): Promise<ModelAvailability>; models(): Promise<ModelList> },
-  ): Promise<ReplyModel | null> {
-    const picked = await pickReplyModel(
-      replyCandidates(
-        own,
-        { model: space.defaultModel, effort: space.defaultEffort },
-        { model: org.defaultModel, effort: org.defaultEffort },
-      ),
-      async (ref) => read.availability(ref),
-    );
-    if (picked?.used) return picked;
-    // The org default gone too: the first model still on, in the list's order.
-    const first = (await read.models()).models[0];
-    if (!first) return picked;
-    const used = {
-      ref: first.ref,
-      name: first.name,
-      status: "ok" as const,
-      images: !!first.images,
-    };
-    return { chosen: picked?.chosen ?? used, used, effort: null };
+    const org = await settings.get(space.orgId);
+    return replyFrom(space, own, org, await modelsOf(space.orgId));
   }
 
   // What one request reads of an org's models, once: its settings, given when already read, and
@@ -459,22 +472,11 @@ export function createModels(options: ModelsOptions) {
   // of its spaces' threads.
   async function inOrg(orgId: string, given?: OrgSettings): Promise<OrgModels> {
     const org = given ?? (await settings.get(orgId));
-    let loaded: Promise<{ list: Connection[]; models: ModelList }> | undefined;
-    const load = () =>
-      (loaded ??= (async () => {
-        const list = await connections.list(orgId);
-        return { list, models: await resolveFrom(orgId, list, false) };
-      })());
-    const read = {
-      availability: async (ref: string) => {
-        const { list, models } = await load();
-        return availabilityIn(models, list, ref);
-      },
-      models: async () => (await load()).models,
-    };
+    let loaded: ReturnType<typeof modelsOf> | undefined;
     return {
       defaults: (space) => defaultsOf(space, org),
-      replyModel: async (space, own) => replyIn(space, own, org, read),
+      replyModel: async (space, own) =>
+        replyFrom(space, own, org, await (loaded ??= modelsOf(orgId))),
     };
   }
 
@@ -658,18 +660,15 @@ export function createModels(options: ModelsOptions) {
       space: Pick<Space, "orgId" | "defaultModel" | "defaultEffort">,
       own: ModelPair,
     ): Promise<{ picked: ReplyModel; open(): Promise<OpenModel> } | null> {
-      const list = await connections.list(space.orgId);
-      const models = await resolveFrom(space.orgId, list, false);
-      const picked = await replyIn(space, own, await settings.get(space.orgId), {
-        availability: async (ref) => availabilityIn(models, list, ref),
-        models: async () => models,
-      });
+      const models = await modelsOf(space.orgId);
+      const picked = replyFrom(space, own, await settings.get(space.orgId), models);
       if (!picked) return null;
       const ref = picked.used?.ref ?? picked.chosen.ref;
-      return { picked, open: () => openFrom(space.orgId, ref, list, models) };
+      return { picked, open: () => openFrom(space.orgId, ref, models.connections, models.list) };
     },
 
     connectionModels,
+    modelsOf,
     availability,
     replyModel,
 

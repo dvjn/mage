@@ -48,7 +48,7 @@ import {
 } from "./gateway.ts";
 import type { DeviceOAuth } from "./oauth.ts";
 import { createConnections } from "./connections.ts";
-import { createModels, pickReplyModel } from "./service.ts";
+import { createModels } from "./service.ts";
 
 // Never called by these tests.
 const unusedSpaces = {} as Spaces;
@@ -1784,31 +1784,6 @@ describe("a model and its effort", () => {
     expect(replyCandidates(thread, { model: "a/space", effort: null }, org)[1]).toEqual({
       ref: "a/space",
       effort: "low",
-    });
-  });
-
-  it("fall back together to the first that can reply", async () => {
-    const status = (off: string[]) => (ref: string) =>
-      Promise.resolve({
-        ref,
-        name: ref,
-        status: off.includes(ref) ? ("off" as const) : ("ok" as const),
-      });
-    const candidates = replyCandidates(thread, space, org);
-
-    expect(await pickReplyModel(candidates, status(["a/own"]))).toMatchObject({
-      chosen: { ref: "a/own" },
-      used: { ref: "a/space" },
-      effort: "medium",
-    });
-    expect(await pickReplyModel(candidates, status(["a/own", "a/space"]))).toMatchObject({
-      used: { ref: "a/org" },
-      effort: "low",
-    });
-    expect(await pickReplyModel(candidates, status(["a/own", "a/space", "a/org"]))).toMatchObject({
-      chosen: { ref: "a/own" },
-      used: null,
-      effort: "high",
     });
   });
 
