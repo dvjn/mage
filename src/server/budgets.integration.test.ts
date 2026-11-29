@@ -29,9 +29,9 @@ const MAX = {
   threadList: 20,
   tray: 31,
   // A thread's first run, which takes the tools and instructions the thread keeps.
-  firstRun: 103,
+  firstRun: 87,
   // A later run, which reads what the thread kept and no tool settings.
-  run: 72,
+  run: 60,
   // A thread with every kind of background work, as its owner and as a guest read it.
   busyTray: { owner: 85, guest: 98 },
   busyDetail: { owner: 108, guest: 133 },
@@ -41,12 +41,12 @@ const MAX = {
   memoryNotice: 20,
   // What each call a script makes adds to its run: its two writes, its tool's rules now, and
   // who may use it.
-  scriptCall: 30,
+  scriptCall: 17,
   // A thread's first run, which makes one call, then pauses its script at one that needs
   // approval; and the run that goes on once it is approved, to the reply.
-  scriptPause: 228,
+  scriptPause: 200,
   // Going on reads the calls it waited on by their ids, however many it gathered.
-  scriptResume: 207,
+  scriptResume: 171,
 };
 
 // The paths that read more the more they list, each with what it reads at the two sizes its shape
@@ -153,7 +153,7 @@ const REPEATS: Record<string, Record<string, string>> = {
   },
   "later run": {
     "eventsWhere (threads/store.ts) 6× (4 distinct)":
-      "each append reads back its event, and each fold checks the newest",
+      "each fold of the thread checks its newest event",
     "find (subagents/store.ts) 2× (1 distinct)":
       "a run's end asks twice whether it is a subagent's",
     "find (threads/store.ts) 3× (1 distinct)": "the worker and the run's step each find the thread",

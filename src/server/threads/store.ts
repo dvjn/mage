@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm";
 import { ulid } from "ulid";
 
+import { NOW } from "@/server/db/columns.ts";
 import type { Db } from "@/server/db/db.ts";
 import { failureSentence } from "@/server/execution/failure-text.ts";
 import { orgFormerMember, user, userHandle } from "@/server/orgs/schema.ts";
@@ -94,6 +95,41 @@ function logged(event: NewEvent): { data: NewEvent["data"]; result?: unknown } {
   return { data: { ...rest, large: { size } }, result: value };
 }
 
+type EventRow = {
+  id: string;
+  threadId: string;
+  branchId: string;
+  seq: number;
+  type: string;
+  actorKind: "user" | "agent";
+  actorUserId: string | null;
+  actorName: string | null;
+  actorHandle: string | null;
+  actorRemovedAt: Date | null;
+  data: unknown;
+  createdAt: Date;
+};
+
+function storedOf({
+  actorKind,
+  actorUserId,
+  actorName,
+  actorHandle,
+  actorRemovedAt,
+  ...rest
+}: EventRow): StoredEvent {
+  return {
+    ...rest,
+    actor:
+      actorKind === "user" && actorUserId
+        ? { kind: "user", userId: actorUserId }
+        : { kind: "agent" },
+    actorName: actorName ?? null,
+    actorHandle: actorHandle ?? null,
+    actorFormer: actorRemovedAt !== null,
+  } as StoredEvent;
+}
+
 export function createThreadStore(db: Db): ThreadStore {
   async function branchOf(id: string) {
     return (
@@ -144,21 +180,7 @@ export function createThreadStore(db: Db): ThreadStore {
         .where(where)
         .orderBy(order === "asc" ? asc(threadEvent.seq) : desc(threadEvent.seq))
         .limit(limit ?? -1)
-    ).map(
-      ({ actorKind, actorUserId, actorName, actorHandle, actorRemovedAt, type, data, ...rest }) =>
-        ({
-          ...rest,
-          type,
-          data,
-          actor:
-            actorKind === "user" && actorUserId
-              ? { kind: "user", userId: actorUserId }
-              : { kind: "agent" },
-          actorName: actorName ?? null,
-          actorHandle: actorHandle ?? null,
-          actorFormer: actorRemovedAt !== null,
-        }) as StoredEvent,
-    );
+    ).map(storedOf);
   }
 
   return {
@@ -604,46 +626,52 @@ export function createThreadStore(db: Db): ThreadStore {
     async append(threadId, event, title, branchId) {
       const id = ulid();
       const { data, result } = logged(event);
-      await db.transaction(async (tx) => {
-        const current = sql`${thread.currentBranchId}`;
-        const branch = branchId ?? current;
-        const next = (
-          await tx
-            .update(thread)
-            .set({
-              lastEventSeq: sql`${thread.lastEventSeq} + 1`,
-              updatedAt: dbNow,
-              ...(title !== undefined && {
-                title: sql`coalesce(${thread.title}, ${title})`,
-                titleSource: sql`coalesce(${thread.titleSource}, 'message')`,
-              }),
-              ...((event.type === "message" || event.type === "message.completed") && {
-                lastMessageText: sql`case when ${branch} = ${current}
-                                        then ${previewText(event.data.parts)}
-                                        else ${thread.lastMessageText} end`,
-              }),
-            })
-            .where(eq(thread.id, threadId))
-            .returning({ seq: thread.lastEventSeq, branchId: sql<string>`${branch}` })
-        )[0];
-        if (!next) throw new Error(`thread ${threadId} not found`);
-        await tx.insert(threadEvent).values({
-          id,
-          threadId,
-          branchId: next.branchId,
-          seq: next.seq,
-          type: event.type,
-          actorKind: event.actor.kind,
-          actorUserId: event.actor.kind === "user" ? event.actor.userId : null,
-          data,
-          ...(event.createdAt && { createdAt: event.createdAt }),
-        });
-        if (result !== undefined)
-          await tx.insert(toolResult).values({ eventId: id, value: result });
+      const col = (c: { name: string }) => sql.identifier(c.name);
+      const current = sql`${thread.currentBranchId}`;
+      const branch = branchId ?? current;
+      const message = event.type === "message" || event.type === "message.completed";
+      // One statement, so it is atomic without a transaction of its own and answers the row it
+      // wrote, with who wrote it, instead of reading it back.
+      const row = (
+        await db.execute<EventRow>(sql`
+          with t as (
+            update ${thread}
+               set ${col(thread.lastEventSeq)} = ${thread.lastEventSeq} + 1,
+                   ${col(thread.updatedAt)} = ${dbNow}
+                   ${title !== undefined ? sql`, ${col(thread.title)} = coalesce(${thread.title}, ${title}), ${col(thread.titleSource)} = coalesce(${thread.titleSource}, 'message')` : sql``}
+                   ${message ? sql`, ${col(thread.lastMessageText)} = case when ${branch} = ${current} then ${previewText(event.data.parts)} else ${thread.lastMessageText} end` : sql``}
+             where ${thread.id} = ${threadId}
+            returning ${thread.lastEventSeq} as seq, ${branch} as branch_id, ${thread.spaceId} as space_id
+          ), e as (
+            insert into ${threadEvent} (${col(threadEvent.id)}, ${col(threadEvent.threadId)},
+                   ${col(threadEvent.branchId)}, ${col(threadEvent.seq)}, ${col(threadEvent.type)},
+                   ${col(threadEvent.actorKind)}, ${col(threadEvent.actorUserId)},
+                   ${col(threadEvent.data)}, ${col(threadEvent.createdAt)})
+            select ${id}, ${threadId}, t.branch_id, t.seq, ${event.type}, ${event.actor.kind},
+                   ${event.actor.kind === "user" ? event.actor.userId : null},
+                   ${JSON.stringify(data)}::json, ${event.createdAt ? sql`${event.createdAt.toISOString()}::timestamptz` : NOW}
+              from t
+            returning *
+          )${result !== undefined ? sql`, r as (insert into ${toolResult} (${col(toolResult.eventId)}, ${col(toolResult.value)}) select e.id, ${JSON.stringify(result)}::json from e)` : sql``}
+          select e.id, e.thread_id as "threadId", e.branch_id as "branchId", e.seq, e.type,
+                 e.actor_kind as "actorKind", e.actor_user_id as "actorUserId",
+                 ${user.name} as "actorName", ${userHandle.handle} as "actorHandle",
+                 ${orgFormerMember.removedAt} as "actorRemovedAt", e.data, e.created_at as "createdAt"
+            from e
+            join t on true
+            join ${space} on ${space.id} = t.space_id
+            left join ${user} on ${user.id} = e.actor_user_id
+            left join ${userHandle} on ${userHandle.userId} = e.actor_user_id
+            left join ${orgFormerMember} on ${orgFormerMember.organizationId} = ${space.organizationId}
+                  and ${orgFormerMember.userId} = e.actor_user_id`)
+      ).rows[0];
+      if (!row) throw new Error(`thread ${threadId} not found`);
+      return storedOf({
+        ...row,
+        data: typeof row.data === "string" ? JSON.parse(row.data) : row.data,
+        createdAt: new Date(row.createdAt),
+        actorRemovedAt: row.actorRemovedAt === null ? null : new Date(row.actorRemovedAt),
       });
-      const [stored] = await eventsWhere(eq(threadEvent.id, id));
-      if (!stored) throw new Error(`event ${id} not found after append`);
-      return stored;
     },
 
     // The branch's, the current one's when none is named.
