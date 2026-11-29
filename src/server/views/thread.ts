@@ -9,7 +9,7 @@
 // each message another agent sent links back to the call that sent it, in the threads the reader
 // may read. Each row written again shows its versions.
 
-import type { Subagents } from "@/server/subagents/subagents.ts";
+import type { Subagents } from "@/server/runtime/subagents/index.ts";
 import { influenceParts } from "@/server/policy/influence/index.ts";
 import { canUse } from "@/server/policy/rules/index.ts";
 import type { Queue, QueuedInput } from "@/server/admission/queue/index.ts";
@@ -41,9 +41,8 @@ import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ThreadCan, ThreadDetail, ThreadHead } from "@/shared/threads/detail.ts";
 import type { SubagentSummary } from "@/shared/subagents.ts";
-import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
-import type { ListLoaded, Tasks } from "@/server/tasks/tasks.ts";
-import type { Live } from "@/server/calls/live.ts";
+import type { WaitingCall, WaitingLoaded, Live } from "@/server/runtime/calls/index.ts";
+import type { ListLoaded, Tasks } from "@/server/runtime/tasks/index.ts";
 import { type ActivityList } from "@/shared/jobs.ts";
 import type { TaskList } from "@/shared/tasks.ts";
 import { type DeltaBatch, type LiveChunk } from "@/shared/threads/events.ts";
@@ -78,8 +77,7 @@ import {
 } from "@/server/admission/threads/index.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import { rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
-import { anythingToCompact } from "@/server/execution/compaction.ts";
-import { shownContext } from "@/server/execution/context-advisor.ts";
+import { anythingToCompact, shownContext } from "@/server/runtime/execution/index.ts";
 
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";

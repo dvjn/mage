@@ -22,7 +22,7 @@ import {
 } from "@/server/testing/instances.ts";
 import { openFeed, openStream } from "@/server/testing/sse.ts";
 import { MCP_ORIGIN, setup } from "@/server/testing/workspace.ts";
-import { LIVE_LIMIT, RUNNING_LIMIT } from "@/server/subagents/subagents.ts";
+import { LIVE_LIMIT, RUNNING_LIMIT } from "@/server/runtime/subagents/subagents.ts";
 import { BACKGROUND_LIMIT } from "@/shared/jobs.ts";
 import { LARGE_RESULT_CHARS, type LiveChunk } from "@/shared/threads/events.ts";
 

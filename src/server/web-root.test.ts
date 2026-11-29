@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import type { Tasks } from "@/server/tasks/tasks.ts";
+import type { Tasks } from "@/server/runtime/tasks/tasks.ts";
 import type { Schedules } from "@/server/admission/schedules/index.ts";
 import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import { tmpdir } from "node:os";

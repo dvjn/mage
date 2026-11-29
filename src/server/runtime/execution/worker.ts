@@ -73,7 +73,7 @@ import {
   type TranscriptRow,
 } from "@/shared/transcript.ts";
 
-import type { CallContext, Calls, RequestContext, RunHold } from "@/server/calls/calls.ts";
+import type { CallContext, Calls, RequestContext, RunHold } from "@/server/runtime/calls/calls.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 
 import { type AgentView, type AgentViews, namesOf } from "./agent-view.ts";

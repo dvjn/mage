@@ -111,18 +111,18 @@ function timedOrPosted(own: string, other: string): Pattern[] {
     {
       group: [
         `@/server/admission/${other}/**`,
-        "@/server/execution/**",
-        "@/server/subagents/**",
-        "@/server/tasks/**",
+        "@/server/runtime/execution/**",
+        "@/server/runtime/subagents/**",
+        "@/server/runtime/tasks/**",
         "@/server/admission/threads/**",
         "@/server/journal/**",
         "!@/server/journal/thread/schema.ts",
         "!@/server/journal/notices/index.ts",
         "@/server/policy/rules/**",
         "!@/server/capabilities/tools/registry.ts",
-        "@/server/calls/live.ts",
-        "@/server/calls/live-store.ts",
-        "@/server/calls/ask.ts",
+        "@/server/runtime/calls/live.ts",
+        "@/server/runtime/calls/live-store.ts",
+        "@/server/runtime/calls/ask.ts",
       ],
       message: `The ${own} import neither the ${other}, threads, runs nor the agent but its tools' registry.`,
     },
@@ -136,9 +136,9 @@ const platformPatterns: Pattern[] = [
 const folderPatterns: Record<string, Pattern[]> = {
   // The conversation engine in layers: calls know the queue and not runs, and runs stand on both.
   // The queue, in admission, knows neither by the rank rule.
-  calls: [
+  "runtime/calls": [
     ...serverPatterns,
-    { regex: "^@/server/execution/", message: "Calls do not import execution." },
+    { regex: "^@/server/runtime/execution/", message: "Calls do not import execution." },
   ],
   "admission/schedules": timedOrPosted("schedules", "webhooks"),
   "admission/webhooks": timedOrPosted("webhooks", "schedules"),

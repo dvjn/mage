@@ -61,7 +61,7 @@ export const subsystems: Subsystem[] = [
     name: "runtime",
     rank: 6,
     job: "doing the work",
-    paths: ["execution", "calls", "subagents", "tasks"],
+    paths: ["runtime"],
   },
   {
     name: "views",

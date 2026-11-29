@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { Tasks } from "@/server/tasks/tasks.ts";
+import type { Tasks } from "@/server/runtime/tasks/tasks.ts";
 import type { Schedules } from "@/server/admission/schedules/index.ts";
 import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import { UnsecuredJWT } from "jose";

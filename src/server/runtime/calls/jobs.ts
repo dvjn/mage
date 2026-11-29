@@ -17,7 +17,7 @@ import { LeaseLost } from "@/server/platform/sync/lease.ts";
 import type { AfterCommit, Sync } from "@/server/platform/sync/sync.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { NewEvent, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
-import type { Live } from "@/server/calls/live.ts";
+import type { Live } from "@/server/runtime/calls/live.ts";
 import { influenceOf } from "@/server/policy/influence/index.ts";
 import { approvedNow, judge } from "@/server/policy/judgement/index.ts";
 import { CallPaused, keptOutput, linkRan, ranData } from "./lifecycle.ts";

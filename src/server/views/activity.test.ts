@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { WaitingCall } from "@/server/calls/calls.ts";
+import type { WaitingCall } from "@/server/runtime/calls/calls.ts";
 import type { Work } from "@/shared/jobs.ts";
 import type { Task } from "@/shared/tasks.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";

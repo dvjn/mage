@@ -13,7 +13,7 @@ import { afterEach, expect } from "vite-plus/test";
 import type { ArtifactPreviewer } from "@/server/artifacts/preview.ts";
 import type { EnvironmentAdapter } from "@/server/capabilities/environments/index.ts";
 import type { Bytes, ObjectStorage } from "@/server/capabilities/files/index.ts";
-import type { RunWorkerOptions } from "@/server/execution/worker.ts";
+import type { RunWorkerOptions } from "@/server/runtime/execution/index.ts";
 import type { AfterCommit } from "@/server/platform/sync/sync.ts";
 import type { Toolset } from "@/server/capabilities/tools/index.ts";
 import { compose, type Systems } from "@/server/compose.ts";

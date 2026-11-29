@@ -17,8 +17,8 @@ import { effortSchema } from "@/shared/threads/thread.ts";
 import { START_SUBAGENT } from "@/shared/subagents.ts";
 import { LIST_MODELS, SET_MODEL } from "@/shared/models.ts";
 
-import { askTool } from "@/server/calls/ask.ts";
-import { COMPACT_TOOL, compact as compactThread } from "@/server/execution/compaction.ts";
+import { askTool } from "@/server/runtime/calls/ask.ts";
+import { COMPACT_TOOL, compact as compactThread } from "@/server/runtime/execution/compaction.ts";
 import type { Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
 import { personLabel } from "@/shared/people.ts";
 import { parseModelRef } from "@/shared/model-ref.ts";

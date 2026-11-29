@@ -15,7 +15,7 @@ import { context, trace } from "@opentelemetry/api";
 import * as z from "zod";
 
 import type { Reader } from "@/server/policy/access/index.ts";
-import type { Live } from "@/server/calls/live.ts";
+import type { Live } from "@/server/runtime/calls/live.ts";
 import {
   type AnyToolSpec,
   type CallPresentation,

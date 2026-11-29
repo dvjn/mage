@@ -11,8 +11,8 @@ import { requestId, type RequestIdVariables } from "hono/request-id";
 import { artifactRoutes } from "@/server/artifacts/routes.ts";
 import type { Artifacts } from "@/server/artifacts/service.ts";
 import { toolRoutes } from "@/server/policy/rules/routes.ts";
-import { taskRoutes } from "@/server/tasks/routes.ts";
-import type { Tasks } from "@/server/tasks/tasks.ts";
+import { taskRoutes } from "@/server/runtime/tasks/routes.ts";
+import type { Tasks } from "@/server/runtime/tasks/index.ts";
 import { scheduleRoutes } from "@/server/admission/schedules/routes.ts";
 import type { Schedules } from "@/server/admission/schedules/index.ts";
 import { hookRoutes, webhookRoutes } from "@/server/admission/webhooks/routes.ts";
@@ -51,9 +51,9 @@ import type { SignInOptions } from "@/shared/sign-in.ts";
 
 import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Posts, Queue } from "@/server/admission/queue/index.ts";
-import type { Calls } from "@/server/calls/calls.ts";
-import type { Execution } from "@/server/execution/execution.ts";
-import type { Subagents } from "@/server/subagents/subagents.ts";
+import type { Calls } from "@/server/runtime/calls/index.ts";
+import type { Execution } from "@/server/runtime/execution/index.ts";
+import type { Subagents } from "@/server/runtime/subagents/index.ts";
 
 import type { ApiEnv } from "@/server/platform/http.ts";
 

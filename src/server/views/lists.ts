@@ -8,8 +8,8 @@
 // out of search and the feed.
 
 import { filterAsync } from "@/server/platform/kernel/async.ts";
-import type { Subagents } from "@/server/subagents/subagents.ts";
-import type { Run, RunReads } from "@/server/execution/execution.ts";
+import type { Subagents } from "@/server/runtime/subagents/index.ts";
+import type { Run, RunReads } from "@/server/runtime/execution/index.ts";
 import type { GuestStore, GuestThread } from "@/server/tenancy/guests/index.ts";
 
 import type { Signals } from "@/server/platform/sync/signals.ts";

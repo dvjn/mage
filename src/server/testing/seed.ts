@@ -23,7 +23,7 @@ import {
   anyThreadEventSchema,
 } from "@/shared/threads/events.ts";
 
-import type { Calls } from "@/server/calls/calls.ts";
+import type { Calls } from "@/server/runtime/calls/index.ts";
 import type { EnvironmentStore } from "@/server/capabilities/environments/index.ts";
 import type { Queue } from "@/server/admission/queue/index.ts";
 

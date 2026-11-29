@@ -3,14 +3,14 @@
 // what the reader may do with it, and whether it asks for their attention; what ended leaves once
 // they have seen its kind.
 
-import type { Subagents } from "@/server/subagents/subagents.ts";
+import type { Subagents } from "@/server/runtime/subagents/index.ts";
 import { influenceIn } from "@/server/policy/influence/index.ts";
 import type { Tools } from "@/server/capabilities/tools/index.ts";
 
 import type { ThreadScope } from "@/server/policy/access/index.ts";
-import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
+import type { WaitingCall, WaitingLoaded } from "@/server/runtime/calls/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Tasks } from "@/server/tasks/tasks.ts";
+import type { Tasks } from "@/server/runtime/tasks/index.ts";
 import { type ActivityList, type TrayKind, trayKindOf } from "@/shared/jobs.ts";
 import type { Task, TaskList } from "@/shared/tasks.ts";
 import { attentionOf, liveFor, subagentStatus, underway } from "./tray.ts";

@@ -2,9 +2,9 @@
 // reader may act on it and the risk its tool's policy gives it now, and what a thread's list shows
 // of its run and of those calls.
 
-import type { Run } from "@/server/execution/execution.ts";
+import type { Run } from "@/server/runtime/execution/index.ts";
 
-import type { Calls, WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
+import type { Calls, WaitingCall, WaitingLoaded } from "@/server/runtime/calls/index.ts";
 
 export interface NeedsOptions {
   // The tool calls and the jobs tools start or people move there, when given.

@@ -13,7 +13,7 @@ import {
 
 import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 
-import { call } from "@/server/calls/schema.ts";
+import { call } from "@/server/runtime/calls/schema.ts";
 import { scimGroup, user } from "@/server/tenancy/orgs/schema.ts";
 import { scopeColumns, scopeIndexes } from "@/server/tenancy/spaces/index.ts";
 import { space } from "@/server/tenancy/spaces/schema.ts";

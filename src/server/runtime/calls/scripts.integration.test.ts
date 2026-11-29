@@ -5,8 +5,8 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import { SIGNATURE_CHARS } from "@/server/calls/scripts.ts";
-import { conversationText } from "@/server/execution/compaction.ts";
+import { SIGNATURE_CHARS } from "@/server/runtime/calls/scripts.ts";
+import { conversationText } from "@/server/runtime/execution/compaction.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { probe } from "@/server/testing/contract.ts";
 import type { AnyToolSpec } from "@/server/capabilities/tools/registry.ts";

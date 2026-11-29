@@ -9,7 +9,7 @@
 // contribute it.
 
 import type { Reader } from "@/server/policy/access/index.ts";
-import type { Calls } from "@/server/calls/calls.ts";
+import type { Calls } from "@/server/runtime/calls/calls.ts";
 import type { Hooks } from "@/server/platform/kernel/hooks.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ModelMessage, Effort } from "@/server/capabilities/models/index.ts";

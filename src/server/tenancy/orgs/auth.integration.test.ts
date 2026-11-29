@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Tasks } from "@/server/tasks/tasks.ts";
+import type { Tasks } from "@/server/runtime/tasks/tasks.ts";
 import type { Schedules } from "@/server/admission/schedules/index.ts";
 import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import type { ToolPolicies } from "@/server/policy/rules/index.ts";

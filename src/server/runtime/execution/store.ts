@@ -7,7 +7,7 @@ import { thread } from "@/server/journal/thread/schema.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { leasesOn } from "@/server/platform/sync/lease.ts";
 import { threadInput } from "@/server/admission/queue/schema.ts";
-import { subagent } from "@/server/subagents/schema.ts";
+import { subagent } from "@/server/runtime/subagents/schema.ts";
 
 import { type Lease, LeaseLost, type Run, type RunStore } from "./worker.ts";
 import { run, runMachine } from "./schema.ts";

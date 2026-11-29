@@ -43,9 +43,9 @@ import type { Change, NoticeActor, Influencer } from "@/shared/threads/events.ts
 
 import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/admission/queue/index.ts";
-import { WATCH_LIMIT, type Watch, type WatchStore } from "@/server/subagents/watches.ts";
+import { WATCH_LIMIT, type Watch, type WatchStore } from "@/server/runtime/subagents/watches.ts";
 import { influenceIn } from "@/server/policy/influence/index.ts";
-import type { SubagentRecord, Subagents } from "@/server/subagents/subagents.ts";
+import type { SubagentRecord, Subagents } from "@/server/runtime/subagents/subagents.ts";
 import type { Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
 import { filterAsync } from "@/server/platform/kernel/async.ts";
 

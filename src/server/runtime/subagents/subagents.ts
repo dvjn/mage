@@ -65,7 +65,7 @@ import {
 } from "@/server/capabilities/agent/index.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "./watches.ts";
-import type { Run, RunReads, StopTarget } from "@/server/execution/execution.ts";
+import type { Run, RunReads, StopTarget } from "@/server/runtime/execution/execution.ts";
 import type {
   AnyToolSpec,
   CallPresentation,
