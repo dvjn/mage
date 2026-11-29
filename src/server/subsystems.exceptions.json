@@ -1,8 +1,4 @@
 {
-  "upward": {
-    "admission → runtime": {
-      "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"]
-    }
-  },
+  "upward": {},
   "cycles": {}
 }

@@ -5,8 +5,6 @@
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import { run } from "@/server/execution/schema.ts";
-import { subagent } from "@/server/subagents/schema.ts";
 import { user } from "@/server/tenancy/orgs/schema.ts";
 import { thread, threadBranchSource } from "@/server/journal/thread/schema.ts";
 
@@ -18,8 +16,6 @@ export type NewInputRow = Omit<
   "status" | "admittedRunId" | "createdAt" | "copyOf" | "sourceCallId"
 > &
   Partial<Pick<InputRow, "copyOf" | "sourceCallId">>;
-
-const ACTIVE = ["queued", "running", "waiting"] as const;
 
 // The thread's current branch, as SQL.
 const currentOf = (threadId: string) =>
@@ -119,31 +115,6 @@ export function createQueueStore(db: Db) {
             waking,
           ),
         );
-      return rows.map((row) => row.threadId);
-    },
-
-    // Threads with an input that starts the agent waiting on their current branch and no run under
-    // way there; not a log copied in with no runs of its own, which waits for whatever starts it
-    // next, nor a retired subagent's. A subagent's thread held back before its first run counts.
-    async stranded() {
-      const rows = await db
-        .selectDistinct({ threadId: threadInput.threadId })
-        .from(threadInput)
-        .innerJoin(thread, eq(thread.id, threadInput.threadId))
-        .where(
-          and(
-            eq(threadInput.status, "waiting"),
-            eq(threadInput.branchId, thread.currentBranchId),
-            waking,
-            sql`(${thread.rootThreadId} is not null
-                 or exists (select 1 from ${run} where ${run.threadId} = ${thread.id}))`,
-            sql`not exists (select 1 from ${subagent} where ${subagent.threadId} = ${thread.id}
-                             and ${subagent.archivedAt} is not null)`,
-            sql`not exists (select 1 from ${run} where ${run.branchId} = ${thread.currentBranchId}
-                             and ${run.status} in ${sql.raw(`(${ACTIVE.map((s) => `'${s}'`).join(", ")})`)})`,
-          ),
-        )
-        .orderBy(asc(threadInput.threadId));
       return rows.map((row) => row.threadId);
     },
 

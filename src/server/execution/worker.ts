@@ -186,6 +186,8 @@ export interface RunStore {
   // The queued, running and waiting runs of the space's threads, or of the threads named.
   activeInSpace(spaceId: string): Promise<Run[]>;
   activeIn(threadIds: string[]): Promise<Run[]>;
+  // Threads whose agent has an input to start on and no run under way.
+  stranded(): Promise<string[]>;
   // Asks each run under way there that nobody asked yet to stop, in one statement each, queueing
   // again one that waits so that a worker ends it; the runs asked. A null user is the server
   // itself, as when the agent may no longer run in the thread's space.

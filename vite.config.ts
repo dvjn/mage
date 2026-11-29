@@ -255,12 +255,15 @@ const rankOverrides = [
       ];
     }),
   ...Object.entries(
-    Object.values(exceptions.upward).reduce<Record<string, string[]>>((byFile, listed) => {
-      for (const [file, targets] of Object.entries(listed)) {
-        byFile[file] = [...(byFile[file] ?? []), ...targets];
-      }
-      return byFile;
-    }, {}),
+    Object.values<Record<string, string[]>>(exceptions.upward).reduce<Record<string, string[]>>(
+      (byFile, listed) => {
+        for (const [file, targets] of Object.entries(listed)) {
+          byFile[file] = [...(byFile[file] ?? []), ...targets];
+        }
+        return byFile;
+      },
+      {},
+    ),
   ).map(([file, allowed]) => ({
     files: [`src/server/${file}`],
     rules: serverImports(file, allowed, isTable(file)),

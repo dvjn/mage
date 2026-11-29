@@ -478,9 +478,6 @@ export function createQueue(options: QueueOptions) {
     wakes: async (threadId: string, branchId?: string) => store.wakes(threadId, branchId),
     wakesIn: async (threadIds: readonly string[]) => store.wakesIn(threadIds),
 
-    // Threads whose agent has an input to start on and no run under way.
-    stranded: async () => store.stranded(),
-
     // A page of what came to the thread from the origin, newest first, each once however many
     // branches hold it and copies left out, with the event of each; and how many in all.
     async history(threadId: string, origin: Origin, page: { offset: number; limit: number }) {

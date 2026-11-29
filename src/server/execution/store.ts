@@ -6,6 +6,8 @@ import { ulid } from "ulid";
 import { thread } from "@/server/journal/thread/schema.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { leasesOn } from "@/server/platform/sync/lease.ts";
+import { threadInput } from "@/server/queue/schema.ts";
+import { subagent } from "@/server/subagents/schema.ts";
 
 import { type Lease, LeaseLost, type Run, type RunStore } from "./worker.ts";
 import { run, runMachine } from "./schema.ts";
@@ -154,6 +156,32 @@ export function createRunStore(db: Db): RunStore {
         .innerJoin(thread, eq(thread.id, run.threadId))
         .where(and(eq(thread.spaceId, spaceId), inArray(run.status, ACTIVE)))
         .orderBy(inCurrent);
+    },
+
+    // Threads with an input that starts the agent, a person's message or a notice that wakes it,
+    // waiting on their current branch and no run under way there; not a log copied in with no
+    // runs of its own, which waits for whatever starts it next, nor a retired subagent's. A
+    // subagent's thread held back before its first run counts.
+    async stranded() {
+      const rows = await db
+        .selectDistinct({ threadId: threadInput.threadId })
+        .from(threadInput)
+        .innerJoin(thread, eq(thread.id, threadInput.threadId))
+        .where(
+          and(
+            eq(threadInput.status, "waiting"),
+            eq(threadInput.branchId, thread.currentBranchId),
+            sql`(${threadInput.kind} = 'message' or ${threadInput.wake})`,
+            sql`(${thread.rootThreadId} is not null
+                 or exists (select 1 from ${run} where ${run.threadId} = ${thread.id}))`,
+            sql`not exists (select 1 from ${subagent} where ${subagent.threadId} = ${thread.id}
+                             and ${subagent.archivedAt} is not null)`,
+            sql`not exists (select 1 from ${run} where ${run.branchId} = ${thread.currentBranchId}
+                             and ${run.status} in ${sql.raw(`(${ACTIVE.map((s) => `'${s}'`).join(", ")})`)})`,
+          ),
+        )
+        .orderBy(asc(threadInput.threadId));
+      return rows.map((row) => row.threadId);
     },
 
     async activeIn(threadIds) {

@@ -166,7 +166,7 @@ describe("the worker's pass", () => {
     await e.tell("Held");
     await e.worker.idle();
     expect(await e.runs()).toHaveLength(1);
-    expect(await e.queue.stranded()).toEqual([e.thread.id]);
+    expect(await e.runStore.stranded()).toEqual([e.thread.id]);
     e.gate.open = true;
     // The next pass starts it.
     const passed = e.worker.idle();
@@ -174,7 +174,7 @@ describe("the worker's pass", () => {
     expect(call.texts.at(-1)).toContain("Held");
     call.reply("Done.");
     await passed;
-    expect(await e.queue.stranded()).toEqual([]);
+    expect(await e.runStore.stranded()).toEqual([]);
   });
 
   it("leaves out a log copied in with no runs of its own", async () => {
@@ -183,7 +183,7 @@ describe("the worker's pass", () => {
       append({ type: "notice", actor: { kind: "agent" }, data: notice("Copied") }),
     );
     await e.queue.fromLog(e.thread.id);
-    expect(await e.queue.stranded()).toEqual([]);
+    expect(await e.runStore.stranded()).toEqual([]);
   });
 });
 

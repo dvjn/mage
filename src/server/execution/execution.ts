@@ -79,10 +79,7 @@ export interface ExecutionOptions extends Omit<
   | "parentOf"
   | "stranded"
 > {
-  queue: Pick<
-    Queue,
-    "waiting" | "admission" | "enqueue" | "stranded" | "onEnqueued" | "messageWaits"
-  >;
+  queue: Pick<Queue, "waiting" | "admission" | "enqueue" | "onEnqueued" | "messageWaits">;
   calls: Pick<Calls, "request" | "next" | "run" | "closeFor" | "onSettled" | "waits">;
   threads: Pick<ThreadStore, "find" | "eventAt" | "children">;
   spaceStore: Pick<SpaceStore, "find">;
@@ -293,7 +290,7 @@ export function createExecution(options: ExecutionOptions) {
         for (const listener of keptListeners) await listener(run);
       },
       parentOf: async (threadId) => (await threads.find(threadId))?.parentThreadId ?? null,
-      stranded: async () => queue.stranded(),
+      stranded: async () => runs.stranded(),
       ...options.overrides,
       ...more,
     });

@@ -1546,7 +1546,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("instances under load", () => {
     );
     replying = false;
     await reply;
-    expect(await b.queue.stranded()).toEqual([]);
+    expect(await b.runStore.stranded()).toEqual([]);
     const taken = await b.db.execute<{ count: string }>(
       sql`select count(*) from thread_input where status = 'waiting'`,
     );
@@ -1795,7 +1795,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("instances racing over subagents
       sql`select distinct thread_id from run where thread_id in ${sql.raw(`('${siblings.join("','")}')`)}`,
     );
     expect(ran.rows).toHaveLength(RUNNING_LIMIT + 3);
-    expect(await b.queue.stranded()).toEqual([]);
+    expect(await b.runStore.stranded()).toEqual([]);
   });
 
   it("bring back one of two archived subagents asked for at once on two instances, with one place left", async () => {
