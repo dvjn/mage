@@ -3,7 +3,7 @@
 // the two columns and the two unique indexes, and its store reads and writes a scope's rows through
 // the conditions and values here.
 
-import { and, eq, isNull, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { type PgColumn, text, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { organization } from "@/server/orgs/schema.ts";
@@ -12,6 +12,18 @@ import { space } from "./schema.ts";
 
 // Whose setting it is: an org's, for all its spaces, or one space's.
 export type SettingScope = { orgId: string } | { spaceId: string };
+
+// A space with its org, whose settings for the space are the org's and the space's own together.
+export interface SpaceScope {
+  orgId: string;
+  spaceId: string;
+}
+
+// What the org set for all its spaces, and what the space set for itself.
+export interface OrgAndSpace<T> {
+  org: T;
+  space: T;
+}
 
 // The columns a scoped table declares.
 export function scopeColumns() {
@@ -48,6 +60,12 @@ export function scopedOn(table: Scoped) {
       "orgId" in scope
         ? and(eq(table.organizationId, scope.orgId), isNull(table.spaceId))!
         : eq(table.spaceId, scope.spaceId),
+    // The org's own rows and the space's, to read together and tell apart with `splitScoped`.
+    within: (scope: SpaceScope): SQL =>
+      and(
+        eq(table.organizationId, scope.orgId),
+        or(isNull(table.spaceId), eq(table.spaceId, scope.spaceId)),
+      )!,
     // The scope's columns of a new row; a space's row takes its org from the space.
     of: (scope: SettingScope) =>
       "orgId" in scope
@@ -62,4 +80,14 @@ export function scopedOn(table: Scoped) {
         ? { target: [table.organizationId, ...key], targetWhere: sql`${table.spaceId} is null` }
         : { target: [table.spaceId, ...key] },
   };
+}
+
+// Rows read `within` a space, the org's own apart from the space's.
+export function splitScoped<Row extends { spaceId: string | null }>(
+  rows: readonly Row[],
+): OrgAndSpace<Row[]> {
+  const org: Row[] = [];
+  const space: Row[] = [];
+  for (const row of rows) (row.spaceId === null ? org : space).push(row);
+  return { org, space };
 }
