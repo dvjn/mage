@@ -55,7 +55,7 @@ export const subsystems: Subsystem[] = [
     name: "admission",
     rank: 5,
     job: "how work enters and changes threads",
-    paths: ["queue", "schedules", "webhooks", "threads"],
+    paths: ["admission"],
   },
   {
     name: "runtime",
@@ -73,14 +73,6 @@ export const subsystems: Subsystem[] = [
     name: "app",
     rank: 8,
     job: "wiring",
-    paths: [
-      "app.ts",
-      "main.ts",
-      "compose.ts",
-      "schema.ts",
-      "schedules-and-webhooks.ts",
-      "subsystems.ts",
-      "testing",
-    ],
+    paths: ["app.ts", "main.ts", "compose.ts", "schema.ts", "subsystems.ts", "testing"],
   },
 ];

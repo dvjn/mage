@@ -17,7 +17,7 @@ import type { CallPresentation, Toolset, ToolSpec } from "@/server/capabilities/
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
+import type { Queue } from "@/server/admission/queue/index.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Sync } from "@/server/platform/sync/sync.ts";
 import type { Work } from "@/shared/jobs.ts";

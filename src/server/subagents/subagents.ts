@@ -55,7 +55,7 @@ import type {
 import { type Effort, effortSchema, UNTITLED } from "@/shared/threads/thread.ts";
 import { toolIdNow } from "@/shared/tools.ts";
 import { LIST_MODELS } from "@/shared/models.ts";
-import type { QueuedInput } from "@/server/queue/queue.ts";
+import type { Queue, QueuedInput } from "@/server/admission/queue/index.ts";
 import type { AgentRow, NoticeRow, ToolRow, TranscriptRow } from "@/shared/transcript.ts";
 
 import {
@@ -64,7 +64,6 @@ import {
   type ToolsetGuidance,
 } from "@/server/capabilities/agent/index.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "./watches.ts";
 import type { Run, RunReads, StopTarget } from "@/server/execution/execution.ts";
 import type {

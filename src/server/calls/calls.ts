@@ -38,7 +38,7 @@ import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { ModelToolCall } from "@/server/capabilities/models/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
+import type { Queue } from "@/server/admission/queue/index.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import { LeaseLost } from "@/server/platform/sync/lease.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";

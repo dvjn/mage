@@ -12,7 +12,7 @@
 import type { Subagents } from "@/server/subagents/subagents.ts";
 import { influenceParts } from "@/server/policy/influence/index.ts";
 import { canUse } from "@/server/policy/rules/index.ts";
-import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
+import type { Queue, QueuedInput } from "@/server/admission/queue/index.ts";
 import {
   type CallPresentation,
   type CallStates,
@@ -71,7 +71,11 @@ import type {
   TranscriptRow,
 } from "@/shared/transcript.ts";
 
-import type { BranchHistory, Branches } from "@/server/threads/branches.ts";
+import {
+  type Branches,
+  type BranchHistory,
+  threadSummary,
+} from "@/server/admission/threads/index.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import { rowActions, type Transcripts } from "@/server/journal/transcripts/index.ts";
 import { anythingToCompact } from "@/server/execution/compaction.ts";
@@ -81,7 +85,6 @@ import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Reads } from "./reads.ts";
 import type { Activity, Started, TrayGiven } from "./activity.ts";
-import { threadSummary } from "@/server/threads/threads.ts";
 
 // How long a stream gathers the hints and changes of one burst before it tells the reader of them.
 const GATHER_MS = 15;

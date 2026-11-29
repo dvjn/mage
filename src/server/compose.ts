@@ -13,9 +13,13 @@ import { createLiveStore } from "@/server/calls/live-store.ts";
 import { type Calls, createCalls } from "@/server/calls/calls.ts";
 import { withSignatures } from "@/server/calls/scripts.ts";
 import { createCallStore } from "@/server/calls/store.ts";
-import { createQueue, type Queue } from "@/server/queue/queue.ts";
-import { createQueueStore } from "@/server/queue/store.ts";
-import { createPosts, type PostListener } from "@/server/queue/posts.ts";
+import {
+  createPosts,
+  createQueue,
+  createQueueStore,
+  type PostListener,
+  type Queue,
+} from "@/server/admission/queue/index.ts";
 import { createTasks } from "@/server/tasks/tasks.ts";
 import { createTaskStore } from "@/server/tasks/store.ts";
 import { parentOf } from "@/server/subagents/parent.ts";
@@ -126,8 +130,14 @@ import {
 } from "@/server/tenancy/spaces/index.ts";
 import { createAccess } from "@/server/policy/access/index.ts";
 import { createDeltaStore, createThreadLog, type ThreadLog } from "@/server/journal/log/index.ts";
-import { createAsideStore, createAsides, type ThreadAsk } from "@/server/threads/asides.ts";
-import { createBranches } from "@/server/threads/branches.ts";
+import {
+  createAsides,
+  createAsideStore,
+  createBranches,
+  createCommands,
+  createThreads,
+  type ThreadAsk,
+} from "@/server/admission/threads/index.ts";
 import { createThreadStore, createTitles, type Thread } from "@/server/journal/thread/index.ts";
 import { createActivity } from "@/server/views/activity.ts";
 import { createLists } from "@/server/views/lists.ts";
@@ -140,23 +150,19 @@ import { createLevels } from "@/server/views/levels.ts";
 import { createReads } from "@/server/views/reads.ts";
 import type { Views } from "@/server/views/routes.ts";
 import { createThreadViews } from "@/server/views/thread.ts";
-import { createThreads } from "@/server/threads/threads.ts";
-import { createCommands } from "@/server/threads/commands.ts";
 import { createTranscripts } from "@/server/journal/transcripts/index.ts";
 import type { HostId } from "@/shared/hosts.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { CHOOSE_MODELS, SUBAGENTS_TOOLSET } from "@/shared/subagents.ts";
 import { wireToolName } from "@/shared/tools.ts";
 
-import { createSchedules } from "@/server/schedules/schedules.ts";
-import { createScheduleStore } from "@/server/schedules/store.ts";
-import { createWebhookStore } from "@/server/webhooks/store.ts";
-import { createWebhooks } from "@/server/webhooks/webhooks.ts";
+import { createSchedules, createScheduleStore } from "@/server/admission/schedules/index.ts";
+import { createWebhooks, createWebhookStore } from "@/server/admission/webhooks/index.ts";
 import { createMemory, createMemoryStore } from "@/server/capabilities/memory/index.ts";
 import { MEMORY_TOOLSET } from "@/shared/memory.ts";
 
 import { createApp } from "./app.ts";
-import { createSetRule } from "./schedules-and-webhooks.ts";
+import { createSetRule } from "@/server/admission/schedules-and-webhooks.ts";
 
 // What the routes tests arrange data through are made from.
 export interface SeedDeps {

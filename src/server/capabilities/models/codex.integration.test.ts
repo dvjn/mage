@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Tasks } from "@/server/tasks/tasks.ts";
-import type { Schedules } from "@/server/schedules/schedules.ts";
-import type { Webhooks } from "@/server/webhooks/webhooks.ts";
+import type { Schedules } from "@/server/admission/schedules/index.ts";
+import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import { UnsecuredJWT } from "jose";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -26,7 +26,7 @@ import type { Memory } from "@/server/capabilities/memory/memory.ts";
 import type { Skills } from "@/server/capabilities/skills/service.ts";
 import type { Artifacts } from "@/server/artifacts/service.ts";
 import type { Spaces } from "@/server/tenancy/spaces/service.ts";
-import type { Threads } from "@/server/threads/threads.ts";
+import type { Threads } from "@/server/admission/threads/index.ts";
 
 import { createConnectionStore } from "./connection-store.ts";
 import { createOAuthAttempts } from "@/server/tenancy/oauth/attempts.ts";

@@ -2,8 +2,8 @@
 // live at once, and each named unlike every other of either kind. Both systems ask it before they
 // set one; neither knows the other.
 
-import type { Schedules } from "@/server/schedules/schedules.ts";
-import type { Webhooks } from "@/server/webhooks/webhooks.ts";
+import type { Schedules } from "@/server/admission/schedules/index.ts";
+import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import { SCHEDULES_AND_WEBHOOKS_LIMIT } from "@/shared/schedules-and-webhooks.ts";
 import { DELETE_SCHEDULE } from "@/shared/schedules.ts";
 import { DELETE_WEBHOOK } from "@/shared/webhooks.ts";

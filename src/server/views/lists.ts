@@ -44,7 +44,7 @@ import type {
   ThreadWriters,
 } from "@/server/journal/thread/index.ts";
 
-import { threadSummary } from "@/server/threads/threads.ts";
+import { threadSummary } from "@/server/admission/threads/index.ts";
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Levels } from "./levels.ts";

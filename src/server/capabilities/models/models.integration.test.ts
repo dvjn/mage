@@ -1,8 +1,8 @@
 import { createOAuthAttempts } from "@/server/tenancy/oauth/attempts.ts";
 import { eq } from "drizzle-orm";
 import type { Tasks } from "@/server/tasks/tasks.ts";
-import type { Schedules } from "@/server/schedules/schedules.ts";
-import type { Webhooks } from "@/server/webhooks/webhooks.ts";
+import type { Schedules } from "@/server/admission/schedules/index.ts";
+import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ToolPolicies } from "@/server/policy/rules/index.ts";
@@ -29,7 +29,7 @@ import type { Skills } from "@/server/capabilities/skills/service.ts";
 import type { Artifacts } from "@/server/artifacts/service.ts";
 import type { Spaces } from "@/server/tenancy/spaces/service.ts";
 import { createSpaceStore } from "@/server/tenancy/spaces/store.ts";
-import type { Threads } from "@/server/threads/threads.ts";
+import type { Threads } from "@/server/admission/threads/index.ts";
 import { createThreadStore } from "@/server/journal/thread/index.ts";
 import { createPeople } from "@/server/tenancy/orgs/people.ts";
 import { parentOf } from "@/server/subagents/parent.ts";

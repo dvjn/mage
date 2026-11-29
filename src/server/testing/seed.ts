@@ -25,7 +25,7 @@ import {
 
 import type { Calls } from "@/server/calls/calls.ts";
 import type { EnvironmentStore } from "@/server/capabilities/environments/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
+import type { Queue } from "@/server/admission/queue/index.ts";
 
 import { invariants } from "./invariants.ts";
 

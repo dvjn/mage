@@ -110,11 +110,11 @@ function timedOrPosted(own: string, other: string): Pattern[] {
     ...serverPatterns,
     {
       group: [
-        `@/server/${other}/**`,
+        `@/server/admission/${other}/**`,
         "@/server/execution/**",
         "@/server/subagents/**",
         "@/server/tasks/**",
-        "@/server/threads/**",
+        "@/server/admission/threads/**",
         "@/server/journal/**",
         "!@/server/journal/thread/schema.ts",
         "!@/server/journal/notices/index.ts",
@@ -134,21 +134,14 @@ const platformPatterns: Pattern[] = [
   { regex: "^@/server/", message: "The kernel and the database import no feature." },
 ];
 const folderPatterns: Record<string, Pattern[]> = {
-  // The conversation engine in layers: the queue knows neither calls nor runs, calls know the
-  // queue and not runs, and runs stand on both.
-  queue: [
-    ...serverPatterns,
-    {
-      regex: "^@/server/(calls|execution)/(?!schema\\.ts$)",
-      message: "The queue imports neither calls nor execution but their tables.",
-    },
-  ],
+  // The conversation engine in layers: calls know the queue and not runs, and runs stand on both.
+  // The queue, in admission, knows neither by the rank rule.
   calls: [
     ...serverPatterns,
     { regex: "^@/server/execution/", message: "Calls do not import execution." },
   ],
-  schedules: timedOrPosted("schedules", "webhooks"),
-  webhooks: timedOrPosted("webhooks", "schedules"),
+  "admission/schedules": timedOrPosted("schedules", "webhooks"),
+  "admission/webhooks": timedOrPosted("webhooks", "schedules"),
   // Sign-ins under way stand on the database, the kernel and sync alone.
   "tenancy/oauth": [
     ...nearby,

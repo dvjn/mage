@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { webhookMachine } from "@/server/webhooks/schema.ts";
+import { webhookMachine } from "@/server/admission/webhooks/schema.ts";
 
 import { scheduleMachine } from "./schema.ts";
 

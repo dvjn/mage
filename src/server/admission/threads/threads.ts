@@ -5,9 +5,8 @@
 
 import { someAsync } from "@/server/platform/kernel/async.ts";
 import { silentChange } from "@/server/journal/notices/index.ts";
-import type { Posts } from "@/server/queue/posts.ts";
+import type { Posts, Queue } from "@/server/admission/queue/index.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";

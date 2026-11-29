@@ -6,7 +6,7 @@ import { MCP_ORIGIN } from "@/server/testing/workspace.ts";
 import { commandOf, type ThreadCommand } from "@/shared/threads/commands.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 
-import { MCP_BEARER_TOKEN, mcpStandIn, NOTES_GUIDE } from "../../../mock/mcp.ts";
+import { MCP_BEARER_TOKEN, mcpStandIn, NOTES_GUIDE } from "../../../../mock/mcp.ts";
 import { skillText } from "./commands.ts";
 
 const greet = {

@@ -9,7 +9,7 @@ import type {
   ThreadRequest,
 } from "@/server/capabilities/models/index.ts";
 import type { Reader } from "@/server/policy/access/index.ts";
-import type { QueuedInput } from "@/server/queue/queue.ts";
+import type { QueuedInput } from "@/server/admission/queue/index.ts";
 import type { ThreadEventSummary } from "@/shared/threads/events.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";
 

@@ -64,7 +64,7 @@ import type { AgentScope, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
+import type { Queue } from "@/server/admission/queue/index.ts";
 import type { EventDataMap, ReplyPart, ReplyStatus, RunReason } from "@/shared/threads/events.ts";
 import {
   asksToCompact,
