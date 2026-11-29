@@ -61,7 +61,7 @@ export function createActivity(options: ActivityOptions) {
       const attention = attentionOf(item.work, at);
       items.push({ ...item, ...(attention && { attention }) });
     };
-    const { rows } = (await transcripts.of(thread.id)).transcript();
+    const { rows } = (await transcripts.of(thread)).transcript();
     const present = await tools.present(reader, toolRowsOf(rows));
     // The space's tools and the reader as they reach this thread tree, read once for its calls
     // and its subagents'.

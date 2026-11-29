@@ -27,11 +27,11 @@ const MAX = {
   rows: 12,
   // A list reads the reader's levels in its spaces once.
   threadList: 20,
-  tray: 31,
+  tray: 29,
   // A thread's first run, which takes the tools and instructions the thread keeps.
-  firstRun: 87,
+  firstRun: 85,
   // A later run, which reads what the thread kept and no tool settings.
-  run: 60,
+  run: 58,
   // A thread with every kind of background work, as its owner and as a guest read it.
   busyTray: { owner: 85, guest: 98 },
   busyDetail: { owner: 108, guest: 133 },
@@ -44,9 +44,9 @@ const MAX = {
   scriptCall: 17,
   // A thread's first run, which makes one call, then pauses its script at one that needs
   // approval; and the run that goes on once it is approved, to the reply.
-  scriptPause: 200,
+  scriptPause: 198,
   // Going on reads the calls it waited on by their ids, however many it gathered.
-  scriptResume: 171,
+  scriptResume: 168,
 };
 
 // The paths that read more the more they list, each with what it reads at the two sizes its shape
@@ -67,7 +67,7 @@ const GROWS: Record<string, { counts: [number, number]; why: string }> = {
     why: "each space reads its org and its creator on its own",
   },
   "thread stream event": {
-    counts: [127, 379],
+    counts: [95, 285],
     why: "each follower's listeners read the thread, access, activity and tasks again from its id",
   },
 };
@@ -123,9 +123,9 @@ const REPEATS: Record<string, Record<string, string>> = {
     "activitySeen (views/read-store.ts) 12× (1 distinct)": FOLLOWER,
     "branches (threads/store.ts) 3× (1 distinct)": FOLLOWER,
     "children (threads/store.ts) 9× (1 distinct)": FOLLOWER,
-    "eventsWhere (threads/store.ts) 61× (6 distinct)": FOLLOWER,
+    "eventsWhere (threads/store.ts) 9× (3 distinct)": FOLLOWER,
     "find (spaces/store.ts) 48× (1 distinct)": FOLLOWER,
-    "find (threads/store.ts) 75× (1 distinct)": FOLLOWER,
+    "find (threads/store.ts) 33× (1 distinct)": FOLLOWER,
     "get (orgs/setting-store.ts) 36× (1 distinct)": FOLLOWER,
     "inThread (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
     "ofParents (subagents/store.ts) 36× (1 distinct)": FOLLOWER,
@@ -144,7 +144,7 @@ const REPEATS: Record<string, Record<string, string>> = {
     "eventsWhere (threads/store.ts) 2× (1 distinct)":
       "each fold of the thread checks its newest event",
     "find (spaces/store.ts) 4× (1 distinct)": "tasks find the space for its agent, org and access",
-    "find (threads/store.ts) 5× (1 distinct)": "access, the fold and tasks each find the thread",
+    "find (threads/store.ts) 2× (1 distinct)": "access and tasks each find the thread",
     "get (orgs/setting-store.ts) 3× (1 distinct)":
       "tasks read the org's settings for its agent and access",
     "ofParents (subagents/store.ts) 3× (1 distinct)": "tasks and the tray each read the subagents",
@@ -152,7 +152,7 @@ const REPEATS: Record<string, Record<string, string>> = {
     "roleRows (spaces/store.ts) 2× (1 distinct)": "tasks check each writer's access again",
   },
   "later run": {
-    "eventsWhere (threads/store.ts) 6× (4 distinct)":
+    "eventsWhere (threads/store.ts) 3× (2 distinct)":
       "each fold of the thread checks its newest event",
     "find (subagents/store.ts) 2× (1 distinct)":
       "a run's end asks twice whether it is a subagent's",

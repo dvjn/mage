@@ -6,7 +6,8 @@
 // holding one sees one moment of the thread however long it takes. A read inside a write folds in
 // the write's events too, on a fork kept for none but it, since no one else may see them yet;
 // should a fold kept be of events since replaced, the next read finds the newest one gone and
-// folds the branch afresh. Rows name their writers as they were when folded, so held folds are
+// folds the branch afresh. A caller holding the thread's row passes it, and its stamp (the
+// thread's newest event) says whether a kept fold is new enough without reading the log. Rows name their writers as they were when folded, so held folds are
 // dropped when people leave an org, to show them as former.
 // What a call gave back is not folded in when it is large: its row names it, and a reader that
 // needs the results themselves, as the model does, asks for the rows whole.
@@ -16,7 +17,7 @@ import type { Hooks } from "@/server/kernel/hooks.ts";
 import { createFold, type TranscriptFold, type TranscriptRow } from "@/shared/transcript.ts";
 
 import { eventSummary } from "./log.ts";
-import type { ThreadStore } from "./types.ts";
+import type { Thread, ThreadStore } from "./types.ts";
 
 export type Transcripts = ReturnType<typeof createTranscripts>;
 
@@ -24,10 +25,16 @@ interface Held {
   fold: TranscriptFold;
   // The id of the newest event folded in.
   lastId: string | null;
+  // The thread's newest event, of any branch, when it was folded: a thread row stamped no later
+  // has nothing the fold lacks.
+  stamp: number;
 }
 
+// A thread as read by the caller: its stamp is as new as the caller needs the transcript to be.
+export type StampedThread = Pick<Thread, "id" | "currentBranchId" | "lastEventSeq">;
+
 export function createTranscripts(
-  threads: Pick<ThreadStore, "eventsAfter" | "eventAt" | "find" | "results">,
+  threads: Pick<ThreadStore, "eventsAfter" | "find" | "results">,
   signals?: Pick<Signals, "peopleLeft" | "onPeopleLeft" | "onGap">,
   hooks?: Pick<Hooks, "on">,
   // Whether the caller is inside a write.
@@ -49,19 +56,34 @@ export function createTranscripts(
   return {
     // The transcript of the branch, the thread's current one when none is named, up to its
     // newest event.
-    async of(threadId: string, branchId?: string): Promise<TranscriptFold> {
-      const branch = branchId ?? (await threads.find(threadId))?.currentBranchId ?? threadId;
+    async of(thread: string | StampedThread, branchId?: string): Promise<TranscriptFold> {
+      const row = typeof thread === "string" ? undefined : thread;
+      const threadId = row?.id ?? (thread as string);
+      const found = row ?? (branchId ? undefined : await threads.find(threadId));
+      const branch = branchId ?? found?.currentBranchId ?? threadId;
       const folds = held.get(threadId)?.folds;
       let entry = folds?.get(branch);
-      if (
-        entry &&
-        entry.fold.last > 0 &&
-        (await threads.eventAt(threadId, entry.fold.last))?.id !== entry.lastId
-      ) {
-        entry = undefined;
+      if (entry && row && entry.stamp >= row.lastEventSeq) return entry.fold;
+      // From the newest event folded in, so one read both checks it is still there and brings
+      // the fold up to date.
+      let events = await threads.eventsAfter(
+        threadId,
+        Math.max(0, (entry?.fold.last ?? 0) - 1),
+        branch,
+      );
+      if (entry && entry.fold.last > 0) {
+        if (events[0]?.id === entry.lastId) events = events.slice(1);
+        else {
+          entry = undefined;
+          events = await threads.eventsAfter(threadId, 0, branch);
+        }
       }
-      const events = await threads.eventsAfter(threadId, entry?.fold.last ?? 0, branch);
-      if (entry && events.length === 0) return entry.fold;
+      const stamp = Math.max(found?.lastEventSeq ?? 0, events.at(-1)?.seq ?? entry?.stamp ?? 0);
+      if (entry && events.length === 0) {
+        if (stamp > entry.stamp && folds?.get(branch) === entry)
+          folds.set(branch, { ...entry, stamp });
+        return entry.fold;
+      }
       const fold = entry ? entry.fold.fork() : createFold();
       let lastId = entry?.lastId ?? null;
       for (const event of events) {
@@ -71,7 +93,7 @@ export function createTranscripts(
       // Kept for others, unless another read kept a newer one meanwhile.
       const kept = folds?.get(branch);
       if (folds && !writing() && (!kept || kept.fold.last <= fold.last)) {
-        folds.set(branch, { fold, lastId });
+        folds.set(branch, { fold, lastId, stamp });
       }
       return fold;
     },

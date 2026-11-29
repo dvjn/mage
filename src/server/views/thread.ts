@@ -366,7 +366,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
     const read = given ?? (await access.reader(principal, thread));
     const { space } = read;
     const can = await canIn(principal, thread, read);
-    const viewed = rows ?? (await transcripts.of(thread.id, branchId)).transcript().rows;
+    const viewed = rows ?? (await transcripts.of(thread, branchId)).transcript().rows;
     let waiting: Promise<QueuedInput[]> | undefined;
     let presented: Promise<(row: TranscriptToolRow) => CallPresentation> | undefined;
     let waitingCalls: Promise<Map<string, WaitingCall>> | undefined;
@@ -681,7 +681,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
     if (row.type !== "call.ended" || !call) return null;
     const thread = await reader.readable(call.threadId);
     if (!thread) return null;
-    const fold = reader.folds.get(thread.id) ?? (await transcripts.of(thread.id));
+    const fold = reader.folds.get(thread.id) ?? (await transcripts.of(thread));
     reader.folds.set(thread.id, fold);
     const ran = fold.transcript().rows[fold.indexOf(call.callId)];
     if (ran?.kind !== "tool") return null;
@@ -695,7 +695,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
     const call = row.call;
     const thread = call && (await reader.readable(call.threadId));
     if (!call || !thread) return null;
-    const fold = reader.folds.get(thread.id) ?? (await transcripts.of(thread.id));
+    const fold = reader.folds.get(thread.id) ?? (await transcripts.of(thread));
     reader.folds.set(thread.id, fold);
     const sending = fold.transcript().rows[fold.indexOf(call.callId)];
     if (sending?.kind !== "tool") return null;
@@ -937,9 +937,8 @@ export function createThreadViews(options: ThreadViewsOptions) {
       ) {
         const read = given ?? (await readerNow());
         if (!read) return end();
-        const thread = await threads.find(id);
-        if (!thread) return;
-        const fold = await transcripts.of(id);
+        const { thread } = read;
+        const fold = await transcripts.of(thread);
         const transcript = fold.transcript();
         const reader = await pageOf(
           principal,

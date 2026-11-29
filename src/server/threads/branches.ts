@@ -107,13 +107,13 @@ export function createBranches(options: BranchesOptions) {
       },
       firstOf: async (branch) => {
         const after = branch.forkSeq ?? 0;
-        const own = (await transcripts.of(thread.id, branch.id))
+        const own = (await transcripts.of(thread, branch.id))
           .transcript()
           .rows.find((row) => row.seq > after);
         return own ? { id: own.id, seq: own.seq } : null;
       },
       originOf: async (branch, rowId) => {
-        const fold = await transcripts.of(thread.id, branch);
+        const fold = await transcripts.of(thread, branch);
         const row = fold.transcript().rows[fold.indexOf(rowId)];
         const owner = row && (await threads.eventAt(thread.id, row.seq))?.branchId;
         return row && owner ? { owner, seq: row.seq } : null;
@@ -131,7 +131,7 @@ export function createBranches(options: BranchesOptions) {
     rows: readonly TranscriptRow[],
   ): Promise<BranchHistory> {
     const current = branchId === thread.currentBranchId;
-    const currentRows = current ? rows : (await transcripts.of(thread.id)).transcript().rows;
+    const currentRows = current ? rows : (await transcripts.of(thread)).transcript().rows;
     const guest = read.via?.via === "guest";
     const archived = !!read.space?.archived;
     return {

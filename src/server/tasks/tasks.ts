@@ -207,10 +207,10 @@ export function createTasks(options: TasksOptions) {
 
   // The people who have written in the list owner's thread, by name and handle, with whether they
   // may post.
-  async function writersOf(ownerId: string) {
-    const thread = await threads.find(ownerId);
+  async function writersOf(owner: string | Thread | null) {
+    const thread = typeof owner === "string" ? await threads.find(owner) : owner;
     const orgId = thread && (await options.orgOf(thread.spaceId));
-    const rows = (await options.transcripts.of(ownerId)).transcript().rows;
+    const rows = thread ? (await options.transcripts.of(thread)).transcript().rows : [];
     const seen = new Map<
       string,
       { userId: string; name: string; handle?: string; canPost: boolean }
@@ -236,7 +236,7 @@ export function createTasks(options: TasksOptions) {
     return [
       { kind: "agent", name: thread ? await agentNameIn(thread.spaceId) : DEFAULT_AGENT_NAME },
       ...(await liveSubagents(ownerId)).map((one) => ({ kind: "subagent" as const, ...one })),
-      ...(await writersOf(ownerId))
+      ...(await writersOf(thread))
         .filter((one) => one.canPost)
         .map(({ userId, name }) => ({ kind: "person" as const, userId, name })),
     ];

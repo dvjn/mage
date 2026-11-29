@@ -67,7 +67,7 @@ export function createSystemTools(options: SystemToolsOptions): Toolset {
         ? await models.replyModel(space, { model: thread.model, effort: thread.effort })
         : null;
       const writers = new Set<string>();
-      for (const row of (await options.transcripts.of(thread.id)).transcript().rows) {
+      for (const row of (await options.transcripts.of(thread)).transcript().rows) {
         if (row.kind === "human" && !row.guest) writers.add(personLabel(row.author));
       }
       return {

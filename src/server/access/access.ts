@@ -166,7 +166,8 @@ export function createAccess(options: AccessOptions) {
     };
   }
 
-  // The reader before the thread with the id, when they may take the action in it. A thread they
+  // The reader before the thread with the id, when they may take the action in it, with the
+  // thread as it was read for that. A thread they
   // cannot reach is not found, so its existence does not leak; a guest whose access has ended is
   // told so; one they can reach but not act on is forbidden.
   async function require(principal: Principal, id: string, action: ThreadAction = "read") {
@@ -189,7 +190,7 @@ export function createAccess(options: AccessOptions) {
     } else if (!read.can(action)) {
       throw new ServiceError(403, "This space is archived");
     }
-    return read as Reader & { via: Access; principal: Principal };
+    return { ...read, thread } as Reader & { via: Access; principal: Principal; thread: Thread };
   }
 
   return {
