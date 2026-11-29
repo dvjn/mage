@@ -27,7 +27,7 @@ const GROWING: Record<string, string> = {
 
 // The reads of the activity contract's check that each reader sees the same tray and rows. A
 // ceiling, as arranging the thread waits by polling, so what it reads differs from run to run.
-const BUSY_THREAD_READS = 1056;
+const BUSY_THREAD_READS = 910;
 // What a busy thread's detail reads, as its owner and as a guest, a ceiling for the same reason.
 const BUSY_DETAIL = { owner: 105, guest: 130 };
 

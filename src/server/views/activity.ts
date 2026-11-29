@@ -28,7 +28,7 @@ export interface ActivityOptions {
   needs: Pick<Needs, "of">;
   reads: Pick<Reads, "activitySeen" | "markActivity">;
   subagents?: Pick<Subagents, "ofParents">;
-  tasks?: Pick<Tasks, "listFor">;
+  tasks?: Pick<Tasks, "listIn">;
   now?: () => Date;
 }
 
@@ -107,7 +107,7 @@ export function createActivity(options: ActivityOptions) {
         });
       }
     }
-    const given = (await tasks?.listFor(principal, thread.id, false, reader))?.tasks ?? [];
+    const given = (await tasks?.listIn(reader))?.tasks ?? [];
     const started = ((await subagents?.ofParents([thread.id])) ?? []).filter(
       ({ summary }) => summary.state !== "archived",
     );

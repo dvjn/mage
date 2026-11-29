@@ -12,11 +12,13 @@ import * as z from "zod";
 import type { Signals } from "@/server/sync/signals.ts";
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
-import type { Reader, ThreadAccess } from "@/server/access/access.ts";
+import type { Reader, ThreadAccess, ThreadScope } from "@/server/access/access.ts";
 import type { Thread, ThreadStore } from "@/server/threads/types.ts";
 import type { Transcripts } from "@/server/threads/transcripts.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
+import type { TranscriptRow } from "@/shared/transcript.ts";
+import { agentNameFrom } from "@/server/spaces/service.ts";
 import { handleIn, personLabel } from "@/shared/people.ts";
 import {
   ADD_LIMIT,
@@ -44,7 +46,7 @@ import { silentChange } from "@/server/queue/notices.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "@/server/subagents/watches.ts";
 import { influenceIn } from "@/server/calls/influence.ts";
-import type { Subagents } from "@/server/subagents/subagents.ts";
+import type { SubagentRecord, Subagents } from "@/server/subagents/subagents.ts";
 import type { Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import { filterAsync } from "@/server/kernel/async.ts";
 
@@ -91,7 +93,7 @@ export interface TasksOptions {
   tasks: TaskStore;
   threads: Pick<ThreadStore, "find">;
   transcripts: Pick<Transcripts, "of">;
-  access: Pick<ThreadAccess, "require" | "can">;
+  access: Pick<ThreadAccess, "require" | "can" | "allowedAmong">;
   // The org a space belongs to, for who may post.
   orgOf: (spaceId: string) => Promise<string | null>;
   subagents: Pick<Subagents, "find" | "mayStart" | "ofParents">;
@@ -127,6 +129,87 @@ const STATUS_WORDS: Record<TaskStatus, string> = {
   done: "as done",
 };
 
+// A person who has written in a thread, by name and handle.
+export interface Writer {
+  userId: string;
+  name: string;
+  handle?: string;
+}
+
+// A subagent a task may be given to.
+type LiveSubagent = { threadId: string; name: string };
+
+// The people who have written in the rows, each once, in the order they first wrote.
+export function writersFrom(rows: readonly TranscriptRow[]): Writer[] {
+  const seen = new Map<string, Writer>();
+  for (const row of rows) {
+    if (row.kind !== "human" || seen.has(row.author.userId)) continue;
+    const { userId, name, handle } = row.author;
+    seen.set(userId, { userId, name: name ?? "Someone", ...(handle && { handle }) });
+  }
+  return [...seen.values()];
+}
+
+// Whom a task of the list may be given to: the agent, the live subagents and those of the writers
+// who may post.
+export function candidatesFrom(
+  agentName: string,
+  live: readonly LiveSubagent[],
+  writers: readonly Writer[],
+  posters: ReadonlySet<string>,
+): TaskCandidate[] {
+  return [
+    { kind: "agent", name: agentName },
+    ...live.map((one) => ({ kind: "subagent" as const, ...one })),
+    ...writers
+      .filter((one) => posters.has(one.userId))
+      .map(({ userId, name }) => ({ kind: "person" as const, userId, name })),
+  ];
+}
+
+// A task as a reader sees it.
+function shown(record: TaskRecord): Task {
+  const { threadId: _thread, position, updatedAt, archivedAt: _archived, ...rest } = record;
+  return { ...rest, order: position, updatedAt: updatedAt.toISOString() };
+}
+
+// The list as its reader sees it. A reader who may post may be given a task whether or not they
+// have written yet; the archived list is read-only and gives nothing.
+export function listFrom(input: {
+  records: readonly TaskRecord[];
+  canEdit: boolean;
+  shared: boolean;
+  archived: boolean;
+  live: readonly LiveSubagent[];
+  candidates: readonly TaskCandidate[];
+  reader?: { userId: string; name: string };
+}): TaskList {
+  const { records, canEdit, shared, archived, live, candidates, reader } = input;
+  const assignees = archived ? [] : [...candidates];
+  if (
+    reader &&
+    canEdit &&
+    assignees.length > 0 &&
+    !assignees.some((one) => one.kind === "person" && one.userId === reader.userId)
+  ) {
+    assignees.push({ kind: "person", userId: reader.userId, name: reader.name });
+  }
+  return {
+    ...(shared && { shared }),
+    tasks: records.map(shown),
+    canEdit: canEdit && !archived,
+    subagents: [...live],
+    assignees,
+  };
+}
+
+// The subagents not retired, of what was read of them.
+function liveOf(records: readonly Pick<SubagentRecord, "threadId" | "name" | "archivedAt">[]) {
+  return records
+    .filter((record) => !record.archivedAt)
+    .map((record) => ({ threadId: record.threadId, name: record.name }));
+}
+
 export function createTasks(options: TasksOptions) {
   const { tasks, threads, subagents, signals } = options;
   const now = options.now ?? (() => new Date());
@@ -149,33 +232,11 @@ export function createTasks(options: TasksOptions) {
 
   // The owner's subagents that are not retired.
   async function liveSubagents(ownerId: string) {
-    return (await subagents.ofParents([ownerId]))
-      .filter(({ record }) => !record.archivedAt)
-      .map(({ record }) => ({ threadId: record.threadId, name: record.name }));
-  }
-
-  function shown(record: TaskRecord): Task {
-    const { threadId: _thread, position, updatedAt, archivedAt: _archived, ...rest } = record;
-    return { ...rest, order: position, updatedAt: updatedAt.toISOString() };
+    return liveOf((await subagents.ofParents([ownerId])).map(({ record }) => record));
   }
 
   function changed(ownerId: string) {
     signals.changed({ threadId: ownerId, tasks: true });
-  }
-
-  async function listOf(
-    ownerId: string,
-    canEdit: boolean,
-    shared = false,
-    archived = false,
-  ): Promise<TaskList> {
-    return {
-      ...(shared && { shared }),
-      tasks: (await tasks.inThread(ownerId, archived)).map(shown),
-      canEdit: canEdit && !archived,
-      subagents: await liveSubagents(ownerId),
-      assignees: archived ? [] : await candidatesOf(ownerId),
-    };
   }
 
   // Who the agent working in the thread is, by name.
@@ -211,35 +272,57 @@ export function createTasks(options: TasksOptions) {
     const thread = typeof owner === "string" ? await threads.find(owner) : owner;
     const orgId = thread && (await options.orgOf(thread.spaceId));
     const rows = thread ? (await options.transcripts.of(thread)).transcript().rows : [];
-    const seen = new Map<
-      string,
-      { userId: string; name: string; handle?: string; canPost: boolean }
-    >();
-    for (const row of rows) {
-      if (row.kind !== "human" || seen.has(row.author.userId)) continue;
-      const { userId, name, handle } = row.author;
-      seen.set(userId, {
-        userId,
-        name: name ?? "Someone",
-        ...(handle && { handle }),
-        canPost:
-          !!thread && !!orgId && (await options.access.can({ userId, orgId }, thread, "post")),
-      });
+    const writers = [];
+    for (const writer of writersFrom(rows)) {
+      const who = { userId: writer.userId, orgId: orgId ?? "" };
+      const canPost = !!thread && !!orgId && (await options.access.can(who, thread, "post"));
+      writers.push({ ...writer, canPost });
     }
-    return [...seen.values()];
+    return writers;
   }
 
-  // Whom a task of the list may be given to: the agent, the live subagents and the people who have
-  // written in the thread and may post in it.
-  async function candidatesOf(ownerId: string): Promise<TaskCandidate[]> {
-    const thread = await threads.find(ownerId);
-    return [
-      { kind: "agent", name: thread ? await agentNameIn(thread.spaceId) : DEFAULT_AGENT_NAME },
-      ...(await liveSubagents(ownerId)).map((one) => ({ kind: "subagent" as const, ...one })),
-      ...(await writersOf(thread))
-        .filter((one) => one.canPost)
-        .map(({ userId, name }) => ({ kind: "person" as const, userId, name })),
-    ];
+  // The list of the scope's thread as its reader sees it, read once: the tasks, the live subagents
+  // (the ones given when the caller read the thread's own), the owner's transcript for who has
+  // written, and which of those may post, together.
+  async function listIn(
+    scope: ThreadScope,
+    {
+      archived = false,
+      subagents: given,
+    }: {
+      archived?: boolean;
+      // The subagents of the scope's thread, retired ones among them, when the caller has them.
+      subagents?: readonly { record: Pick<SubagentRecord, "threadId" | "name" | "archivedAt"> }[];
+    } = {},
+  ): Promise<TaskList> {
+    const { thread, space, settings } = scope;
+    const ownerId = await ownerOf(thread.id);
+    const own = ownerId === thread.id;
+    const canEdit = scope.can("post");
+    const records = await tasks.inThread(ownerId, archived);
+    const live =
+      given && own ? liveOf(given.map(({ record }) => record)) : await liveSubagents(ownerId);
+    const shared = !own;
+    if (archived) return listFrom({ records, canEdit, shared, archived, live, candidates: [] });
+    // A subagent's thread is read alike its starter's, so who may post in one may in the other.
+    const owner = own ? thread : await threads.find(ownerId);
+    const writers = owner
+      ? writersFrom((await options.transcripts.of(owner)).transcript().rows)
+      : [];
+    const posters = owner
+      ? await options.access.allowedAmong(
+          scope,
+          writers.map((one) => one.userId),
+          "post",
+        )
+      : new Set<string>();
+    const agentName =
+      owner && space ? agentNameFrom(space, settings ?? { agentName: null }) : DEFAULT_AGENT_NAME;
+    const candidates = candidatesFrom(agentName, live, writers, posters);
+    const { userId } = scope.principal;
+    const known = candidates.some((one) => one.kind === "person" && one.userId === userId);
+    const reader = canEdit && !known ? await person(scope.principal) : undefined;
+    return listFrom({ records, canEdit, shared, archived, live, candidates, reader });
   }
 
   // The assignee a name the agent gave stands for: agent, a live subagent of the list's owner, or a
@@ -831,22 +914,6 @@ export function createTasks(options: TasksOptions) {
     await tellQuietly(ownerId, by, [before.assignee, after?.assignee], reached, text, what);
   }
 
-  // The list's owner thread and whether the person may change it, for a reader of the thread.
-  // The list's owner and whether the reader may change it; from what the access rule read of them
-  // when given.
-  async function openFor(principal: Principal, threadId: string, read?: Reader) {
-    if (read) return { ownerId: await ownerOf(read.thread.id), canEdit: read.can("post") };
-    const thread = await props(principal, threadId, "read");
-    const ownerId = await ownerOf(thread.id);
-    let canEdit = true;
-    try {
-      await props(principal, thread.id, "post");
-    } catch {
-      canEdit = false;
-    }
-    return { ownerId, canEdit };
-  }
-
   async function props(
     principal: Principal,
     threadId: string,
@@ -856,7 +923,9 @@ export function createTasks(options: TasksOptions) {
   }
 
   // The person as one whose words steer agents, with their handle.
-  async function person(principal: Principal): Promise<Influencer & { handle?: string }> {
+  async function person(
+    principal: Pick<Principal, "userId">,
+  ): Promise<Influencer & { handle?: string }> {
     const found = await tasks.person(principal.userId);
     return {
       userId: principal.userId,
@@ -960,14 +1029,12 @@ export function createTasks(options: TasksOptions) {
       archived = false,
       read?: Reader,
     ): Promise<TaskList> {
-      const { ownerId, canEdit } = await openFor(principal, threadId, read);
-      const list = await listOf(ownerId, canEdit, ownerId !== threadId, archived);
-      if (!canEdit || list.assignees.length === 0) return list;
-      // The reader may post, so a task may be given to them whether or not they have written yet.
-      const { userId, name } = await person(principal);
-      if (list.assignees.some((one) => one.kind === "person" && one.userId === userId)) return list;
-      return { ...list, assignees: [...list.assignees, { kind: "person", userId, name }] };
+      return listIn(read ?? (await options.access.require(principal, threadId, "read")), {
+        archived,
+      });
     },
+
+    listIn,
 
     async add(principal: Principal, threadId: string, title: string) {
       const thread = await props(principal, threadId, "post");

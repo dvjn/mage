@@ -97,7 +97,7 @@ export interface ThreadViewsOptions {
   // The subagents threads' agents start, when given.
   subagents?: Pick<Subagents, "find" | "summaryOf">;
   // The thread's task list, when given.
-  tasks?: Pick<Tasks, "listFor" | "ownerOf">;
+  tasks?: Pick<Tasks, "listIn" | "ownerOf">;
   // What the thread's running calls have printed so far, when kept.
   live?: Pick<Live, "inThread" | "tail">;
   // Whether files can be attached to posts at all.
@@ -1181,7 +1181,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
         const read = given ?? (await readerNow());
         if (!read) return end();
         try {
-          const list = await tasks.listFor(principal, id, false, read);
+          const list = await tasks.listIn(read);
           const text = JSON.stringify(list);
           if (text === toldTasks) return;
           toldTasks = text;
