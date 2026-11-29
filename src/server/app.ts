@@ -8,8 +8,8 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { requestId, type RequestIdVariables } from "hono/request-id";
 
-import { artifactRoutes } from "@/server/artifacts/routes.ts";
-import type { Artifacts } from "@/server/artifacts/service.ts";
+import { artifactRoutes } from "@/server/views/artifacts/routes.ts";
+import type { Artifacts } from "@/server/views/artifacts/index.ts";
 import { toolRoutes } from "@/server/policy/rules/routes.ts";
 import { taskRoutes } from "@/server/runtime/tasks/routes.ts";
 import type { Tasks } from "@/server/runtime/tasks/index.ts";

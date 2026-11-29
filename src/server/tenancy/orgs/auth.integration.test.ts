@@ -16,7 +16,7 @@ import type { Connections } from "@/server/capabilities/models/connections.ts";
 import type { Models } from "@/server/capabilities/models/service.ts";
 import type { Memory } from "@/server/capabilities/memory/memory.ts";
 import type { Skills } from "@/server/capabilities/skills/service.ts";
-import type { Artifacts } from "@/server/artifacts/service.ts";
+import type { Artifacts } from "@/server/views/artifacts/service.ts";
 import type { Spaces } from "@/server/tenancy/spaces/service.ts";
 import type { Threads } from "@/server/admission/threads/index.ts";
 import type { SignInOptions } from "@/shared/sign-in.ts";

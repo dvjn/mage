@@ -16,7 +16,7 @@ export * from "@/server/runtime/calls/schema.ts";
 export * from "@/server/journal/thread/schema.ts";
 export * from "@/server/views/schema.ts";
 export * from "@/server/tenancy/guests/schema.ts";
-export * from "@/server/artifacts/schema.ts";
+export * from "@/server/views/artifacts/schema.ts";
 export * from "@/server/admission/schedules/schema.ts";
 export * from "@/server/admission/webhooks/schema.ts";
 export * from "@/server/capabilities/memory/schema.ts";

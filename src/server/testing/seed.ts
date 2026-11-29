@@ -15,8 +15,7 @@ import { space, spaceMember } from "@/server/tenancy/spaces/schema.ts";
 import type { SpaceRole } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { NewEvent, ThreadStore } from "@/server/journal/thread/index.ts";
-import type { ThreadReadStore } from "@/server/views/read-store.ts";
-import type { ThreadFollowStore } from "@/server/views/follow-store.ts";
+import type { ThreadReadStore, ThreadFollowStore } from "@/server/views/index.ts";
 import {
   type ActorSummary,
   type AnyThreadEvent,

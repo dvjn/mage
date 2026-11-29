@@ -5,8 +5,7 @@ import type { Server } from "node:http";
 
 import { serve } from "@hono/node-server";
 
-import { loadChromiumPreviewer } from "@/server/artifacts/preview.ts";
-import { CONTENT_PREFIX } from "@/server/artifacts/service.ts";
+import { loadChromiumPreviewer, CONTENT_PREFIX } from "@/server/views/artifacts/index.ts";
 import type { ComposeDeps, Systems } from "@/server/compose.ts";
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { loadConfig } from "@/server/platform/kernel/config.ts";

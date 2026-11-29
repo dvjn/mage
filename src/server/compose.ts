@@ -5,9 +5,11 @@
 import type { Hono } from "hono";
 import { ulid } from "ulid";
 
-import type { ArtifactPreviewer } from "@/server/artifacts/preview.ts";
-import { createArtifacts } from "@/server/artifacts/service.ts";
-import { createArtifactStore } from "@/server/artifacts/store.ts";
+import {
+  createArtifacts,
+  createArtifactStore,
+  type ArtifactPreviewer,
+} from "@/server/views/artifacts/index.ts";
 import {
   createLive,
   createLiveStore,
@@ -146,17 +148,19 @@ import {
   type ThreadAsk,
 } from "@/server/admission/threads/index.ts";
 import { createThreadStore, createTitles, type Thread } from "@/server/journal/thread/index.ts";
-import { createActivity } from "@/server/views/activity.ts";
-import { createLists } from "@/server/views/lists.ts";
-import { createNeeds } from "@/server/views/needs.ts";
-import { createThreadReadStore } from "@/server/views/read-store.ts";
-import { createThreadFollowStore } from "@/server/views/follow-store.ts";
-import { createFollows } from "@/server/views/follows.ts";
-import { createSpaceLevelStore } from "@/server/views/level-store.ts";
-import { createLevels } from "@/server/views/levels.ts";
-import { createReads } from "@/server/views/reads.ts";
+import {
+  createActivity,
+  createLists,
+  createNeeds,
+  createThreadReadStore,
+  createThreadFollowStore,
+  createFollows,
+  createSpaceLevelStore,
+  createLevels,
+  createReads,
+  createThreadViews,
+} from "@/server/views/index.ts";
 import type { Views } from "@/server/views/routes.ts";
-import { createThreadViews } from "@/server/views/thread.ts";
 import { createTranscripts } from "@/server/journal/transcripts/index.ts";
 import type { HostId } from "@/shared/hosts.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";

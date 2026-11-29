@@ -18,7 +18,7 @@ import type { Identity } from "@/server/platform/identity.ts";
 import type { Orgs } from "@/server/tenancy/orgs/service.ts";
 import type { Memory } from "@/server/capabilities/memory/memory.ts";
 import type { Skills } from "@/server/capabilities/skills/service.ts";
-import type { Artifacts } from "@/server/artifacts/service.ts";
+import type { Artifacts } from "@/server/views/artifacts/service.ts";
 import type { Spaces } from "@/server/tenancy/spaces/service.ts";
 import type { Threads } from "@/server/admission/threads/index.ts";
 

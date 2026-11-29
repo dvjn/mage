@@ -10,7 +10,7 @@ import { rmSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, expect } from "vite-plus/test";
 
-import type { ArtifactPreviewer } from "@/server/artifacts/preview.ts";
+import type { ArtifactPreviewer } from "@/server/views/artifacts/index.ts";
 import type { EnvironmentAdapter } from "@/server/capabilities/environments/index.ts";
 import type { Bytes, ObjectStorage } from "@/server/capabilities/files/index.ts";
 import type { RunWorkerOptions } from "@/server/runtime/execution/index.ts";

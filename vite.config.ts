@@ -26,7 +26,7 @@ const routesOfAnother = {
 const outOfFolder = { regex: "^\\.\\./", message: "Import another folder's code by its @/ path." };
 // What readers are shown is read by routes alone, which the app and the entry point mount.
 const readModels = {
-  group: ["@/server/views/**", "!@/server/views/schema.ts"],
+  group: ["@/server/views/**", "!@/server/views/**/schema.ts"],
   message: "Only the app, the entry point and routes read views.",
 };
 const webCode = { regex: "^@/web/", message: "Only the web client imports web code." };
