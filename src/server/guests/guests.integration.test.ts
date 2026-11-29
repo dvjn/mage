@@ -224,6 +224,8 @@ describe("thread access", () => {
       .insert(schema.threadGuest)
       .values(many.map((user) => ({ threadId: t.thread.id, userId: user.id })));
     const feed = await openFeed(t.app, t.hedy.cookie);
+    // It listens once it has beaten; a thread deleted before then is one it never knew.
+    while ((await feed.next()).comment !== "heartbeat");
     expect((await t.api("DELETE", `/threads/${t.thread.id}`, t.ada.cookie)).status).toBe(200);
     for (;;) {
       const { event, data } = await feed.nextChange();
