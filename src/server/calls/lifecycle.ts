@@ -3,7 +3,7 @@
 
 import { type Span, SpanStatusCode } from "@opentelemetry/api";
 
-import type { Files } from "@/server/files/service.ts";
+import type { Files } from "@/server/capabilities/files/index.ts";
 import { contentRecorded, tracer } from "@/server/platform/kernel/tracing.ts";
 import type { Space } from "@/server/tenancy/spaces/index.ts";
 import type { Thread, Word } from "@/server/journal/thread/index.ts";
@@ -16,7 +16,7 @@ import type {
   ToolOutput,
   Tools,
   Vouch,
-} from "@/server/tools/registry.ts";
+} from "@/server/capabilities/tools/index.ts";
 import type { FilePart } from "@/shared/files.ts";
 import type { EventDataMap } from "@/shared/threads/events.ts";
 

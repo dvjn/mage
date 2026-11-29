@@ -12,8 +12,8 @@ import type { ModelPricing } from "../src/shared/model-pricing.ts";
 
 const SOURCE_REPO = "BerriAI/litellm";
 const SOURCE_FILE = "model_prices_and_context_window.json";
-const DATA = path.join(import.meta.dirname, "../src/server/models/data/models.json");
-const LICENSE = path.join(import.meta.dirname, "../src/server/models/data/LICENSE");
+const DATA = path.join(import.meta.dirname, "../src/server/capabilities/models/data/models.json");
+const LICENSE = path.join(import.meta.dirname, "../src/server/capabilities/models/data/LICENSE");
 
 // What Mage uses of a model.
 export interface ModelData {

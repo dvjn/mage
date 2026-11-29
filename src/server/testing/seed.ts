@@ -24,7 +24,7 @@ import {
 } from "@/shared/threads/events.ts";
 
 import type { Calls } from "@/server/calls/calls.ts";
-import type { EnvironmentStore } from "@/server/environments/store.ts";
+import type { EnvironmentStore } from "@/server/capabilities/environments/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 
 import { invariants } from "./invariants.ts";

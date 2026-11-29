@@ -7,7 +7,7 @@
 // so in the write that stores them.
 
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
-import type { Files } from "@/server/files/service.ts";
+import type { Files } from "@/server/capabilities/files/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space } from "@/server/tenancy/spaces/index.ts";

@@ -11,11 +11,11 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, expect } from "vite-plus/test";
 
 import type { ArtifactPreviewer } from "@/server/artifacts/preview.ts";
-import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
-import type { Bytes, ObjectStorage } from "@/server/files/storage.ts";
+import type { EnvironmentAdapter } from "@/server/capabilities/environments/index.ts";
+import type { Bytes, ObjectStorage } from "@/server/capabilities/files/index.ts";
 import type { RunWorkerOptions } from "@/server/execution/worker.ts";
 import type { AfterCommit } from "@/server/platform/sync/sync.ts";
-import type { Toolset } from "@/server/tools/registry.ts";
+import type { Toolset } from "@/server/capabilities/tools/index.ts";
 import { compose, type Systems } from "@/server/compose.ts";
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import type { RunTraces } from "@/server/platform/kernel/tracing.ts";

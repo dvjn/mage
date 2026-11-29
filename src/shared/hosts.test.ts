@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import data from "@/server/models/data/models.json" with { type: "json" };
+import data from "@/server/capabilities/models/data/models.json" with { type: "json" };
 import { connectionLabel } from "@/shared/connections.ts";
 import { HOST_IDS, hostOf, listOf, splitValues } from "@/shared/hosts.ts";
 import { MAKER_IDS, MAKERS } from "@/shared/makers.ts";

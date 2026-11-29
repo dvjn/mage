@@ -2,7 +2,7 @@
 // out cards, figures, tables, lists, bars, buttons and forms in a `ui` block in its reply. Clicks
 // in a layout only post messages, so it is always on and needs no tool policy.
 
-import type { Toolset } from "@/server/tools/registry.ts";
+import type { Toolset } from "@/server/capabilities/tools/index.ts";
 
 export const RICH_REPLIES_TOOLSET = "replies";
 

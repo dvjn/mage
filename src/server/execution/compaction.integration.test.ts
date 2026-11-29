@@ -10,7 +10,7 @@ import {
   transcriptOf,
 } from "@/shared/transcript.ts";
 
-import { ModelError } from "@/server/models/gateway.ts";
+import { ModelError } from "@/server/capabilities/models/gateway.ts";
 
 import {
   conversationText,
@@ -23,7 +23,7 @@ import {
   summaryAsk,
   summaryRequest,
 } from "./compaction.ts";
-import { summaryMessage } from "./context.ts";
+import { summaryMessage } from "@/server/capabilities/agent/context.ts";
 
 const ada = { kind: "user", userId: "ada", name: "Ada", former: false } as const;
 

@@ -7,7 +7,7 @@ import type * as z from "zod";
 
 import { ASK_TOOL, type AskInput, askInputSchema } from "@/shared/ask.ts";
 
-import type { ToolSpec } from "@/server/tools/registry.ts";
+import type { ToolSpec } from "@/server/capabilities/tools/index.ts";
 
 export const askTool: ToolSpec<AskInput> = {
   name: ASK_TOOL,

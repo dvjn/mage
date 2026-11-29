@@ -46,7 +46,7 @@ import {
   type Transcripts,
   wholeWhereRead,
 } from "@/server/journal/transcripts/index.ts";
-import type { Files } from "@/server/files/service.ts";
+import type { Files } from "@/server/capabilities/files/index.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
 import {
@@ -57,9 +57,10 @@ import {
   type ModelToolCall,
   type ModelUsage,
   type ThreadRequest,
-} from "@/server/models/gateway.ts";
+  type Models,
+  type OpenModel,
+} from "@/server/capabilities/models/index.ts";
 import type { AgentScope, ThreadAccess } from "@/server/access/access.ts";
-import type { Models, OpenModel } from "@/server/models/service.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
@@ -86,22 +87,21 @@ import {
   instructionsFor,
   NO_GUIDANCE,
   noticesMessage,
-} from "./context.ts";
-import { deferredByServer, foundIn } from "@/server/tools/search.ts";
-import type {
-  AnyToolSpec,
-  DeferredTool,
-  ModelNames,
-  ProducedFile,
-  SpaceTools,
-  ToolNames,
-  Tools,
-} from "@/server/tools/registry.ts";
+} from "@/server/capabilities/agent/index.ts";
 import {
+  deferredByServer,
+  foundIn,
+  type AnyToolSpec,
+  type DeferredTool,
+  type ModelNames,
+  type ProducedFile,
+  type SpaceTools,
+  type ToolNames,
+  type Tools,
   type AgentCapabilities,
   type AgentTools,
   agentCapabilities,
-} from "@/server/tools/scope.ts";
+} from "@/server/capabilities/tools/index.ts";
 
 export type RunStatus = "queued" | "running" | "waiting" | "completed" | "failed" | "cancelled";
 

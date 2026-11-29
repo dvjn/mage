@@ -32,7 +32,7 @@ import {
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Sync } from "@/server/platform/sync/sync.ts";
-import type { ModelMessage } from "@/server/models/gateway.ts";
+import type { ModelMessage } from "@/server/capabilities/models/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import {
@@ -58,7 +58,11 @@ import { LIST_MODELS } from "@/shared/models.ts";
 import type { QueuedInput } from "@/server/queue/queue.ts";
 import type { AgentRow, NoticeRow, ToolRow, TranscriptRow } from "@/shared/transcript.ts";
 
-import { contextOf, framingMessage, type ToolsetGuidance } from "@/server/execution/context.ts";
+import {
+  contextOf,
+  framingMessage,
+  type ToolsetGuidance,
+} from "@/server/capabilities/agent/index.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "./watches.ts";
@@ -69,7 +73,7 @@ import type {
   ToolContext,
   Toolset,
   ToolSpec,
-} from "@/server/tools/registry.ts";
+} from "@/server/capabilities/tools/index.ts";
 import { AGENT_NAME, influenceIn } from "@/server/calls/influence.ts";
 import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 

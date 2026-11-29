@@ -6,13 +6,13 @@
 
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ModelGateway } from "@/server/models/gateway.ts";
-import { createAnthropicKeyGateway } from "@/server/models/hosts/anthropic-api.ts";
-import { createBedrockGateway } from "@/server/models/hosts/amazon-bedrock.ts";
-import { createOpenAIKeyGateway } from "@/server/models/hosts/openai-api.ts";
+import type { ModelGateway } from "@/server/capabilities/models/gateway.ts";
+import { createAnthropicKeyGateway } from "@/server/capabilities/models/hosts/anthropic-api.ts";
+import { createBedrockGateway } from "@/server/capabilities/models/hosts/amazon-bedrock.ts";
+import { createOpenAIKeyGateway } from "@/server/capabilities/models/hosts/openai-api.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";
 
-import { contextOf } from "./context.ts";
+import { contextOf } from "@/server/capabilities/agent/context.ts";
 
 const ada = { kind: "user", userId: "u1", name: "Ada Lovelace" } as const;
 

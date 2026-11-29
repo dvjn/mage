@@ -6,9 +6,9 @@
 import { findAsync } from "@/server/platform/kernel/async.ts";
 import type { Reader as AccessReader, ThreadAccess } from "@/server/access/access.ts";
 import type { Execution } from "@/server/execution/execution.ts";
-import type { Tools } from "@/server/tools/registry.ts";
+import type { Tools } from "@/server/capabilities/tools/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Models } from "@/server/models/service.ts";
+import type { Models } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { PostListener } from "@/server/queue/posts.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";

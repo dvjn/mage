@@ -5,7 +5,7 @@ import { ulid } from "ulid";
 import { FIRST_SPACE_NAME, spaceNameFor } from "@/shared/spaces.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
-import { environmentHost, threadWorkspace } from "@/server/environments/schema.ts";
+import { environmentHost, threadWorkspace } from "@/server/capabilities/environments/schema.ts";
 import { organization, scimGroup, user } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 

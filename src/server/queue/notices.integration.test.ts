@@ -4,7 +4,7 @@ import { agentThread } from "@/server/testing/agent-thread.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 
-import { NOTICES_HEADING } from "@/server/execution/context.ts";
+import { NOTICES_HEADING } from "@/server/capabilities/agent/context.ts";
 
 import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 

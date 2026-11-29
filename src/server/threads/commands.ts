@@ -5,10 +5,9 @@
 // reads what it meant then. Beside them, Mage's own: compacting the thread and asking aside.
 
 import type { ThreadAccess } from "@/server/access/access.ts";
-import type { McpServers } from "@/server/mcp/service.ts";
-import { promptHint } from "@/server/mcp/prompts.ts";
+import { type McpServers, promptHint } from "@/server/capabilities/mcp/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Skill, Skills } from "@/server/skills/service.ts";
+import type { Skill, Skills } from "@/server/capabilities/skills/index.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import {
   BTW,

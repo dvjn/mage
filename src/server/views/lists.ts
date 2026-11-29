@@ -14,7 +14,7 @@ import type { GuestStore, GuestThread } from "@/server/tenancy/guests/index.ts";
 
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";
-import type { Models, OrgModels } from "@/server/models/service.ts";
+import type { Models, OrgModels } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadAccess } from "@/server/access/access.ts";

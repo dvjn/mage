@@ -9,8 +9,8 @@ import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { PNG } from "@/server/testing/files.ts";
 import { queries } from "@/server/testing/tracing.ts";
-import type { ModelMessage } from "@/server/models/gateway.ts";
-import type { ToolSpec } from "@/server/tools/registry.ts";
+import type { ModelMessage } from "@/server/capabilities/models/gateway.ts";
+import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 

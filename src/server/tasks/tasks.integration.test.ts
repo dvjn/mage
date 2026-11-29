@@ -8,7 +8,7 @@ import { eventSummary } from "@/server/journal/log/index.ts";
 import type { TaskList } from "@/shared/tasks.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 
-import { NOTICES_HEADING } from "@/server/execution/context.ts";
+import { NOTICES_HEADING } from "@/server/capabilities/agent/context.ts";
 
 async function taskThread() {
   const workspace = await agentThread();

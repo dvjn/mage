@@ -4,7 +4,7 @@ import { ulid } from "ulid";
 
 import * as schema from "@/server/schema.ts";
 
-import type { AnyToolSpec, ToolContext } from "@/server/tools/registry.ts";
+import type { AnyToolSpec, ToolContext } from "@/server/capabilities/tools/registry.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import { openTestDatabase, type TestDatabase } from "@/server/testing/database.ts";
 import { ARTIFACT_ORIGIN, setup } from "@/server/testing/workspace.ts";

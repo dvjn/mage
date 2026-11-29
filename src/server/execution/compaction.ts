@@ -19,8 +19,8 @@ import {
   type ModelRequest,
   type ModelUsage,
   type ThreadRequest,
-} from "@/server/models/gateway.ts";
-import type { OpenModel } from "@/server/models/service.ts";
+  type OpenModel,
+} from "@/server/capabilities/models/index.ts";
 import { addUsage } from "@/shared/usage.ts";
 import type { Actor, NewEvent } from "@/server/journal/thread/index.ts";
 import { valueForAgent } from "@/shared/mcp.ts";
@@ -34,7 +34,7 @@ import {
 
 import { keptFrom, latestCompaction, tokensOf } from "@/server/journal/transcripts/index.ts";
 
-import { movedOutput, noticeLine } from "./context.ts";
+import { movedOutput, noticeLine } from "@/server/capabilities/agent/index.ts";
 import { personLabel } from "@/shared/people.ts";
 
 // The tool the agent compacts the thread with.

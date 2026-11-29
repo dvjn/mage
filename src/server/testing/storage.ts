@@ -1,6 +1,6 @@
 // Object storage kept in the process, for the tests of what keeps files.
 
-import type { Bytes, ObjectStorage } from "@/server/files/storage.ts";
+import type { Bytes, ObjectStorage } from "@/server/capabilities/files/index.ts";
 
 export function memoryStorage(): ObjectStorage & { objects: Map<string, Bytes> } {
   const objects = new Map<string, Bytes>();

@@ -6,13 +6,13 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import type { ToolSpec } from "@/server/tools/registry.ts";
+import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { expireLeases } from "@/server/testing/database.ts";
 import { deadlockOnce, setup } from "@/server/testing/workspace.ts";
 import { influenceIn, influenceOf } from "@/server/calls/influence.ts";
 import { latestAuthor } from "@/server/tools/authority.ts";
-import { lastWriter } from "@/server/tools/registry.ts";
+import { lastWriter } from "@/server/capabilities/tools/registry.ts";
 import { EDITORS } from "@/shared/tools.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 

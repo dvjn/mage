@@ -9,7 +9,7 @@ import {
   type HostTarget,
   type ScriptResult,
   type WorkspaceAt,
-} from "@/server/environments/adapter.ts";
+} from "@/server/capabilities/environments/index.ts";
 
 export const HOST_KEY = "ssh-ed25519 AAAAhost";
 

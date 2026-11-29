@@ -10,12 +10,15 @@ import { inArray } from "drizzle-orm";
 import type { Systems } from "@/server/compose.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
-import type { Catalog, CatalogModel } from "@/server/models/catalog.ts";
-import { createModelChoiceStore } from "@/server/models/choice-store.ts";
-import { createConnectionStore } from "@/server/models/connection-store.ts";
-import { createCredentialStore } from "@/server/models/credential-store.ts";
-import type { ModelGateway } from "@/server/models/gateway.ts";
-import type { Models } from "@/server/models/service.ts";
+import {
+  type Catalog,
+  type CatalogModel,
+  createModelChoiceStore,
+  createConnectionStore,
+  createCredentialStore,
+  type ModelGateway,
+  type Models,
+} from "@/server/capabilities/models/index.ts";
 import { orgSetting } from "@/server/tenancy/orgs/schema.ts";
 import * as schema from "@/server/schema.ts";
 import { HOST_IDS, type HostId } from "@/shared/hosts.ts";

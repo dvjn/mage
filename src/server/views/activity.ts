@@ -5,7 +5,7 @@
 
 import type { Subagents } from "@/server/subagents/subagents.ts";
 import { influenceIn } from "@/server/calls/influence.ts";
-import type { Tools } from "@/server/tools/registry.ts";
+import type { Tools } from "@/server/capabilities/tools/index.ts";
 
 import type { ThreadScope } from "@/server/access/access.ts";
 import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";

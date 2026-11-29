@@ -10,7 +10,7 @@ import * as z from "zod";
 
 import type { LiveReporter } from "@/server/calls/live.ts";
 import * as schema from "@/server/schema.ts";
-import type { ToolSpec } from "@/server/tools/registry.ts";
+import type { ToolSpec } from "@/server/capabilities/tools/index.ts";
 import type { ActivityItem } from "@/shared/jobs.ts";
 import { STREAMS } from "@/shared/streams.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";

@@ -13,7 +13,7 @@ import type { ThreadAccess } from "@/server/access/access.ts";
 import type { Calls } from "@/server/calls/calls.ts";
 
 import type { ToolPolicies } from "./policies.ts";
-import type { ToolDecisions } from "./registry.ts";
+import type { ToolDecisions } from "@/server/capabilities/tools/index.ts";
 
 const toolDecision = jsonBody(toolDecisionSchema, "allow is required; scope is once or for_now");
 

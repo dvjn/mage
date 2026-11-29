@@ -18,7 +18,7 @@ import { jwtVerify, SignJWT } from "jose";
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Toolset, ToolSpec, ToolContext } from "@/server/tools/registry.ts";
+import type { Toolset, ToolSpec, ToolContext } from "@/server/capabilities/tools/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";

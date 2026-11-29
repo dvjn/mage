@@ -12,8 +12,8 @@ import { agentThread } from "@/server/testing/agent-thread.ts";
 import { uploaded } from "@/server/testing/files.ts";
 import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/testing/busy-thread.ts";
 import { finishedSpans, grouped, queries, type Statement } from "@/server/testing/tracing.ts";
-import { createMemoryStore } from "@/server/memory/store.ts";
-import type { ToolSpec } from "@/server/tools/registry.ts";
+import { createMemoryStore } from "@/server/capabilities/memory/store.ts";
+import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 import { SAVE_MEMORY, SEARCH_MEMORY } from "@/shared/memory.ts";
 import { EDITORS } from "@/shared/tools.ts";
 

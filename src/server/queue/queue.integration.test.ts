@@ -4,7 +4,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { NOTICES_HEADING } from "@/server/execution/context.ts";
+import { NOTICES_HEADING } from "@/server/capabilities/agent/context.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import type { NoticeKind } from "@/shared/threads/events.ts";

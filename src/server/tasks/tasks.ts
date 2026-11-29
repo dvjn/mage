@@ -46,7 +46,7 @@ import type { Queue } from "@/server/queue/queue.ts";
 import { WATCH_LIMIT, type Watch, type WatchStore } from "@/server/subagents/watches.ts";
 import { influenceIn } from "@/server/calls/influence.ts";
 import type { SubagentRecord, Subagents } from "@/server/subagents/subagents.ts";
-import type { Toolset, ToolSpec } from "@/server/tools/registry.ts";
+import type { Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
 import { filterAsync } from "@/server/platform/kernel/async.ts";
 
 export interface TaskRecord {

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ModelError } from "@/server/models/gateway.ts";
+import { ModelError } from "@/server/capabilities/models/gateway.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 import { threadDetailSchema } from "@/shared/threads/detail.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";

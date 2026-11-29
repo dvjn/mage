@@ -8,12 +8,12 @@ import { summarise } from "@/server/execution/compaction.ts";
 import type { RunReads } from "@/server/execution/execution.ts";
 import { silentChange } from "@/server/journal/notices/index.ts";
 import type { Posts } from "@/server/queue/posts.ts";
-import type { Files } from "@/server/files/service.ts";
+import type { Files } from "@/server/capabilities/files/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { Models } from "@/server/models/service.ts";
+import type { Models } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadAccess, ThreadAction } from "@/server/access/access.ts";

@@ -33,8 +33,6 @@ import {
   type Toolset,
   type ToolSpec,
   type Vouch,
-} from "@/server/tools/registry.ts";
-import {
   closest,
   functionNames,
   listedSignature,
@@ -43,8 +41,8 @@ import {
   signaturesText,
   takesNull,
   type ToolSchemas,
-} from "@/server/tools/signatures.ts";
-import { learnedScript, RUN_SCRIPT } from "@/server/skills/scripts.ts";
+} from "@/server/capabilities/tools/index.ts";
+import { learnedScript, RUN_SCRIPT } from "@/server/capabilities/skills/index.ts";
 import { CHECK_JOB, START_JOB } from "@/shared/jobs.ts";
 import type { FilePart } from "@/shared/files.ts";
 import { valueForAgent } from "@/shared/mcp.ts";

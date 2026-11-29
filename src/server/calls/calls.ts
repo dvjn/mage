@@ -16,24 +16,28 @@ import * as z from "zod";
 
 import type { Reader } from "@/server/access/access.ts";
 import type { Live } from "@/server/calls/live.ts";
-import type {
-  AnyToolSpec,
-  CallPresentation,
-  DeferredTool,
-  ModelNames,
-  SpaceTools,
-  ToolContext,
-  ToolNames,
-  ToolOutput,
-  Tools,
-  People,
-  Vouch,
-} from "@/server/tools/registry.ts";
-import { type CallStates, lastWriter, offIn } from "@/server/tools/registry.ts";
+import {
+  type AnyToolSpec,
+  type CallPresentation,
+  type DeferredTool,
+  type ModelNames,
+  type SpaceTools,
+  type ToolContext,
+  type ToolNames,
+  type ToolOutput,
+  type Tools,
+  type People,
+  type Vouch,
+  type CallStates,
+  lastWriter,
+  offIn,
+  type AgentCapabilities,
+  notOnYet,
+} from "@/server/capabilities/tools/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Files } from "@/server/files/service.ts";
+import type { Files } from "@/server/capabilities/files/index.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { ModelToolCall } from "@/server/models/gateway.ts";
+import type { ModelToolCall } from "@/server/capabilities/models/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import { LeaseLost } from "@/server/platform/sync/lease.ts";
@@ -44,8 +48,6 @@ import type { NewEvent, Thread, ThreadStore, Word } from "@/server/journal/threa
 import { influenceOf } from "./influence.ts";
 import { type AskAnswers, askInputSchema, answersProblem } from "@/shared/ask.ts";
 import type { EventDataMap, ToolRisk, ToolScope } from "@/shared/threads/events.ts";
-import type { AgentCapabilities } from "@/server/tools/scope.ts";
-import { notOnYet } from "@/server/tools/search.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
 

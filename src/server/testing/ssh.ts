@@ -2,9 +2,12 @@
 // workspaces the tests made there. The key is a test fixture: the container authorizes it for its
 // users, and it opens nothing else.
 
-import type { HostTarget, WorkspaceAt } from "@/server/environments/adapter.ts";
-import { workspacePath } from "@/server/environments/command.ts";
-import { createSshAdapter } from "@/server/environments/ssh.ts";
+import {
+  type HostTarget,
+  type WorkspaceAt,
+  workspacePath,
+  createSshAdapter,
+} from "@/server/capabilities/environments/index.ts";
 import { DEFAULT_WORKSPACE_FOLDER } from "@/shared/environments.ts";
 
 export const TEST_SSH_PUBLIC_KEY =

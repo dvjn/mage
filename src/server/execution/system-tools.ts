@@ -9,7 +9,7 @@
 import * as z from "zod";
 
 import type { GuestStore } from "@/server/tenancy/guests/index.ts";
-import type { Models, OpenModel } from "@/server/models/service.ts";
+import type { Models, OpenModel } from "@/server/capabilities/models/index.ts";
 import type { SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import { type Transcripts, wholeWhereRead } from "@/server/journal/transcripts/index.ts";
@@ -19,7 +19,7 @@ import { LIST_MODELS, SET_MODEL } from "@/shared/models.ts";
 
 import { askTool } from "@/server/calls/ask.ts";
 import { COMPACT_TOOL, compact as compactThread } from "@/server/execution/compaction.ts";
-import type { Toolset, ToolSpec } from "@/server/tools/registry.ts";
+import type { Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
 import { personLabel } from "@/shared/people.ts";
 import { parseModelRef } from "@/shared/model-ref.ts";
 

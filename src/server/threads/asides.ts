@@ -17,8 +17,8 @@ import {
   modelPart,
   type ModelRequest,
   type ThreadRequest,
-} from "@/server/models/gateway.ts";
-import type { OpenModel } from "@/server/models/service.ts";
+  type OpenModel,
+} from "@/server/capabilities/models/index.ts";
 import { personLabel } from "@/shared/people.ts";
 import type { Aside } from "@/shared/threads/history.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";

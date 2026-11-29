@@ -12,9 +12,9 @@ import {
   offIn,
   type SpaceTools,
   type Tools,
-} from "@/server/tools/registry.ts";
-import type { AgentTools } from "@/server/tools/scope.ts";
-import { notOnYet } from "@/server/tools/search.ts";
+  type AgentTools,
+  notOnYet,
+} from "@/server/capabilities/tools/index.ts";
 import { wireToolName } from "@/shared/tools.ts";
 
 // A call the tools refuse, with what the model is told and why: no tool by the name may be called,

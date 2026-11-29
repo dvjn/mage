@@ -6,8 +6,8 @@ import type {
   ModelMessage,
   ModelRequest,
   ModelUsage,
-} from "@/server/models/gateway.ts";
-import type { OpenModel } from "@/server/models/service.ts";
+  OpenModel,
+} from "@/server/capabilities/models/index.ts";
 
 const END = Symbol("end");
 

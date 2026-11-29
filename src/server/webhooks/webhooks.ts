@@ -11,7 +11,7 @@ import { ulid } from "ulid";
 import * as z from "zod";
 
 import type { Reader } from "@/server/access/access.ts";
-import type { CallPresentation, Toolset, ToolSpec } from "@/server/tools/registry.ts";
+import type { CallPresentation, Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";

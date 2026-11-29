@@ -31,22 +31,30 @@ import { createAgentViews } from "@/server/execution/agent-view.ts";
 import { createSystemTools } from "@/server/execution/system-tools.ts";
 import { createToolPolicies } from "@/server/tools/policies.ts";
 import { createToolPolicyStore } from "@/server/tools/policy-store.ts";
-import { createMcpTools, createToolSearch } from "@/server/tools/search.ts";
-import { createToolSettingStore } from "@/server/tools/setting-store.ts";
-import { createThreadToolStore } from "@/server/tools/thread-tool-store.ts";
 import {
+  createMcpTools,
+  createToolSearch,
+  createToolSettingStore,
+  createThreadToolStore,
   createToolDecisions,
   createTools,
   type Toolset,
   type UseTest,
-} from "@/server/tools/registry.ts";
+  createCapabilities,
+} from "@/server/capabilities/tools/index.ts";
 import { type Db, pingDatabase } from "@/server/platform/db/db.ts";
-import { createFiles, fileBytes } from "@/server/files/service.ts";
-import { createS3Storage, type ObjectStorage } from "@/server/files/storage.ts";
-import { createFileStore } from "@/server/files/store.ts";
+import {
+  createFiles,
+  fileBytes,
+  createS3Storage,
+  type ObjectStorage,
+  createFileStore,
+} from "@/server/capabilities/files/index.ts";
 import { createGuests, createGuestStore } from "@/server/tenancy/guests/index.ts";
-import { createInstructions } from "@/server/instructions/service.ts";
-import { createInstructionStore } from "@/server/instructions/store.ts";
+import {
+  createInstructions,
+  createInstructionStore,
+} from "@/server/capabilities/instructions/index.ts";
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import type { Config } from "@/server/platform/kernel/config.ts";
 import { createHooks } from "@/server/platform/kernel/hooks.ts";
@@ -54,35 +62,41 @@ import { type AfterCommit, createSync, type Listen } from "@/server/platform/syn
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { TraceRelay } from "@/server/platform/kernel/trace-relay.ts";
 import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
-import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
-import { createEnvironments } from "@/server/environments/service.ts";
-import { createSshAdapter, generateKeypair } from "@/server/environments/ssh.ts";
-import { createEnvironmentStore, type EnvironmentStore } from "@/server/environments/store.ts";
-import { createMcpClient, mcpOAuthClientAt } from "@/server/mcp/client.ts";
-import { createMcpServers } from "@/server/mcp/service.ts";
-import { createMcpCredentialStore, createMcpServerStore } from "@/server/mcp/store.ts";
-import { createModelChoiceStore } from "@/server/models/choice-store.ts";
-import { createConnectionStore } from "@/server/models/connection-store.ts";
-import type { Catalog } from "@/server/models/catalog.ts";
-import { createConnections } from "@/server/models/connections.ts";
-import { createCredentialStore } from "@/server/models/credential-store.ts";
-import type { ModelGateway } from "@/server/models/gateway.ts";
-import { createHostAdapters } from "@/server/models/hosts.ts";
 import {
+  type EnvironmentAdapter,
+  createEnvironments,
+  createSshAdapter,
+  generateKeypair,
+  createEnvironmentStore,
+  type EnvironmentStore,
+} from "@/server/capabilities/environments/index.ts";
+import {
+  createMcpClient,
+  mcpOAuthClientAt,
+  createMcpServers,
+  createMcpCredentialStore,
+  createMcpServerStore,
+} from "@/server/capabilities/mcp/index.ts";
+import {
+  createModelChoiceStore,
+  createConnectionStore,
+  type Catalog,
+  createConnections,
+  createCredentialStore,
+  type ModelGateway,
+  createHostAdapters,
   createFakeCatalogs,
   createFakeGateway,
   ECHO_WINDOW,
   FAKE_MODEL_REF,
-} from "@/server/models/hosts/fake-gateway.ts";
-import { createClaudeOAuth } from "@/server/models/hosts/anthropic-claude.ts";
-import { createCodexOAuth } from "@/server/models/hosts/openai-codex.ts";
-import { withFiles } from "@/server/models/attachments.ts";
-import {
+  createClaudeOAuth,
+  createCodexOAuth,
+  withFiles,
   createModels,
   type Models,
   type OpenModel,
   replyTakesImages,
-} from "@/server/models/service.ts";
+} from "@/server/capabilities/models/index.ts";
 import {
   createAuth,
   createIdentity,
@@ -93,10 +107,12 @@ import {
   createOrgs,
   createOrgSettingStore,
 } from "@/server/tenancy/orgs/index.ts";
-import { createGitReader } from "@/server/skills/git.ts";
-import { createSkills } from "@/server/skills/service.ts";
-import { createSkillStore } from "@/server/skills/store.ts";
-import { createZipReader } from "@/server/skills/zip.ts";
+import {
+  createGitReader,
+  createSkills,
+  createSkillStore,
+  createZipReader,
+} from "@/server/capabilities/skills/index.ts";
 import {
   agentNameFrom,
   agentNameIn,
@@ -104,7 +120,6 @@ import {
   createSpaceStore,
 } from "@/server/tenancy/spaces/index.ts";
 import { createAccess } from "@/server/access/access.ts";
-import { createCapabilities } from "@/server/tools/scope.ts";
 import { createDeltaStore, createThreadLog, type ThreadLog } from "@/server/journal/log/index.ts";
 import { createAsideStore, createAsides, type ThreadAsk } from "@/server/threads/asides.ts";
 import { createBranches } from "@/server/threads/branches.ts";
@@ -132,8 +147,7 @@ import { createSchedules } from "@/server/schedules/schedules.ts";
 import { createScheduleStore } from "@/server/schedules/store.ts";
 import { createWebhookStore } from "@/server/webhooks/store.ts";
 import { createWebhooks } from "@/server/webhooks/webhooks.ts";
-import { createMemory } from "@/server/memory/memory.ts";
-import { createMemoryStore } from "@/server/memory/store.ts";
+import { createMemory, createMemoryStore } from "@/server/capabilities/memory/index.ts";
 import { MEMORY_TOOLSET } from "@/shared/memory.ts";
 
 import { createApp } from "./app.ts";

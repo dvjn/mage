@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import type { ModelTool } from "@/server/models/gateway.ts";
-import type { DeferredTool, ModelNames } from "@/server/tools/registry.ts";
+import type { ModelTool } from "@/server/capabilities/models/index.ts";
+import type { DeferredTool, ModelNames } from "@/server/capabilities/tools/index.ts";
 
 import { agentView } from "./schema.ts";
 

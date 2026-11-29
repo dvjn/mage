@@ -10,9 +10,9 @@ import type { ThreadListItem } from "@/shared/threads/list.ts";
 import type { ShownRow } from "@/shared/threads/rows.ts";
 import { type ToolRow, transcriptOf } from "@/shared/transcript.ts";
 
-import { NOTICES_HEADING } from "@/server/execution/context.ts";
+import { NOTICES_HEADING } from "@/server/capabilities/agent/context.ts";
 import { LIVE_LIMIT, MESSAGE_LIMIT, RUNNING_LIMIT } from "./subagents.ts";
-import type { ToolSpec } from "@/server/tools/registry.ts";
+import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 import { influenceIn } from "@/server/calls/influence.ts";
 import * as z from "zod";
 

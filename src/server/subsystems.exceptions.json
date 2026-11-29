@@ -1,23 +1,24 @@
 {
   "upward": {
     "tenancy → capabilities": {
-      "tenancy/orgs/directory-store.ts": ["environments/schema.ts"],
-      "tenancy/spaces/store.ts": ["environments/schema.ts"]
+      "tenancy/orgs/directory-store.ts": ["capabilities/environments/schema.ts"],
+      "tenancy/spaces/store.ts": ["capabilities/environments/schema.ts"]
     },
     "tenancy → policy": {
       "tenancy/guests/service.ts": ["access/access.ts"]
     },
     "capabilities → policy": {
-      "files/service.ts": ["access/access.ts"],
-      "tools/registry.ts": ["access/access.ts", "tools/authority.ts"],
-      "tools/routes.ts": ["access/access.ts", "tools/policies.ts"],
-      "tools/scope.ts": ["access/access.ts", "tools/authority.ts"]
+      "capabilities/files/service.ts": ["access/access.ts"],
+      "capabilities/tools/registry.ts": ["access/access.ts", "tools/authority.ts"],
+      "capabilities/tools/scope.ts": ["access/access.ts", "tools/authority.ts"]
     },
     "capabilities → admission": {
-      "environments/service.ts": ["queue/queue.ts"]
+      "capabilities/environments/service.ts": ["queue/queue.ts"]
     },
     "capabilities → runtime": {
-      "tools/registry.ts": ["calls/live.ts"],
+      "capabilities/tools/registry.ts": ["calls/live.ts"]
+    },
+    "policy → runtime": {
       "tools/routes.ts": ["calls/calls.ts"]
     },
     "admission → runtime": {
@@ -29,12 +30,12 @@
   },
   "cycles": {
     "tenancy → capabilities": {
-      "tenancy/orgs/directory-store.ts": ["environments/schema.ts"],
-      "tenancy/spaces/store.ts": ["environments/schema.ts"]
+      "tenancy/orgs/directory-store.ts": ["capabilities/environments/schema.ts"],
+      "tenancy/spaces/store.ts": ["capabilities/environments/schema.ts"]
     },
     "capabilities → policy": {
-      "tools/registry.ts": ["tools/authority.ts"],
-      "tools/scope.ts": ["tools/authority.ts"]
+      "capabilities/tools/registry.ts": ["tools/authority.ts"],
+      "capabilities/tools/scope.ts": ["tools/authority.ts"]
     }
   }
 }

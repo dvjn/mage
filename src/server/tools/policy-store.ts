@@ -3,8 +3,12 @@ import { ulid } from "ulid";
 
 import type { Db } from "@/server/platform/db/db.ts";
 
-import type { ToolPolicyFields, ToolPolicyRecord, ToolPolicyStore } from "./registry.ts";
-import { toolPolicy, toolPolicyMember } from "./schema.ts";
+import type {
+  ToolPolicyFields,
+  ToolPolicyRecord,
+  ToolPolicyStore,
+} from "@/server/capabilities/tools/index.ts";
+import { toolPolicy, toolPolicyMember } from "@/server/capabilities/tools/schema.ts";
 
 export function createToolPolicyStore(db: Db): ToolPolicyStore {
   // The policies with whom they name.

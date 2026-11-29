@@ -21,7 +21,7 @@ import type {
   ToolPolicyStore,
   ToolSettingStore,
   Tools,
-} from "./registry.ts";
+} from "@/server/capabilities/tools/index.ts";
 
 export interface ToolPoliciesOptions {
   policies: ToolPolicyStore;

@@ -9,7 +9,7 @@
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Files } from "@/server/files/service.ts";
+import type { Files } from "@/server/capabilities/files/index.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
@@ -29,7 +29,7 @@ import type {
   Tools,
   Toolset,
   ToolSpec,
-} from "@/server/tools/registry.ts";
+} from "@/server/capabilities/tools/index.ts";
 import { valueForAgent } from "@/shared/mcp.ts";
 import { type ToolText, wireToolName } from "@/shared/tools.ts";
 import {

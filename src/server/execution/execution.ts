@@ -12,7 +12,7 @@ import type { Reader } from "@/server/access/access.ts";
 import type { Calls } from "@/server/calls/calls.ts";
 import type { Hooks } from "@/server/platform/kernel/hooks.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { ModelMessage } from "@/server/models/gateway.ts";
+import type { ModelMessage, Effort } from "@/server/capabilities/models/index.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
@@ -20,13 +20,12 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { AfterCommit } from "@/server/platform/sync/sync.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
-import type { AnyToolSpec, SpaceTools } from "@/server/tools/registry.ts";
-import type { Effort } from "@/server/models/gateway.ts";
+import type { AnyToolSpec, SpaceTools } from "@/server/capabilities/tools/index.ts";
 import { asksToCompact } from "@/shared/transcript.ts";
 
 import { anythingToCompact } from "./compaction.ts";
 
-import type { Guidance } from "./context.ts";
+import type { Guidance } from "@/server/capabilities/agent/index.ts";
 import {
   createRunWorker,
   type Run,
