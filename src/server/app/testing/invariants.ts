@@ -4,7 +4,7 @@
 
 import { sql } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 export interface Violation {
   rule: string;

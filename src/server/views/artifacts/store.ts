@@ -2,7 +2,7 @@
 
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 import { type SettingScope, scopedOn } from "@/server/tenancy/spaces/index.ts";
 import { space } from "@/server/tenancy/spaces/schema.ts";
 

@@ -29,9 +29,8 @@ import {
   type Transcripts,
   wholeWhereRead,
 } from "@/server/journal/transcripts/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { Sync } from "@/server/platform/sync/sync.ts";
+import { ServiceError, filterAsync, mapAsync } from "@/server/platform/kernel/index.ts";
+import type { Signals, Sync } from "@/server/platform/sync/index.ts";
 import type { ModelMessage } from "@/server/capabilities/models/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
@@ -74,7 +73,6 @@ import type {
   ToolSpec,
 } from "@/server/capabilities/tools/index.ts";
 import { AGENT_NAME, influenceIn } from "@/server/policy/influence/index.ts";
-import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 
 export interface SubagentRecord {
   threadId: string;

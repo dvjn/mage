@@ -1,6 +1,6 @@
 import { inArray } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import type { ModelChoice, ModelChoiceStore } from "./service.ts";
 import { connectionModel } from "./schema.ts";

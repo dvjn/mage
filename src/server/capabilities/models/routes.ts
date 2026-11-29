@@ -4,7 +4,7 @@ import { validator } from "hono/validator";
 
 import { type ApiEnv, signedIn, jsonBody } from "@/server/platform/http.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import {
   type AttemptSummary,
   type ConnectionSummary,

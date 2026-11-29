@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
 import { type ApiEnv, checkedBody, queryOf, signedIn } from "@/server/platform/http.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/index.ts";
 import {
   artifactCandidateQuerySchema,
   artifactListQuerySchema,

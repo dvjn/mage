@@ -5,8 +5,7 @@
 
 import type { SQL } from "drizzle-orm";
 
-import type { Sync, Transact } from "@/server/platform/sync/sync.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { Sync, Transact, Signals } from "@/server/platform/sync/index.ts";
 import type { ThreadEventSummary } from "@/shared/threads/events.ts";
 
 import type { NewEvent, StoredEvent, ThreadStore } from "@/server/journal/thread/types.ts";

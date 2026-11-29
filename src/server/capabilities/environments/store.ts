@@ -3,8 +3,8 @@
 
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
-import type { Cipher } from "@/server/platform/kernel/cipher.ts";
-import { type Db, errorCodeOf } from "@/server/platform/db/db.ts";
+import type { Cipher } from "@/server/platform/kernel/index.ts";
+import { errorCodeOf, type Db } from "@/server/platform/db/index.ts";
 import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 import type { SettingScope } from "@/server/tenancy/spaces/index.ts";

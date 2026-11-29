@@ -6,8 +6,8 @@ import { type AnyColumn, and, desc, eq, inArray, isNull, type SQL, sql } from "d
 
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
-import type { Db } from "@/server/platform/db/db.ts";
-import { type Lease, leasesOn } from "@/server/platform/sync/lease.ts";
+import type { Db } from "@/server/platform/db/index.ts";
+import { leasesOn, type Lease } from "@/server/platform/sync/index.ts";
 
 import { call, type CallStatus, callMachine, OPEN_CALL_STATES, scriptPause } from "./schema.ts";
 

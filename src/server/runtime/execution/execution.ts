@@ -10,14 +10,12 @@
 
 import type { Reader } from "@/server/policy/access/index.ts";
 import type { Calls } from "@/server/runtime/calls/calls.ts";
-import type { Hooks } from "@/server/platform/kernel/hooks.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError, type Hooks } from "@/server/platform/kernel/index.ts";
 import type { ModelMessage, Effort } from "@/server/capabilities/models/index.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Queue, QueuedInput } from "@/server/admission/queue/index.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { AfterCommit } from "@/server/platform/sync/sync.ts";
+import type { Signals, AfterCommit } from "@/server/platform/sync/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { AnyToolSpec, SpaceTools } from "@/server/capabilities/tools/index.ts";

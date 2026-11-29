@@ -3,7 +3,7 @@
 
 import { asc, eq, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import { threadTool } from "./schema.ts";
 

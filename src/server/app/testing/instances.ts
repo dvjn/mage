@@ -10,7 +10,7 @@ import { createServer, connect, type Server, type Socket } from "node:net";
 import { sql } from "drizzle-orm";
 import { afterEach, expect } from "vite-plus/test";
 
-import type { Listen } from "@/server/platform/sync/sync.ts";
+import type { Listen } from "@/server/platform/sync/index.ts";
 
 import { agentThread } from "./agent-thread.ts";
 import { openTestDatabase, type TestDatabase } from "./database.ts";

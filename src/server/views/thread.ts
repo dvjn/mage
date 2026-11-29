@@ -22,7 +22,7 @@ import {
   type Scope,
 } from "@/server/capabilities/tools/index.ts";
 
-import type { Signals, ThreadHint } from "@/server/platform/sync/signals.ts";
+import type { Signals, ThreadHint } from "@/server/platform/sync/index.ts";
 import {
   defaultsOf,
   type Models,
@@ -38,7 +38,7 @@ import type {
   ThreadScope,
 } from "@/server/policy/access/index.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import type { ThreadCan, ThreadDetail, ThreadHead } from "@/shared/threads/detail.ts";
 import type { SubagentSummary } from "@/shared/subagents.ts";
 import type { WaitingCall, WaitingLoaded, Live } from "@/server/runtime/calls/index.ts";

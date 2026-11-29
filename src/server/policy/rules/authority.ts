@@ -24,7 +24,7 @@ import type {
 import type { Access } from "@/server/tenancy/scopes/index.ts";
 import type { ToolRisk } from "@/shared/threads/events.ts";
 import { EDITORS } from "@/shared/tools.ts";
-import { filterAsync } from "@/server/platform/kernel/async.ts";
+import { filterAsync } from "@/server/platform/kernel/index.ts";
 
 // The shapes the rules decide with, which the tools' registry declares for its port.
 export type {

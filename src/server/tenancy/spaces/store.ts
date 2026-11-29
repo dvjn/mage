@@ -3,8 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 
 import { FIRST_SPACE_NAME, spaceNameFor } from "@/shared/spaces.ts";
-import type { Db } from "@/server/platform/db/db.ts";
-import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
+import { after, containing, pageLimit, pageOf, type Db } from "@/server/platform/db/index.ts";
 import { organization, scimGroup, user } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 

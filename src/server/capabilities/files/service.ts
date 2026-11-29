@@ -9,8 +9,7 @@
 import { ulid } from "ulid";
 
 import type { ThreadGate } from "@/server/tenancy/scopes/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import { ServiceError, type Logger } from "@/server/platform/kernel/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import {
   type FilePart,

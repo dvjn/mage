@@ -11,7 +11,7 @@
 // artifacts with its tools.
 
 import { createHmac } from "node:crypto";
-import type { ArtifactHint, Signals } from "@/server/platform/sync/signals.ts";
+import type { ArtifactHint, Signals } from "@/server/platform/sync/index.ts";
 
 import { Hono } from "hono";
 import { jwtVerify, SignJWT } from "jose";
@@ -19,7 +19,13 @@ import { ulid } from "ulid";
 import * as z from "zod";
 
 import type { Toolset, ToolSpec, ToolContext } from "@/server/capabilities/tools/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import {
+  ServiceError,
+  everyAsync,
+  filterAsync,
+  mapAsync,
+  someAsync,
+} from "@/server/platform/kernel/index.ts";
 import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { ArtifactRole } from "@/shared/artifacts.ts";
@@ -65,7 +71,6 @@ import {
   titleOf,
 } from "./page.ts";
 import type { ArtifactPreviewer, PreviewReport } from "./preview.ts";
-import { everyAsync, filterAsync, mapAsync, someAsync } from "@/server/platform/kernel/async.ts";
 
 export interface ArtifactRecord {
   id: string;

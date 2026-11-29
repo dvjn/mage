@@ -14,8 +14,7 @@ import {
 } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import { NOW } from "@/server/platform/db/columns.ts";
-import type { Db } from "@/server/platform/db/db.ts";
+import { NOW, type Db } from "@/server/platform/db/index.ts";
 import { failureSentence } from "@/server/journal/transcripts/failure-text.ts";
 import { previewText } from "@/shared/plain-text.ts";
 import { type EventDataMap, LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";

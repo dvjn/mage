@@ -34,15 +34,17 @@ import {
   type AgentCapabilities,
   notOnYet,
 } from "@/server/capabilities/tools/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError, type Logger } from "@/server/platform/kernel/index.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { ModelToolCall } from "@/server/capabilities/models/index.ts";
 import type { Queue } from "@/server/admission/queue/index.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
-import { LeaseLost } from "@/server/platform/sync/lease.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { AfterCommit, Sync } from "@/server/platform/sync/sync.ts";
+import {
+  LeaseLost,
+  type Signals,
+  type AfterCommit,
+  type Sync,
+} from "@/server/platform/sync/index.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { NewEvent, Thread, ThreadStore, Word } from "@/server/journal/thread/index.ts";
 import { influenceOf } from "@/server/policy/influence/index.ts";

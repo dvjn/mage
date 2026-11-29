@@ -4,7 +4,7 @@
 
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import { threadWatch, threadWatchSubject } from "./schema.ts";
 

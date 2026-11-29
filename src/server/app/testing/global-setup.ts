@@ -16,7 +16,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import pg from "pg";
 import type { TestProject } from "vite-plus/test/node";
 
-import { MIGRATIONS } from "@/server/platform/db/db.ts";
+import { MIGRATIONS } from "@/server/platform/db/index.ts";
 
 export default async function setup(project: TestProject) {
   const server = process.env.TEST_DATABASE_URL;

@@ -3,15 +3,14 @@
 // branch from a row: writing a reply again, sending one's own message again changed, or restoring
 // the conversation up to it, each stopping the run under way in the branch before.
 
-import { findAsync } from "@/server/platform/kernel/async.ts";
+import { findAsync, ServiceError } from "@/server/platform/kernel/index.ts";
 import type { Reader as AccessReader, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Tools } from "@/server/capabilities/tools/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Models } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { PostListener, Queue, QueuedInput } from "@/server/admission/queue/index.ts";
 import type { Space } from "@/server/tenancy/spaces/index.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { Signals } from "@/server/platform/sync/index.ts";
 import type { ThreadCan } from "@/shared/threads/detail.ts";
 import type { BranchAction, BranchActionResult, ShownBranch } from "@/shared/threads/history.ts";
 import type { RowVersions } from "@/shared/threads/rows.ts";

@@ -8,7 +8,7 @@
 
 import type { Reader, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 
 import { taskShare, threadTask } from "./schema.ts";

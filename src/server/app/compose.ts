@@ -59,7 +59,7 @@ import {
   type UseTest,
   createCapabilities,
 } from "@/server/capabilities/tools/index.ts";
-import { type Db, pingDatabase } from "@/server/platform/db/db.ts";
+import { pingDatabase, type Db } from "@/server/platform/db/index.ts";
 import {
   createFiles,
   fileBytes,
@@ -72,13 +72,15 @@ import {
   createInstructions,
   createInstructionStore,
 } from "@/server/capabilities/instructions/index.ts";
-import type { Cipher } from "@/server/platform/kernel/cipher.ts";
-import type { Config } from "@/server/platform/kernel/config.ts";
-import { createHooks } from "@/server/platform/kernel/hooks.ts";
-import { type AfterCommit, createSync, type Listen } from "@/server/platform/sync/sync.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { TraceRelay } from "@/server/platform/kernel/trace-relay.ts";
-import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
+import {
+  createHooks,
+  type Cipher,
+  type Config,
+  type Logger,
+  type TraceRelay,
+  type RunTraces,
+} from "@/server/platform/kernel/index.ts";
+import { createSync, type AfterCommit, type Listen } from "@/server/platform/sync/index.ts";
 import {
   type EnvironmentAdapter,
   createEnvironments,

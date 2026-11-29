@@ -2,7 +2,7 @@
 // never back; and when they last saw each kind of a thread's activity, so what ended before then
 // leaves their tray.
 
-import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { Signals } from "@/server/platform/sync/index.ts";
 import type { Reader as AccessReader } from "@/server/policy/access/index.ts";
 
 import type { ThreadReadStore } from "./read-store.ts";

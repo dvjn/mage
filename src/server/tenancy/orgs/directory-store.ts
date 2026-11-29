@@ -7,8 +7,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
-import type { Db } from "@/server/platform/db/db.ts";
+import { after, containing, pageLimit, pageOf, type Db } from "@/server/platform/db/index.ts";
 import type { ClearHosts } from "@/server/tenancy/spaces/index.ts";
 import { space, spaceMember } from "@/server/tenancy/spaces/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";

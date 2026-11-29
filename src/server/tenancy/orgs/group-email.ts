@@ -6,7 +6,7 @@
 
 import { eq } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import { scimGroup } from "./schema.ts";
 

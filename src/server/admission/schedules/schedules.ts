@@ -14,12 +14,10 @@ import * as z from "zod";
 
 import type { Reader } from "@/server/policy/access/index.ts";
 import type { CallPresentation, Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import { ServiceError, type Logger } from "@/server/platform/kernel/index.ts";
 import { type Notice, silentChange } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/admission/queue/index.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { Sync } from "@/server/platform/sync/sync.ts";
+import type { Signals, Sync } from "@/server/platform/sync/index.ts";
 import type { Work } from "@/shared/jobs.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
 import type { Change } from "@/shared/threads/events.ts";

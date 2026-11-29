@@ -10,10 +10,10 @@
 // them in, an aside's author and the people of a notice that does not wake it where they are told,
 // and an answer's writer where it is given.
 
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import type { Reader, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { SpaceStore } from "@/server/tenancy/spaces/index.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { Signals } from "@/server/platform/sync/index.ts";
 import { type Append, eventSummary, type ThreadLog } from "@/server/journal/log/index.ts";
 import type { ThreadStore, Word } from "@/server/journal/thread/index.ts";
 import type { Delivery, ThreadEventSummary } from "@/shared/threads/events.ts";

@@ -6,7 +6,7 @@
 import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import {
   EDITORS,
   identityKind,

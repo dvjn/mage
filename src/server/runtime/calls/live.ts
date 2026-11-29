@@ -5,8 +5,7 @@
 // kept. The model is not given it; the call's result is the record of it, and what was kept goes
 // in the write that records the result.
 
-import type { AfterCommit, Sync, Transact } from "@/server/platform/sync/sync.ts";
-import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { AfterCommit, Sync, Transact, Signals } from "@/server/platform/sync/index.ts";
 import type { LiveReporter } from "@/server/capabilities/tools/index.ts";
 import type { LiveChunk, LiveProgress } from "@/shared/threads/events.ts";
 

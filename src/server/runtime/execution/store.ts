@@ -4,8 +4,8 @@ import { and, asc, desc, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
 import { thread } from "@/server/journal/thread/schema.ts";
-import type { Db } from "@/server/platform/db/db.ts";
-import { leasesOn } from "@/server/platform/sync/lease.ts";
+import type { Db } from "@/server/platform/db/index.ts";
+import { leasesOn } from "@/server/platform/sync/index.ts";
 import { threadInput } from "@/server/admission/queue/schema.ts";
 import { subagent } from "@/server/runtime/subagents/schema.ts";
 

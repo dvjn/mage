@@ -9,13 +9,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import * as z from "zod";
 
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import { ServiceError, type Logger } from "@/server/platform/kernel/index.ts";
 import type { OAuthAttempts } from "@/server/tenancy/oauth/index.ts";
 import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Sync, Transact } from "@/server/platform/sync/sync.ts";
-import type { Lease } from "@/server/platform/sync/lease.ts";
+import type { Sync, Transact, Lease } from "@/server/platform/sync/index.ts";
 import type { ProxyInput, ProxySummary } from "@/shared/connections.ts";
 import type { AuthKind, HostId } from "@/shared/hosts.ts";
 

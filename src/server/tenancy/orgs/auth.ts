@@ -16,9 +16,8 @@ import { genericOAuth, organization } from "better-auth/plugins";
 import { scim } from "@better-auth/scim";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
-import type { Hooks } from "@/server/platform/kernel/hooks.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Hooks, Logger } from "@/server/platform/kernel/index.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import { keepGroupEmails } from "./group-email.ts";
 import type { OrgRole } from "@/server/platform/identity.ts";

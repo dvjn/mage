@@ -12,8 +12,8 @@
 // What a call gave back is not folded in when it is large: its row names it, and a reader that
 // needs the results themselves, as the model does, asks for the rows whole.
 
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { Hooks } from "@/server/platform/kernel/hooks.ts";
+import type { Signals } from "@/server/platform/sync/index.ts";
+import type { Hooks } from "@/server/platform/kernel/index.ts";
 import { createFold, type TranscriptFold, type TranscriptRow } from "@/shared/transcript.ts";
 
 import { eventSummary } from "@/server/journal/log/log.ts";

@@ -12,8 +12,7 @@
 // allowing them again, or rejoining, restores it; only since when it is archived is kept, and a
 // space archived for long enough is deleted.
 
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Hooks } from "@/server/platform/kernel/hooks.ts";
+import { ServiceError, filterAsync, mapAsync, type Hooks } from "@/server/platform/kernel/index.ts";
 import type { Directory, Org } from "@/server/tenancy/orgs/directory.ts";
 import type { OrgRole } from "@/server/platform/identity.ts";
 import type { Principal } from "@/server/platform/identity.ts";
@@ -30,7 +29,6 @@ import {
   spaceNameFor,
 } from "@/shared/spaces.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
-import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 
 // Owners manage the space; messagers and owners post; viewers only read.
 export type SpaceRole = "owner" | "messager" | "viewer";

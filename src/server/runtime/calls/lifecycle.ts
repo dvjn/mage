@@ -4,7 +4,7 @@
 import { type Span, SpanStatusCode } from "@opentelemetry/api";
 
 import type { Files } from "@/server/capabilities/files/index.ts";
-import { contentRecorded, tracer } from "@/server/platform/kernel/tracing.ts";
+import { contentRecorded, tracer } from "@/server/platform/kernel/index.ts";
 import type { ToolOutput } from "@/server/capabilities/tools/index.ts";
 import type { FilePart } from "@/shared/files.ts";
 import type { EventDataMap } from "@/shared/threads/events.ts";

@@ -3,7 +3,7 @@
 
 import { and, asc, eq, lt, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 import type { LiveChunk, LiveProgress } from "@/shared/threads/events.ts";
 
 import { callOutput, callOutputChunk } from "./schema.ts";

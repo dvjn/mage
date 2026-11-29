@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { ulid } from "ulid";
 
 import type { HostId } from "@/shared/hosts.ts";
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import type { Connection, ConnectionStore } from "./connections.ts";
 import { connection } from "./schema.ts";

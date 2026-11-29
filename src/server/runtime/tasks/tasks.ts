@@ -9,8 +9,8 @@ import { START_SUBAGENT } from "@/shared/subagents.ts";
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Signals } from "@/server/platform/sync/index.ts";
+import { ServiceError, filterAsync } from "@/server/platform/kernel/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Reader, ThreadAccess, ThreadScope } from "@/server/policy/access/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
@@ -47,7 +47,6 @@ import { WATCH_LIMIT, type Watch, type WatchStore } from "@/server/runtime/subag
 import { influenceIn } from "@/server/policy/influence/index.ts";
 import type { SubagentRecord, Subagents } from "@/server/runtime/subagents/subagents.ts";
 import type { Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
-import { filterAsync } from "@/server/platform/kernel/async.ts";
 
 export interface TaskRecord {
   id: string;

@@ -1,7 +1,7 @@
 import { type Context, Hono } from "hono";
 import { stream } from "hono/streaming";
 
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/index.ts";
 import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Posts, Queue } from "@/server/admission/queue/index.ts";
 import { type ApiEnv, signedIn, jsonBody } from "@/server/platform/http.ts";

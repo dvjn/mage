@@ -11,11 +11,11 @@ import { posix } from "node:path";
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Space, Spaces, SpaceStore } from "@/server/tenancy/spaces/index.ts";
-import type { Transact } from "@/server/platform/sync/sync.ts";
+import type { Transact } from "@/server/platform/sync/index.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";
 import type { Skills } from "@/server/capabilities/skills/service.ts";
 import type { Toolset, ToolSpec } from "@/server/capabilities/tools/registry.ts";

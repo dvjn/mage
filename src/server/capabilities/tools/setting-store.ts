@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { TOOL_OFF } from "@/shared/tools.ts";
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 import {
   type OrgAndSpace,
   type SettingScope,

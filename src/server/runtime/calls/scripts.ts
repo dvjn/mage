@@ -16,10 +16,10 @@ import { context, trace } from "@opentelemetry/api";
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/index.ts";
 import type { NewEvent, Thread, ThreadStore, Word } from "@/server/journal/thread/index.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
-import { LeaseLost } from "@/server/platform/sync/lease.ts";
+import { LeaseLost } from "@/server/platform/sync/index.ts";
 import {
   type AnyToolSpec,
   type CallView,

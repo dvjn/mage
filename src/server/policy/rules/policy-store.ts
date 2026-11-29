@@ -1,7 +1,7 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import type {
   ToolPolicyFields,

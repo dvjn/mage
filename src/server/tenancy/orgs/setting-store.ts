@@ -2,7 +2,7 @@
 
 import { eq } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import type { OrgSettings, OrgSettingStore } from "./service.ts";
 import { orgSetting } from "./schema.ts";

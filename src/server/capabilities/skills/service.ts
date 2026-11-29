@@ -14,7 +14,7 @@
 import * as z from "zod";
 
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import { ServiceError, type Logger } from "@/server/platform/kernel/index.ts";
 import type { OrgSettingStore } from "@/server/tenancy/orgs/index.ts";
 import type { OrgRead } from "@/server/capabilities/tools/registry.ts";
 import type { OrgAndSpace, SpaceScope, Space, Spaces } from "@/server/tenancy/spaces/index.ts";
@@ -25,8 +25,7 @@ import type {
   ToolSpec,
 } from "@/server/capabilities/tools/registry.ts";
 import type { Guidance, SkillLine } from "@/server/capabilities/agent/context.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Transact } from "@/server/platform/sync/transact.ts";
+import type { Transact } from "@/server/platform/sync/index.ts";
 import type { ToolContext } from "@/server/capabilities/tools/registry.ts";
 import { BTW, COMPACT, RELOAD } from "@/shared/threads/commands.ts";
 import type { Influencer } from "@/shared/threads/events.ts";

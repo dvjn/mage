@@ -31,7 +31,7 @@ import {
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 
-import type { Lease } from "@/server/platform/sync/lease.ts";
+import type { Lease } from "@/server/platform/sync/index.ts";
 import type { McpTransport } from "@/shared/mcp.ts";
 import type { ToolDefinition } from "@/shared/tools.ts";
 

@@ -7,7 +7,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
-import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { Signals, Transact } from "@/server/platform/sync/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { SpaceRole } from "@/server/tenancy/spaces/service.ts";
 import type {
@@ -20,8 +20,7 @@ import type {
 } from "@/server/journal/thread/index.ts";
 import type { Directory } from "@/server/tenancy/orgs/directory.ts";
 import type { PageParams, Page } from "@/shared/paging.ts";
-import type { Transact } from "@/server/platform/sync/sync.ts";
-import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/index.ts";
 import type { Access, ThreadGate } from "@/server/tenancy/scopes/index.ts";
 import {
   ACCESS_FOR_MS,

@@ -2,7 +2,7 @@
 // title model, or one chosen automatically, or the thread's own model. A title a person gave the
 // thread is never replaced, and a title that cannot be had leaves the one from the message.
 
-import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/index.ts";
 import { plainText } from "@/shared/plain-text.ts";
 import type { Usage } from "@/shared/threads/events.ts";
 import { addUsage } from "@/shared/usage.ts";

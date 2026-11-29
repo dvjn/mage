@@ -5,13 +5,16 @@ import type { Server } from "node:http";
 
 import { serve } from "@hono/node-server";
 
-import { loadChromiumPreviewer, CONTENT_PREFIX } from "@/server/views/artifacts/index.ts";
 import type { ComposeDeps, Systems } from "@/server/app/compose.ts";
-import { createCipher } from "@/server/platform/kernel/cipher.ts";
-import { loadConfig } from "@/server/platform/kernel/config.ts";
-import { createLogger, createPrettyDestination } from "@/server/platform/kernel/logger.ts";
-import { createTraceRelay } from "@/server/platform/kernel/trace-relay.ts";
-import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
+import {
+  createCipher,
+  createLogger,
+  createPrettyDestination,
+  createRunTraces,
+  createTraceRelay,
+  loadConfig,
+  loadTracingSdk,
+} from "@/server/platform/kernel/index.ts";
 
 const config = loadConfig();
 const logger = createLogger(
@@ -19,13 +22,12 @@ const logger = createLogger(
 );
 
 // Tracing starts before anything is traced, and its SDK is loaded only when it is on.
-const tracing = config.tracing
-  ? (await import("@/server/platform/kernel/tracing-sdk.ts")).startTracing(config.tracing)
-  : null;
+const tracing = config.tracing ? (await loadTracingSdk()).startTracing(config.tracing) : null;
 
 // Loaded once tracing has started, so the database driver they load is traced.
-const { openDatabase } = await import("@/server/platform/db/db.ts");
+const { openDatabase } = await import("@/server/platform/db/index.ts");
 const { compose } = await import("@/server/app/compose.ts");
+const { CONTENT_PREFIX, loadChromiumPreviewer } = await import("@/server/views/artifacts/index.ts");
 
 const database = await openDatabase(config.databaseUrl);
 const testRoutes: ComposeDeps["options"] = config.testing

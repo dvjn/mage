@@ -4,8 +4,8 @@
 
 import { and, asc, eq, inArray } from "drizzle-orm";
 
-import type { Db } from "@/server/platform/db/db.ts";
-import type { Cipher } from "@/server/platform/kernel/cipher.ts";
+import type { Db } from "@/server/platform/db/index.ts";
+import type { Cipher } from "@/server/platform/kernel/index.ts";
 import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 
 import { webhook, webhookMachine } from "./schema.ts";

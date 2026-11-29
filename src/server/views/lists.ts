@@ -7,13 +7,12 @@
 // follows those changes for every thread the reader can read. Threads of an archived space stay
 // out of search and the feed.
 
-import { filterAsync } from "@/server/platform/kernel/async.ts";
+import { filterAsync } from "@/server/platform/kernel/index.ts";
 import type { Subagents } from "@/server/runtime/subagents/index.ts";
 import type { Run, RunReads } from "@/server/runtime/execution/index.ts";
 import type { GuestStore, GuestThread } from "@/server/tenancy/guests/index.ts";
 
-import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { Transact } from "@/server/platform/sync/sync.ts";
+import type { Signals, Transact } from "@/server/platform/sync/index.ts";
 import type { Models, OrgModels } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
