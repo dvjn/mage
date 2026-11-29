@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
-import { canPostIn, NOBODY, OPEN, personOf, type Rule, ruleFor } from "@/server/tools/authority.ts";
-import { type AnyToolSpec, type ToolRules, type Toolset, toolsShown } from "./registry.ts";
+import {
+  canPostIn,
+  canUse,
+  NOBODY,
+  OPEN,
+  personOf,
+  type Rule,
+  ruleFor,
+} from "@/server/tools/authority.ts";
+import {
+  type AnyToolSpec,
+  type ToolRules,
+  type Toolset,
+  toolsShown as shownWith,
+} from "./registry.ts";
+
+const toolsShown = (
+  now: Parameters<typeof shownWith>[0],
+  person: Parameters<typeof shownWith>[1],
+) => shownWith(now, person, canUse);
 
 const spec = (name: string): AnyToolSpec => ({
   name,

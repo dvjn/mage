@@ -48,27 +48,7 @@ import type { AgentCapabilities } from "./scope.ts";
 import type { ThreadToolStore } from "./thread-tool-store.ts";
 import { choiceInWords, TOP_LEVEL_CHOICES } from "./signatures.ts";
 import type { ToolsetGuidance } from "@/server/capabilities/agent/context.ts";
-import {
-  type Approval,
-  ASKING,
-  canPostIn,
-  canUse,
-  decide,
-  type Decision,
-  holds,
-  type Influence,
-  mayAnswer,
-  mayApprove,
-  NOBODY,
-  OPEN,
-  type Person,
-  personOf,
-  type Rule,
-  ruleFor,
-  riskOf as riskUnder,
-  stillPosts,
-  type ToolRule,
-} from "@/server/tools/authority.ts";
+import type { Approval, Authority, Decision, Influence, Person, Rule, ToolRule } from "./ports.ts";
 
 export type { ToolLevel };
 
@@ -525,6 +505,8 @@ export interface ToolsOptions {
   policies: Pick<ToolPolicyStore, "inOrg">;
   directory: Pick<Directory, "groupIdsOf">;
   access: Pick<ThreadGate, "of">;
+  // What tools' rules decide.
+  authority: Authority;
   // The tools each thread turned on by searching for them.
   threadTools: ThreadToolStore;
   // Told of an id that text for the model names but no tool has.
@@ -586,10 +568,11 @@ function specsOf(sets: Toolset[]) {
 }
 
 // What the person is shown of the space's tools: each tool's definition, and their level for it,
-// whether they may use it without approval.
+// whether they may use it without approval, as `canUse` decides.
 export function toolsShown(
   now: Pick<SpaceTools, "sets" | "rules">,
   person: Person,
+  canUse: Authority["canUse"],
 ): { levels: Record<string, ToolLevel>; definitions: ToolDefinition[] } {
   return {
     levels: Object.fromEntries(
@@ -616,7 +599,7 @@ function ruleOf(policy: ToolPolicyRecord): Rule {
 }
 
 export function createTools(options: ToolsOptions) {
-  const { settings, policies, directory, access } = options;
+  const { settings, policies, directory, access, authority } = options;
   // Mage's own toolsets, in the order they registered, which is the order of the model's tools.
   const toolsets: Toolset[] = [];
   // Those orgs and spaces add.
@@ -734,21 +717,21 @@ export function createTools(options: ToolsOptions) {
     const policyRule = (id: string, spaceOk: boolean) => {
       const policy = byId.get(id);
       if (!policy || (policy.spaceId !== null && !(spaceOk && policy.spaceId === space.id))) {
-        return NOBODY;
+        return authority.nobody;
       }
       return ruleOf(policy);
     };
     return (toolId) => {
-      if (isFixed(toolId)) return { off: false, rule: ruleFor([OPEN]) };
+      if (isFixed(toolId)) return { off: false, rule: authority.ruleFor([authority.open]) };
       const fromOrg = orgTools.has(toolId);
       const inOrg = fromOrg ? org.get(toolId) : undefined;
       const inSpace = own.get(toolId);
       const rules: Rule[] = [];
-      const unset = asking.has(toolId) ? ASKING : OPEN;
+      const unset = asking.has(toolId) ? authority.asking : authority.open;
       if (fromOrg) rules.push(inOrg && inOrg !== TOOL_OFF ? policyRule(inOrg, false) : unset);
       if (inSpace && inSpace !== TOOL_OFF) rules.push(policyRule(inSpace, true));
-      else if (!fromOrg) rules.push(OPEN);
-      return { off: inOrg === TOOL_OFF || inSpace === TOOL_OFF, rule: ruleFor(rules) };
+      else if (!fromOrg) rules.push(authority.open);
+      return { off: inOrg === TOOL_OFF || inSpace === TOOL_OFF, rule: authority.ruleFor(rules) };
     };
   }
 
@@ -791,7 +774,7 @@ export function createTools(options: ToolsOptions) {
     model: string | null,
     now?: Pick<SpaceTools, "rules">,
   ): Promise<ToolRisk> {
-    return riskUnder(
+    return authority.riskOf(
       await spec.risk(input, { model, orgId: space.orgId }),
       (now?.rules ?? (await rulesIn(space)))(spec.name).rule,
     );
@@ -811,7 +794,11 @@ export function createTools(options: ToolsOptions) {
       via !== undefined
         ? via
         : ((await access.of({ userId, orgId: space.orgId }, thread))?.via ?? null);
-    return personOf(userId, canPostIn(how), await directory.groupIdsOf(space.orgId, userId));
+    return authority.personOf(
+      userId,
+      authority.canPostIn(how),
+      await directory.groupIdsOf(space.orgId, userId),
+    );
   }
 
   // A pending request keeps its history, but decisions follow the tool's current policy.
@@ -865,7 +852,7 @@ export function createTools(options: ToolsOptions) {
     const risk = await riskForCall(row, space, model, now);
     if (row.state !== "waiting") return { waitsFor: null, canAct: false, risk };
     const waitsFor = (await asks(row, space, now)) ? "answer" : "decision";
-    const canAct = (waitsFor === "answer" ? mayAnswer : mayApprove)(
+    const canAct = (waitsFor === "answer" ? authority.mayAnswer : authority.mayApprove)(
       await (read?.person() ?? personIn(userId, thread, space)),
       now.rules(row.toolId).rule,
       risk,
@@ -948,7 +935,12 @@ export function createTools(options: ToolsOptions) {
     const influence: Influence[] = [];
     for (const { seq, userId } of words) {
       const person = await personOnce(people, userId, thread, space);
-      influence.push({ seq, userId, canPost: person.canPost, canUse: canUse(person, rule) });
+      influence.push({
+        seq,
+        userId,
+        canPost: person.canPost,
+        canUse: authority.canUse(person, rule),
+      });
     }
     return influence;
   }
@@ -1241,7 +1233,7 @@ export function createTools(options: ToolsOptions) {
       read?: Person,
     ): Promise<{ levels: Record<string, ToolLevel>; definitions: ToolDefinition[] }> {
       const person = read ?? (await personIn(userId, thread, space, via));
-      return toolsShown(await toolsIn(space), person);
+      return toolsShown(await toolsIn(space), person, authority.canUse);
     },
 
     // The toolsets of the org, with each tool's definition; a fixed one is always on.
@@ -1324,7 +1316,7 @@ export function createTools(options: ToolsOptions) {
           .map(async (vouch) => ({
             atSeq: vouch.seq,
             by: vouch.by,
-            eligible: mayApprove(
+            eligible: authority.mayApprove(
               await personOnce(people, vouch.by, thread, space),
               rule,
               "normal",
@@ -1333,7 +1325,7 @@ export function createTools(options: ToolsOptions) {
             callId: vouch.callId,
           })),
       );
-      return decide({
+      return authority.decide({
         declared,
         rule,
         influence: await influenceOf(words, thread, space, rule, people),
@@ -1363,16 +1355,16 @@ export function createTools(options: ToolsOptions) {
       if (!row.answers || !row.decision?.allow) return false;
       const { rule } = (now?.rules ?? (await rulesIn(space)))(row.toolId);
       const { by, seq: atSeq } = row.decision;
-      const eligible = mayAnswer(
+      const eligible = authority.mayAnswer(
         await personIn(by.userId, thread, space),
         rule,
         await riskForCall(row, space, null, now),
         lastWriter(words.filter((word) => word.seq < atSeq)),
       );
-      return holds(
+      return authority.holds(
         { atSeq, by: by.userId, eligible },
         await influenceOf(words, thread, space, rule),
-        stillPosts,
+        authority.stillPosts,
       );
     },
 
@@ -1392,16 +1384,16 @@ export function createTools(options: ToolsOptions) {
       if (risk === "review" && row.decision.scope !== "once") return false;
       const { rule } = (now?.rules ?? (await rulesIn(space)))(row.toolId);
       const { by, seq: atSeq } = row.decision;
-      const eligible = mayApprove(
+      const eligible = authority.mayApprove(
         await personIn(by.userId, thread, space),
         rule,
         risk,
         lastWriter(words),
       );
-      return holds(
+      return authority.holds(
         { atSeq, by: by.userId, eligible },
         await influenceOf(words, thread, space, rule),
-        stillPosts,
+        authority.stillPosts,
       );
     },
   };

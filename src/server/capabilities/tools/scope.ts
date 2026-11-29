@@ -7,7 +7,7 @@ import type { Models } from "@/server/capabilities/models/service.ts";
 import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";
 
-import { canPostIn, type Person, personOf } from "@/server/tools/authority.ts";
+import type { Authority, Person } from "./ports.ts";
 import type { AnyToolSpec, OrgRead, People, SpaceTools, Tools } from "./registry.ts";
 
 // What the agent can use in the scope's thread, as read once for the scope's reader.
@@ -28,12 +28,14 @@ export interface CapabilitiesOptions {
   directory: Pick<Directory, "groupIdsOf">;
   // How a reader from another org comes to the thread in its space's org.
   access: Pick<ThreadGate, "of">;
+  // Whether the reader can post, and the reader as tools' rules judge them.
+  authority: Pick<Authority, "canPostIn" | "personOf">;
 }
 
 export type CapabilitiesLoader = ReturnType<typeof createCapabilities>;
 
 export function createCapabilities(options: CapabilitiesOptions) {
-  const { tools, models, directory, access } = options;
+  const { tools, models, directory, access, authority } = options;
 
   // The reader as tools' rules judge them: whether they can post, by how they come to the thread in
   // its space's org, and the groups they are in there, read only when they can post, since nothing
@@ -47,9 +49,9 @@ export function createCapabilities(options: CapabilitiesOptions) {
         ? scope.via
         : ((await access.of({ userId: principal.userId, orgId: space.orgId }, thread))?.via ??
           null);
-    const canPost = canPostIn(via);
+    const canPost = authority.canPostIn(via);
     const groups = canPost ? await directory.groupIdsOf(space.orgId, principal.userId) : [];
-    return personOf(principal.userId, canPost, groups);
+    return authority.personOf(principal.userId, canPost, groups);
   }
 
   // What the agent can use in the scope's thread: the space's tools, with the org's settings the

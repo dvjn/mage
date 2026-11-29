@@ -12,10 +12,29 @@
 // thread always waits for an answer, and the answer counts as its writer's words. Agents never
 // count themselves: a message from another agent counts as the words of everyone who steered it.
 
-import type { Access } from "@/server/access/access.ts";
+import type {
+  Approval,
+  Authority,
+  Decision,
+  Influence,
+  Person,
+  Rule,
+  ToolRule,
+} from "@/server/capabilities/tools/index.ts";
+import type { Access } from "@/server/tenancy/scopes/index.ts";
 import type { ToolRisk } from "@/shared/threads/events.ts";
-import { EDITORS, type PolicyUse } from "@/shared/tools.ts";
+import { EDITORS } from "@/shared/tools.ts";
 import { filterAsync } from "@/server/platform/kernel/async.ts";
+
+// The shapes the rules decide with, which the tools' registry declares for its port.
+export type {
+  Approval,
+  Decision,
+  Influence,
+  Person,
+  Rule,
+  ToolRule,
+} from "@/server/capabilities/tools/index.ts";
 
 // Anyone who can message in the thread may use its tools and approve calls: its space's owners
 // and messagers, and its guests whose role is to message. Viewers, guests who only view, and anyone
@@ -23,14 +42,6 @@ import { filterAsync } from "@/server/platform/kernel/async.ts";
 export function canPostIn(access: Access | null): boolean {
   if (!access) return false;
   return access.via === "guest" ? access.role === "message" : access.role !== "viewer";
-}
-
-// What a policy says: who uses its tools without approval, and who approves everyone else, by key.
-export interface Rule {
-  use: PolicyUse;
-  users: readonly string[];
-  approvers: readonly string[];
-  independent: boolean;
 }
 
 // What applies to a tool with nothing set: anyone uses it.
@@ -42,18 +53,6 @@ export const NOBODY: Rule = { use: "none", users: [], approvers: [], independent
 // What applies to a tool that asks by default while nothing is set on it: every call waits for
 // anyone who can post.
 export const ASKING: Rule = { use: "none", users: [], approvers: [EDITORS], independent: false };
-
-// The one rule a tool is used under in a space, from the org's policy and the space's extra rule.
-// Each list of keys must name a person for them to count: a user uses the tool directly only when
-// every rule that limits its users names them, and approves only when every rule that asks for
-// approval names them, so the lists are kept apart rather than merged, since keys name groups as
-// well as people. No list at all means anyone who can post.
-export interface ToolRule {
-  use: PolicyUse;
-  users: readonly (readonly string[])[];
-  approvers: readonly (readonly string[])[];
-  independent: boolean;
-}
 
 export function ruleFor(rules: readonly Rule[]): ToolRule {
   const asking = rules.filter((rule) => rule.use !== "everyone");
@@ -67,14 +66,6 @@ export function ruleFor(rules: readonly Rule[]): ToolRule {
     approvers: asking.map((rule) => rule.approvers),
     independent: asking.some((rule) => rule.independent),
   };
-}
-
-// A person as the rule sees them in one thread: whether they can post there, and the keys they
-// answer to: their own, and those of the linked groups they are active in.
-export interface Person {
-  userId: string;
-  canPost: boolean;
-  keys: ReadonlySet<string>;
 }
 
 export function personOf(userId: string, canPost: boolean, groupIds: readonly string[]): Person {
@@ -147,24 +138,6 @@ export function mayAnswer(person: Person, rule: ToolRule, risk: ToolRisk, latest
   return canUse(person, rule) || mayApprove(person, rule, risk, latest);
 }
 
-// A person's words the model read: where they sit in the thread, whether their writer can post
-// now, and whether they may use the tool directly.
-export interface Influence {
-  seq: number;
-  userId: string;
-  canPost: boolean;
-  canUse: boolean;
-}
-
-// A vouch: where it was given, who gave it, whether its giver may still approve, and for one given
-// for now the call it was given on.
-export interface Approval {
-  atSeq: number;
-  by: string;
-  eligible: boolean;
-  callId?: string;
-}
-
 // Whether a vouch still holds: its giver may still approve, and everyone who wrote after it may
 // still speak for it. Who may is the one difference between the vouches. A vouch for now covers
 // calls not yet made, so each later writer must be able to use the tool themselves, since their
@@ -184,13 +157,6 @@ export function holds(
 export const usesTool = (words: Influence) => words.canUse;
 export const stillPosts = (words: Influence) => words.canPost;
 export const isGiver = (approval: Approval) => (words: Influence) => words.userId === approval.by;
-
-// What becomes of a call: it runs on its own, runs on a vouch for now (given on the call named),
-// or waits for a decision. One that runs with a person's own login says whose.
-export type Decision =
-  | { kind: "run"; runAs?: string }
-  | { kind: "standing"; callId?: string; runAs?: string }
-  | { kind: "wait" };
 
 const WAIT: Decision = { kind: "wait" };
 
@@ -234,3 +200,20 @@ export async function decide(input: {
     ...(connected && { runAs: held.by }),
   };
 }
+
+// The rules as the tools' registry takes them through its port.
+export const authority: Authority = {
+  open: OPEN,
+  nobody: NOBODY,
+  asking: ASKING,
+  canPostIn,
+  personOf,
+  ruleFor,
+  canUse,
+  riskOf,
+  mayApprove,
+  mayAnswer,
+  holds,
+  stillPosts,
+  decide,
+};

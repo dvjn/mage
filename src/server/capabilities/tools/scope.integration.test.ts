@@ -4,6 +4,7 @@ import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
 import { replyFrom } from "@/server/capabilities/models/service.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { queries } from "@/server/testing/tracing.ts";
+import { canUse } from "@/server/tools/authority.ts";
 import { toolsShown } from "./registry.ts";
 
 type Arranged = Awaited<ReturnType<typeof agentThread>>;
@@ -36,7 +37,7 @@ async function compared(t: Arranged, who: Who) {
   const sameOrg = principal.orgId === space.orgId;
   return {
     capabilities: capabilities!,
-    shown: toolsShown(capabilities!.tools, capabilities!.person),
+    shown: toolsShown(capabilities!.tools, capabilities!.person, canUse),
     shownTo: await t.tools.shownTo(
       principal.userId,
       scope.thread,

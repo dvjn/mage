@@ -34,6 +34,7 @@ export type {
   UseTest,
   Vouch,
 } from "./registry.ts";
+export type { Approval, Authority, Decision, Influence, Person, Rule, ToolRule } from "./ports.ts";
 export { agentCapabilities, createCapabilities } from "./scope.ts";
 export type { AgentCapabilities, AgentTools, CapabilitiesLoader, Scope } from "./scope.ts";
 export { createMcpTools, createToolSearch, deferredByServer, foundIn, notOnYet } from "./search.ts";

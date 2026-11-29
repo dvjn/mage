@@ -11,6 +11,7 @@
 
 import type { Subagents } from "@/server/subagents/subagents.ts";
 import { influenceParts } from "@/server/calls/influence.ts";
+import { canUse } from "@/server/tools/authority.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
 import {
   type CallPresentation,
@@ -358,7 +359,7 @@ export function headOf(
         capabilities.models,
       )
     : null;
-  const shown = loaded ? toolsShown(capabilities.tools, capabilities.person) : null;
+  const shown = loaded ? toolsShown(capabilities.tools, capabilities.person, canUse) : null;
   const { subagent } = facts;
   const parentId = thread.parentThreadId;
   return {

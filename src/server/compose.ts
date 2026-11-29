@@ -30,6 +30,7 @@ import type { RunWorkerOptions } from "@/server/execution/worker.ts";
 import { createAgentViews } from "@/server/execution/agent-view.ts";
 import { createSystemTools } from "@/server/execution/system-tools.ts";
 import { createToolPolicies } from "@/server/tools/policies.ts";
+import { authority } from "@/server/tools/authority.ts";
 import { createToolPolicyStore } from "@/server/tools/policy-store.ts";
 import {
   createMcpTools,
@@ -367,6 +368,7 @@ export function compose(deps: ComposeDeps) {
     policies: toolPolicyStore,
     directory,
     access,
+    authority,
     threadTools: createThreadToolStore(db),
     unknownName: (toolId) => {
       if (deps.options?.strictToolNames) throw new Error(`Text for the model names ${toolId}`);
@@ -374,7 +376,7 @@ export function compose(deps: ComposeDeps) {
     },
   });
   // What the agent can use in a thread, loaded once for a scope the views of a request share.
-  const capabilities = createCapabilities({ tools, models, directory, access });
+  const capabilities = createCapabilities({ tools, models, directory, access, authority });
   // What the model calls each of a space's tools, as text it reads writes them.
   const modelNamesIn = async (space: { id: string; orgId: string }) => {
     return tools.textNamer(await tools.modelNames(space));
