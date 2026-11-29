@@ -13,6 +13,7 @@ import {
   type SpaceTools,
   type Tools,
 } from "@/server/tools/registry.ts";
+import type { AgentTools } from "@/server/tools/scope.ts";
 import { notOnYet } from "@/server/tools/search.ts";
 import { wireToolName } from "@/shared/tools.ts";
 
@@ -40,17 +41,18 @@ export interface Callable {
 
 // Names are those the model was shown when given, so a name it saw reaches the tool it saw. With
 // `anyServerTool`, as for a script, every MCP server's tool on in the space may be called, turned
-// on in the thread or not.
+// on in the thread or not. `read` is the space's tools and those offered, when already read.
 export async function callableIn(
   tools: Pick<Tools, "toolsIn" | "offered" | "modelNames" | "fromServers" | "turnedOn">,
   thread: Thread,
   space: Pick<Space, "id" | "orgId">,
   shown?: ModelNames,
   anyServerTool = false,
+  read?: AgentTools,
 ): Promise<Callable> {
-  const now = await tools.toolsIn(space);
+  const now = read?.now ?? (await tools.toolsIn(space));
   const names = shown ?? (await tools.modelNames(space, now));
-  const offered = await tools.offered(space, thread, now);
+  const offered = read?.offered ?? (await tools.offered(space, thread, now));
   if (anyServerTool) return { now, offered, names, notOn: new Set() };
   const on = new Set((await tools.turnedOn(thread.id)).map((tool) => tool.id));
   const servers = await tools.fromServers(space, names, now);

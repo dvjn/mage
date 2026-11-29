@@ -47,6 +47,7 @@ import type { CallEffect, ShownRow } from "@/shared/threads/rows.ts";
 
 import type { ThreadRequest } from "@/server/execution/compaction.ts";
 import type { LiveReporter } from "@/server/calls/live.ts";
+import type { AgentCapabilities } from "./scope.ts";
 import type { ThreadToolStore } from "./thread-tool-store.ts";
 import { choiceInWords, TOP_LEVEL_CHOICES } from "./signatures.ts";
 import type { ToolsetGuidance } from "@/server/execution/context.ts";
@@ -140,6 +141,10 @@ export interface ToolContext {
   };
   // What the thread's next model call would send, for a tool that asks the thread's model.
   threadRequest?: () => Promise<ThreadRequest>;
+  // The run's step the call runs in, for a tool that calls others: the thread and its space as the
+  // step read them, and what the agent can use there as of the step's start. Not given outside a
+  // run's step, as for a job's call.
+  step?: { thread: Thread; space: Space; capabilities: AgentCapabilities };
   // The name the model calls a tool by, from its id, for text the tool gives it.
   named: (toolId: string) => string;
   // The names the run's model was shown tools by, both ways, for a tool that calls others by name.

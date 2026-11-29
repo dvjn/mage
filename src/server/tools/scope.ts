@@ -2,12 +2,13 @@
 // models, and the reader as tools' rules judge them. Loaded once for an authorized scope, so the
 // views of one request decide from what was read once rather than reading it again.
 
-import type { ThreadAccess, ThreadScope } from "@/server/access/access.ts";
+import type { AgentScope, ThreadAccess, ThreadScope } from "@/server/access/access.ts";
 import type { Models } from "@/server/models/service.ts";
 import type { Directory } from "@/server/orgs/directory.ts";
+import type { Thread } from "@/server/threads/types.ts";
 
 import { canPostIn, type Person, personOf } from "./authority.ts";
-import type { OrgRead, SpaceTools, Tools } from "./registry.ts";
+import type { AnyToolSpec, OrgRead, People, SpaceTools, Tools } from "./registry.ts";
 
 // What the agent can use in the scope's thread, as read once for the scope's reader.
 export interface Capabilities {
@@ -74,5 +75,41 @@ export function createCapabilities(options: CapabilitiesOptions) {
     ): Promise<S & { capabilities: Capabilities | null }> {
       return { ...scope, capabilities: await of(scope) };
     },
+  };
+}
+
+// What the space has of tools now, and of them those the thread's agent may call.
+export interface AgentTools {
+  now: SpaceTools;
+  offered: AnyToolSpec[];
+}
+
+// What the agent can use in its run's thread for one step of the run, as of the step's start, so
+// the step's view, calls and the scripts they run decide from one read; the next step reads again.
+export interface AgentCapabilities {
+  // The space's tools, with the org's settings the scope read; read once, when the step first
+  // needs them, so a step that needs none reads none.
+  tools(): Promise<AgentTools>;
+  // Each person whose words the step's calls are judged by, as tools' rules judge them, read once
+  // for the step.
+  people: People;
+}
+
+// What the agent can use in the scope's thread, as it stands for the step: `thread` is the thread
+// as the step read it, which narrows what its agent may call.
+export function agentCapabilities(
+  tools: Pick<Tools, "toolsIn" | "offered">,
+  scope: Pick<AgentScope, "space" | "settings">,
+  thread: Thread,
+): AgentCapabilities {
+  const { space, settings } = scope;
+  let read: Promise<AgentTools> | undefined;
+  return {
+    tools: async () =>
+      (read ??= (async () => {
+        const now = await tools.toolsIn(space, () => Promise.resolve(settings));
+        return { now, offered: await tools.offered(space, thread, now) };
+      })()),
+    people: new Map(),
   };
 }

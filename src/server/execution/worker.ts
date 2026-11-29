@@ -97,6 +97,11 @@ import type {
   ToolNames,
   Tools,
 } from "@/server/tools/registry.ts";
+import {
+  type AgentCapabilities,
+  type AgentTools,
+  agentCapabilities,
+} from "@/server/tools/scope.ts";
 
 export type RunStatus = "queued" | "running" | "waiting" | "completed" | "failed" | "cancelled";
 
@@ -355,12 +360,6 @@ function namedFor(message: ModelMessage, toModel: (id: string) => string): Model
   }
 }
 
-// What the space has of tools now, and of them those the thread's agent may call.
-interface Live {
-  now: SpaceTools;
-  offered: AnyToolSpec[];
-}
-
 // The calls a step asked for, by tool id, and what a hint is counted with of them.
 interface Hinting {
   asked: string[];
@@ -377,17 +376,12 @@ interface RunContext {
   names: ModelNames;
   // The name the model calls a tool by in text written for it.
   named: (toolId: string) => string;
-  // Calls are judged by the tools as they are now, read once a call needs them.
-  live: () => Promise<Live>;
+  // What the agent can use as of the step's start: calls are judged by the tools as they were
+  // then, read once a call needs them.
+  capabilities: AgentCapabilities;
   // What each tool is called now, read once the step asks for calls.
   titles?: (toolId: string) => ToolNames | null;
   before: ModelMessage[];
-}
-
-// The view a step reads, and the tools as they are now when it was just taken from them.
-interface Viewing {
-  view: AgentView;
-  live?: Live;
 }
 
 // Why a thread's agent takes a new view.
@@ -948,13 +942,13 @@ export function createRunWorker(options: RunWorkerOptions) {
 
   // What the step's calls are decided with.
   function callContext(ctx: RunContext): CallContext {
-    const { thread, space, live } = ctx;
-    return { thread, space, live };
+    const { thread, space, capabilities } = ctx;
+    return { thread, space, capabilities };
   }
 
   // What the calls the step asks for are recorded with, outside the write that records them.
   async function requestContext(ctx: RunContext): Promise<RequestContext> {
-    ctx.titles ??= await tools.namesNow(ctx.space, (await ctx.live()).now);
+    ctx.titles ??= await tools.namesNow(ctx.space, (await ctx.capabilities.tools()).now);
     const { deferral, titles, names } = ctx;
     return { ...callContext(ctx), left: deferral.left, titles, names };
   }
@@ -962,7 +956,7 @@ export function createRunWorker(options: RunWorkerOptions) {
   // What a step's hint is counted with: the tools it asked for, which of them only read, and
   // whether the agent may start a subagent.
   async function hinting(ctx: RunContext, asked: readonly ModelToolCall[]): Promise<Hinting> {
-    const { now, offered } = await ctx.live();
+    const { now, offered } = await ctx.capabilities.tools();
     const readOnly = new Set(
       now.every.filter((spec) => spec.annotations?.readOnlyHint === true).map((spec) => spec.name),
     );
@@ -1015,6 +1009,7 @@ export function createRunWorker(options: RunWorkerOptions) {
     for (let next = await nextCall(execution, ctx); next; next = await nextCall(execution, ctx)) {
       ran = true;
       await calls.run(next, holdOf(execution), {
+        step: callContext(ctx),
         signal: execution.controller.signal,
         threadRequest: request,
         named: ctx.named,
@@ -1040,7 +1035,11 @@ export function createRunWorker(options: RunWorkerOptions) {
 
   // The view of the space as it is now: what the thread's agent is told, the tools it is sent and
   // those left out until searched for, and what the model calls each.
-  async function viewNow(space: Space, thread: Thread, { now, offered }: Live): Promise<AgentView> {
+  async function viewNow(
+    space: Space,
+    thread: Thread,
+    { now, offered }: AgentTools,
+  ): Promise<AgentView> {
     const names = await tools.modelNames(space, now);
     const all = await tools.fromServers(space, names, now);
     const named = tools.textNamer(names);
@@ -1063,23 +1062,24 @@ export function createRunWorker(options: RunWorkerOptions) {
     };
   }
 
-  // The view the thread reads, taken again once stale and kept for the run's branch.
+  // The view the thread reads, taken again once stale, from what the step can use, and kept for the
+  // run's branch.
   async function viewOf(
     run: Pick<Run, "threadId" | "branchId">,
     space: Space,
     thread: Thread,
+    capabilities: AgentCapabilities,
     execution?: Running,
-  ): Promise<Viewing> {
+  ): Promise<AgentView> {
     const fold = await transcripts.of(run.threadId, run.branchId);
     const from = fold.last;
     const folded = fold.transcript();
     const kept = folded.view;
     const reason = staleness(folded, thread.spaceId) ?? "start";
     const before = kept && (await views.get(kept.hash));
-    if (reason === "start" && kept && before) return { view: before };
-    const live = await liveIn(space, thread);
-    const taken = await views.put(await viewNow(space, thread, live));
-    if (!execution) return { view: taken.view, live };
+    if (reason === "start" && kept && before) return before;
+    const taken = await views.put(await viewNow(space, thread, await capabilities.tools()));
+    if (!execution) return taken.view;
     await write(execution.lease, execution.run, async (append) => {
       await append({
         type: "agent.viewed",
@@ -1087,12 +1087,7 @@ export function createRunWorker(options: RunWorkerOptions) {
         data: { view: taken.hash, reason, space: thread.spaceId, from },
       });
     });
-    return { view: taken.view, live };
-  }
-
-  async function liveIn(space: Space, thread: Thread): Promise<Live> {
-    const now = await tools.toolsIn(space);
-    return { now, offered: await tools.offered(space, thread, now) };
+    return taken.view;
   }
 
   // What a run step reads at its start: the view the thread keeps, the tools it turned on, and
@@ -1100,10 +1095,10 @@ export function createRunWorker(options: RunWorkerOptions) {
   async function contextFor(
     space: Space,
     thread: Thread,
-    { view, live: read }: Viewing,
+    view: AgentView,
+    capabilities: AgentCapabilities,
   ): Promise<RunContext> {
     const names = namesOf(view);
-    let live = read && Promise.resolve(read);
     return {
       thread,
       space,
@@ -1111,7 +1106,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       deferral: await deferralOf(thread.id, view),
       names,
       named: tools.textNamer(names),
-      live: async () => (live ??= liveIn(space, thread)),
+      capabilities,
       before: await before(thread),
     };
   }
@@ -1175,13 +1170,15 @@ export function createRunWorker(options: RunWorkerOptions) {
   // leaves the thread as it is.
   async function compactFor(
     execution: Running,
-    space: Space,
+    scope: AgentScope,
     thread: Thread,
     model: Replying,
     asked: NonNullable<Awaited<ReturnType<typeof compactionAsked>>>,
   ) {
     const { run, lease, controller } = execution;
-    const viewing = await viewOf(run, space, thread, execution);
+    const { space } = scope;
+    const capabilities = agentCapabilities(tools, scope, thread);
+    const view = await viewOf(run, space, thread, capabilities, execution);
     await write(lease, run, async () => {
       if (stopIfAsked(execution, await runs.hold(lease))) return;
       await queue.admission.admit(run, { ids: [asked.id] });
@@ -1194,7 +1191,11 @@ export function createRunWorker(options: RunWorkerOptions) {
       rows: await whole(rows),
       ...(context && { used: context.used }),
       model: model.model,
-      request: await threadRequest(execution, await contextFor(space, thread, viewing), model),
+      request: await threadRequest(
+        execution,
+        await contextFor(space, thread, view, capabilities),
+        model,
+      ),
       ...(asked.focus && { focus: asked.focus }),
       actor: asked.by,
       write: async (work) =>
@@ -1232,7 +1233,7 @@ export function createRunWorker(options: RunWorkerOptions) {
     let model = await replying(execution, scope, thread);
     const asked = await compactionAsked(run);
     if (asked) {
-      await compactFor(execution, space, thread, model, asked);
+      await compactFor(execution, scope, thread, model, asked);
       return false;
     }
     // A run queued again after a decision takes in only the messages sent to steer it.
@@ -1240,8 +1241,12 @@ export function createRunWorker(options: RunWorkerOptions) {
       (row) => row.kind === "tool" && row.runId === run.id && (!row.background || !!row.moved),
     );
 
-    const contextNow = async (current: Thread) =>
-      contextFor(space, current, await viewOf(run, space, current, execution));
+    // Each step reads what the agent can use again, so a change made meanwhile counts from it on.
+    const contextNow = async (current: Thread) => {
+      const capabilities = agentCapabilities(tools, scope, current);
+      const view = await viewOf(run, space, current, capabilities, execution);
+      return contextFor(space, current, view, capabilities);
+    };
     // What a tool is given of the thread's next model call is as the step it runs in reads it.
     let ctx: RunContext | null = null;
     const nextRequest = async () =>
@@ -1253,12 +1258,13 @@ export function createRunWorker(options: RunWorkerOptions) {
     // tool calls have results to give back.
     for (let call = 0; steps < maxSteps; call += 1) {
       // A view taken now, and the reload it tells of, come before what the boundary takes in.
-      const viewing = ctx ? undefined : await viewOf(run, space, thread, execution);
+      const capabilities = ctx ? undefined : agentCapabilities(tools, scope, thread);
+      const view = capabilities && (await viewOf(run, space, thread, capabilities, execution));
       const admitted = await boundary(execution, call === 0 && !resumed);
       // A run resumed after waiting reads its context again before its calls go on, and keeps it
       // for its first model call unless they ran.
       const fresh = !ctx;
-      ctx ??= await contextFor(space, thread, viewing!);
+      ctx ??= await contextFor(space, thread, view!, capabilities!);
       const ran = await settle(execution, ctx, nextRequest);
       if (call > 0 && admitted.length === 0 && !answer) break;
       answer = false;
@@ -1581,6 +1587,7 @@ export function createRunWorker(options: RunWorkerOptions) {
       const scope = thread && (await access.agentScope(thread));
       if (!thread || !scope) throw new RunFailure({ error: "", kind: "gone" });
       const { space } = scope;
+      const capabilities = agentCapabilities(tools, scope, thread);
       const opened = await models.pickReply(
         space,
         { model: thread.model, effort: thread.effort },
@@ -1598,7 +1605,12 @@ export function createRunWorker(options: RunWorkerOptions) {
         ref,
         rows: read,
         request: await requestOf(
-          await contextFor(space, thread, await viewOf({ threadId, branchId }, space, thread)),
+          await contextFor(
+            space,
+            thread,
+            await viewOf({ threadId, branchId }, space, thread, capabilities),
+            capabilities,
+          ),
           read,
           picked.effort,
         ),

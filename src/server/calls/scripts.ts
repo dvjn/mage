@@ -332,8 +332,11 @@ export function createScripts(options: ScriptsOptions) {
     },
     async run({ code, inputs }, ctx) {
       if (code === undefined) return { ok: false, error: "The script's file was not read." };
-      const thread = await threads.find(ctx.threadId);
-      const space = thread && (await spaceStore.find(thread.spaceId));
+      // In a run's step, the thread, its space and their tools as the step read them; in a job,
+      // read now.
+      const { step } = ctx;
+      const thread = step?.thread ?? (await threads.find(ctx.threadId));
+      const space = step?.space ?? (thread && (await spaceStore.find(thread.spaceId)));
       if (!thread || !space) return { ok: false, error: "The thread is gone." };
       // A script that paused goes on from where it stood, the calls it waited on answered there.
       const resumed = await ctx.write(async () => steps.resumeOf(thread.id, ctx.callId));
@@ -352,13 +355,20 @@ export function createScripts(options: ScriptsOptions) {
         recorded = turn.catch(() => {});
         return turn;
       };
-      const callable = await callableIn(tools, thread, space, ctx.names, true);
+      const callable = await callableIn(
+        tools,
+        thread,
+        space,
+        ctx.names,
+        true,
+        await step?.capabilities.tools(),
+      );
       const titles = await tools.namesNow(space, callable.now);
       const branchId = thread.currentBranchId;
       const words = await steps.words(thread.id, branchId);
       const vouches = await steps.vouches(thread.id, branchId);
-      // Each person read once for the script's calls.
-      const people: People = new Map();
+      // Each person read once for the script's calls, or for the step it runs in.
+      const people: People = step?.capabilities.people ?? new Map();
       // The tools' rules as they stand now.
       const rulesNow = async () => ({
         ...callable.now,

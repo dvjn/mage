@@ -44,6 +44,7 @@ import type { NewEvent, Thread, ThreadStore } from "@/server/threads/types.ts";
 import { influenceOf } from "./influence.ts";
 import { type AskAnswers, askInputSchema, answersProblem } from "@/shared/ask.ts";
 import type { EventDataMap, ToolRisk, ToolScope } from "@/shared/threads/events.ts";
+import type { AgentCapabilities } from "@/server/tools/scope.ts";
 import { notOnYet } from "@/server/tools/search.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
@@ -85,12 +86,13 @@ export interface RunHold {
   ref: string | null;
 }
 
-// What the step that decides calls reads of its thread and space: what the space has of tools, and
-// of them those the thread's agent may call, read once for the step when it first has calls.
+// What the step that decides calls reads of its thread and space: what the agent can use there as
+// of the step's start, its tools read once for the step when it first has calls, and each person
+// whose words judge them read once for the step.
 export interface CallContext {
   thread: Thread;
   space: Space;
-  live: () => Promise<{ now: SpaceTools; offered: AnyToolSpec[] }>;
+  capabilities: AgentCapabilities;
 }
 
 // What the step that asks for calls read besides: the server tools left out of the request and not
@@ -115,6 +117,8 @@ export interface Runnable {
 // What a run's call runs with beyond the call: the run's stop, what the thread's next model call
 // would send, and for the search of left-out tools, those tools and how they are turned on.
 export interface CallEnv {
+  // The step the call runs in, whose thread, space and what the agent can use there it runs with.
+  step: CallContext;
   signal: AbortSignal;
   threadRequest: NonNullable<ToolContext["threadRequest"]>;
   named: ToolContext["named"];
@@ -311,14 +315,16 @@ export function createCalls(options: CallsOptions) {
   }
 
   // Whose words the branch's agent read and the vouches for now it holds, read once when asked.
-  function authorityOf(threadId: string, branchId: string) {
+  // The branch's words and vouches are read again for each set of calls judged together, as
+  // messages may come in between; each person once for them, or once for the step when it gives
+  // those it read.
+  function authorityOf(threadId: string, branchId: string, people: People = new Map()) {
     let words: ReturnType<Queue["words"]> | undefined;
     let vouches: ReturnType<CallStore["vouches"]> | undefined;
     return {
       words: async () => (words ??= options.queue.words(threadId, branchId)),
       vouches: async () => (vouches ??= store.vouches(threadId, branchId)),
-      // Each person read once for the calls judged together.
-      people: new Map() as People,
+      people,
     };
   }
 
@@ -450,10 +456,10 @@ export function createCalls(options: CallsOptions) {
       ctx: RequestContext,
     ) {
       const { run } = hold;
-      const { thread, space, left, titles: named } = ctx;
-      const { now, offered } = await ctx.live();
+      const { thread, space, left, titles: named, capabilities } = ctx;
+      const { now, offered } = await capabilities.tools();
       return held(hold, async (append) => {
-        const authority = authorityOf(run.threadId, run.branchId);
+        const authority = authorityOf(run.threadId, run.branchId, capabilities.people);
         const tools = options.tools;
         const made: Parameters<CallStore["insert"]>[0] = [];
         for (const call of asked) {
@@ -549,14 +555,14 @@ export function createCalls(options: CallsOptions) {
     // longer holds or whose tool is gone; "wait" when none may and some wait for a person.
     async next(hold: RunHold, ctx: CallContext): Promise<Runnable | "wait" | null> {
       const { run } = hold;
-      const { thread, space } = ctx;
+      const { thread, space, capabilities } = ctx;
       return held(hold, async (append) => {
-        const authority = authorityOf(run.threadId, run.branchId);
+        const authority = authorityOf(run.threadId, run.branchId, capabilities.people);
         let waiting = false;
         const tools = options.tools;
         const left = (await store.openFor(run.threadId, run.id)).filter((row) => !row.background);
         if (left.length === 0) return null;
-        const { now, offered } = await ctx.live();
+        const { now, offered } = await capabilities.tools();
         const records = await callRecords(threads, run.threadId, left);
         const judging = { thread, space, now, model: hold.ref, authority };
         // A call another made is the caller's to run; one that still waits holds its caller paused.
@@ -672,9 +678,7 @@ export function createCalls(options: CallsOptions) {
         throw err;
       }
       const started = now().getTime();
-      const thread = await threads.find(run.threadId);
-      const space = thread && (await spaceStore.find(thread.spaceId));
-      if (!thread || !space) throw new LeaseLost(`run ${run.id}`);
+      const { space } = env.step;
       // The search for left-out tools is given them, and turns them on for the rest of the thread.
       const deferral = spec.deferral === "search" ? await env.deferral() : null;
       const span = toolSpan(call.toolId, call.id, input);
@@ -720,6 +724,7 @@ export function createCalls(options: CallsOptions) {
             }),
             ...(call.answers && { answers: call.answers }),
             threadRequest: env.threadRequest,
+            step: env.step,
             named: env.named,
             names: env.names,
             ...(deferral && {
