@@ -465,7 +465,7 @@ export interface TranscriptFold {
   fork(): TranscriptFold;
 }
 
-// All a fold holds, which a fork starts from a copy of.
+// All a fold holds, which a fork shares with the fold it came from until either changes it.
 interface FoldState {
   rows: TranscriptRow[];
   indexOf: Map<string, number>;
@@ -510,10 +510,51 @@ export function createFold(from?: FoldState): TranscriptFold {
     people: new Map(),
     compacting: new Set(),
   };
-  const { rows, indexOf, changed, touchedAt, turns, waitingMessages, waitingNotices, silentRows } =
+  let { rows, indexOf, changed, touchedAt, turns, waitingMessages, waitingNotices, silentRows } =
     state;
-  const { replies, calls, usage, people, compacting } = state;
+  let { replies, calls, usage, people, compacting } = state;
   let { run, last, view, context } = state;
+  // What this fold may change in place: what it made, and what it copied since it last forked. The
+  // rest it shares with the folds it forked from or into, and copies the first time it changes it,
+  // so a fork costs what its events change, and a fold once read never changes for a fork's events.
+  // Its run is its own, as reading the transcript sets what the run waits on; a fold made afresh
+  // copies its empty structures once.
+  let mine = new WeakSet<object>(run ? [run] : []);
+  function own<T extends object>(value: T, copy: (value: T) => T): T {
+    if (mine.has(value)) return value;
+    const copied = copy(value);
+    mine.add(copied);
+    return copied;
+  }
+  // Each structure, made this fold's own to change.
+  const write = {
+    rows: () => (rows = own(rows, (list) => list.slice())),
+    indexOf: () => (indexOf = own(indexOf, (map) => new Map(map))),
+    changed: () => (changed = own(changed, (list) => list.slice())),
+    touchedAt: () => (touchedAt = own(touchedAt, (list) => list.slice())),
+    turns: () => (turns = own(turns, (list) => list.slice())),
+    waitingMessages: () => (waitingMessages = own(waitingMessages, (map) => new Map(map))),
+    waitingNotices: () => (waitingNotices = own(waitingNotices, (map) => new Map(map))),
+    silentRows: () => (silentRows = own(silentRows, (map) => new Map(map))),
+    replies: () => (replies = own(replies, (map) => new Map(map))),
+    calls: () => (calls = own(calls, (map) => new Map(map))),
+    usage: () => (usage = own(usage, (used) => ({ ...used }))),
+    people: () => (people = own(people, (map) => new Map(map))),
+    compacting: () => (compacting = own(compacting, (set) => new Set(set))),
+  };
+  // The row, made this fold's own to change: one shared is copied, and the copy takes its place
+  // in the list and in each map that holds it.
+  function edit<T extends TranscriptRow>(row: T): T {
+    if (mine.has(row)) return row;
+    const copy = { ...row };
+    mine.add(copy);
+    const index = indexOf.get(row.id);
+    if (index !== undefined && rows[index] === row) write.rows()[index] = copy;
+    if (replies.get(row.id) === row) write.replies().set(row.id, copy as AgentRow);
+    if (calls.get(row.id) === row) write.calls().set(row.id, copy as ToolRow);
+    if (silentRows.get(row.id) === row) write.silentRows().set(row.id, copy as NoticeRow);
+    return copy;
+  }
   const personOf = (userId: string): Person =>
     people.get(userId) ?? { kind: "user", userId, name: null, former: true };
 
@@ -523,13 +564,15 @@ export function createFold(from?: FoldState): TranscriptFold {
     run = null;
     for (const reply of replies.values()) {
       if (reply.status !== "streaming") continue;
-      reply.status = "interrupted";
+      edit(reply).status = "interrupted";
       touch(reply.id);
     }
-    for (const id of waitingMessages.keys()) if (!keep.includes(id)) waitingMessages.delete(id);
+    for (const id of waitingMessages.keys()) {
+      if (!keep.includes(id)) write.waitingMessages().delete(id);
+    }
     for (const call of calls.values()) {
       if (call.state !== "waiting" && call.state !== "ready") continue;
-      call.state = "cancelled";
+      edit(call).state = "cancelled";
       touch(call.id);
     }
   }
@@ -538,10 +581,10 @@ export function createFold(from?: FoldState): TranscriptFold {
   function endAt(id: string) {
     const index = indexOf.get(id);
     if (index === undefined) return;
-    for (const row of rows.splice(index + 1)) indexOf.delete(row.id);
-    changed.length = Math.min(changed.length, rows.length);
-    touchedAt.length = Math.min(touchedAt.length, rows.length);
-    turns.length = rows.length;
+    for (const row of write.rows().splice(index + 1)) write.indexOf().delete(row.id);
+    write.changed().length = Math.min(changed.length, rows.length);
+    write.touchedAt().length = Math.min(touchedAt.length, rows.length);
+    write.turns().length = rows.length;
   }
 
   // Folds the event in, adding the rows it makes with `push` and naming the rows it changes with
@@ -557,7 +600,7 @@ export function createFold(from?: FoldState): TranscriptFold {
       return;
     }
     const event = parsed.data;
-    if (event.actor.kind === "user") people.set(event.actor.userId, event.actor);
+    if (event.actor.kind === "user") write.people().set(event.actor.userId, event.actor);
     switch (event.type) {
       case "message": {
         if (event.actor.kind !== "user") break;
@@ -573,19 +616,22 @@ export function createFold(from?: FoldState): TranscriptFold {
           ...(event.data.command && { command: event.data.command }),
         };
         if (event.data.quiet) push({ kind: "human", ...message, quiet: true });
-        else waitingMessages.set(event.id, { ...message, mode: event.data.mode });
+        else write.waitingMessages().set(event.id, { ...message, mode: event.data.mode });
         break;
       }
       case "message.changed": {
         const message = waitingMessages.get(event.data.messageId);
         if (!message) break;
-        if (event.data.parts) message.text = textOf(event.data.parts);
-        if (event.data.mode) message.mode = event.data.mode;
+        write.waitingMessages().set(message.id, {
+          ...message,
+          ...(event.data.parts && { text: textOf(event.data.parts) }),
+          ...(event.data.mode && { mode: event.data.mode }),
+        });
         break;
       }
       case "message.withdrawn":
       case "message.dropped":
-        waitingMessages.delete(event.data.messageId);
+        write.waitingMessages().delete(event.data.messageId);
         break;
       case "notice": {
         const { kind, source, influence, to, task, actor } = event.data;
@@ -623,10 +669,10 @@ export function createFold(from?: FoldState): TranscriptFold {
           ...(rowId && { rowId }),
           ...(silent && { silent: true as const }),
         };
-        waitingNotices.set(event.id, message);
+        write.waitingNotices().set(event.id, message);
         if (silent) {
           const shown: NoticeRow = { kind: "notice", ...message };
-          silentRows.set(event.id, shown);
+          write.silentRows().set(event.id, shown);
           push(shown);
         }
         break;
@@ -644,12 +690,12 @@ export function createFold(from?: FoldState): TranscriptFold {
         for (const id of event.data.messageIds) {
           const told = waitingNotices.get(id);
           if (told) {
-            waitingNotices.delete(id);
+            write.waitingNotices().delete(id);
             // A silent one was shown when it was made; now it is read.
             const shown = silentRows.get(id);
             if (shown && indexOf.has(id)) {
-              silentRows.delete(id);
-              shown.taken = event.seq;
+              edit(shown).taken = event.seq;
+              write.silentRows().delete(id);
               touch(id);
               continue;
             }
@@ -658,8 +704,8 @@ export function createFold(from?: FoldState): TranscriptFold {
           }
           const message = waitingMessages.get(id);
           if (!message) continue;
-          waitingMessages.delete(id);
-          if (asksToCompact(message)) compacting.add(event.data.runId);
+          write.waitingMessages().delete(id);
+          if (asksToCompact(message)) write.compacting().add(event.data.runId);
           const { mode: _mode, ...admitted } = message;
           push({ kind: "human", ...admitted, seq: event.seq, quiet: false });
         }
@@ -680,13 +726,14 @@ export function createFold(from?: FoldState): TranscriptFold {
           usage: null,
           retried: false,
         };
-        replies.set(reply.id, reply);
+        write.replies().set(reply.id, reply);
         push(reply);
         break;
       }
       case "message.completed": {
-        const reply = replies.get(event.data.messageId);
-        if (!reply) break;
+        const found = replies.get(event.data.messageId);
+        if (!found) break;
+        const reply = edit(found);
         reply.text = textOf(event.data.parts);
         reply.reasoning = reasoningOf(event.data.parts);
         const signed = signedOf(event.data.parts);
@@ -698,7 +745,7 @@ export function createFold(from?: FoldState): TranscriptFold {
         if (files.length > 0) reply.files = files;
         if (event.data.usage) {
           reply.usage = event.data.usage;
-          addUsage(usage, event.data.usage);
+          addUsage(write.usage(), event.data.usage);
           const { inputTokens, outputTokens } = event.data.usage;
           const window = event.data.contextWindow;
           // A model whose window is not known keeps what the agent was told.
@@ -714,12 +761,12 @@ export function createFold(from?: FoldState): TranscriptFold {
       }
       case "run.created":
         if (event.data.reason === "retry" && compacting.has(event.data.continuesRunId ?? "")) {
-          compacting.add(event.data.runId);
+          write.compacting().add(event.data.runId);
         }
         if (event.data.reason === "retry") {
           for (const reply of replies.values()) {
             if (reply.runId === event.data.continuesRunId && reply.status !== "completed") {
-              reply.retried = true;
+              edit(reply).retried = true;
               touch(reply.id);
             }
           }
@@ -779,14 +826,15 @@ export function createFold(from?: FoldState): TranscriptFold {
           output: null,
           ms: null,
         };
-        calls.set(callId, call);
+        write.calls().set(callId, call);
         push(call);
         break;
       }
       case "tool.approved":
       case "tool.denied": {
-        const call = calls.get(event.data.callId);
-        if (!call || (call.state !== "waiting" && call.state !== "ready")) break;
+        const found = calls.get(event.data.callId);
+        if (!found || (found.state !== "waiting" && found.state !== "ready")) break;
+        const call = edit(found);
         if (event.type === "tool.approved") {
           call.state = "ready";
         } else {
@@ -806,8 +854,9 @@ export function createFold(from?: FoldState): TranscriptFold {
         break;
       }
       case "tool.answered": {
-        const call = calls.get(event.data.callId);
-        if (!call || call.state !== "waiting" || event.actor.kind !== "user") break;
+        const found = calls.get(event.data.callId);
+        if (!found || found.state !== "waiting" || event.actor.kind !== "user") break;
+        const call = edit(found);
         call.state = "ready";
         call.answers = event.data.answers;
         call.decision = { allow: true, scope: "once", by: event.actor, seq: event.seq };
@@ -815,8 +864,9 @@ export function createFold(from?: FoldState): TranscriptFold {
         break;
       }
       case "tool.ran": {
-        const call = calls.get(event.data.callId);
-        if (!call) break;
+        const found = calls.get(event.data.callId);
+        if (!found) break;
+        const call = edit(found);
         if (event.data.ranAs) call.ranAs = personOf(event.data.ranAs);
         const standing = event.data.standingOn ? calls.get(event.data.standingOn) : undefined;
         if (standing?.decision) {
@@ -837,8 +887,9 @@ export function createFold(from?: FoldState): TranscriptFold {
         break;
       }
       case "tool.moved": {
-        const call = calls.get(event.data.callId);
-        if (!call || call.background) break;
+        const found = calls.get(event.data.callId);
+        if (!found || found.background) break;
+        const call = edit(found);
         call.background = true;
         call.moved = { seq: event.seq, at: event.createdAt };
         touch(call.id);
@@ -858,7 +909,7 @@ export function createFold(from?: FoldState): TranscriptFold {
           tokensAfter: tokensAfter ?? null,
         });
         if (used) {
-          addUsage(usage, used);
+          addUsage(write.usage(), used);
         }
         // The use measured last, less what the summary is thought to save; the prompt and tools
         // still count.
@@ -884,7 +935,7 @@ export function createFold(from?: FoldState): TranscriptFold {
         break;
       case "thread.renamed":
         if (event.data.usage) {
-          addUsage(usage, event.data.usage);
+          addUsage(write.usage(), event.data.usage);
         }
         break;
       case "run.completed":
@@ -946,10 +997,11 @@ export function createFold(from?: FoldState): TranscriptFold {
       apply(
         raw,
         (row) => {
-          indexOf.set(row.id, rows.length);
+          mine.add(row);
+          write.indexOf().set(row.id, rows.length);
           touched.add(rows.length);
-          rows.push(row);
-          turns.push(null);
+          write.rows().push(row);
+          write.turns().push(null);
         },
         (id) => {
           const index = indexOf.get(id);
@@ -959,8 +1011,8 @@ export function createFold(from?: FoldState): TranscriptFold {
       // A branch that ends at a row leaves out those after it.
       for (const index of touched) if (index >= rows.length) touched.delete(index);
       for (const index of touched) {
-        changed[index] = raw.seq;
-        touchedAt[index] = raw.seq;
+        write.changed()[index] = raw.seq;
+        write.touchedAt()[index] = raw.seq;
       }
       // A row's turn follows from the agent's rows around it, so the turns of each run of them a
       // changed row is in are worked out again.
@@ -973,8 +1025,8 @@ export function createFold(from?: FoldState): TranscriptFold {
           done.add(at);
           const before = turns[at];
           if (before?.continued === turn?.continued && before?.model === turn?.model) return;
-          turns[at] = turn;
-          changed[at] = raw.seq;
+          write.turns()[at] = turn;
+          write.changed()[at] = raw.seq;
         });
       }
     },
@@ -1012,8 +1064,28 @@ export function createFold(from?: FoldState): TranscriptFold {
     },
 
     fork() {
-      // One copy of everything, so rows the maps hold stay the rows the list holds.
-      return createFold(structuredClone({ ...state, run, last, view, context }));
+      // From here each copies what it changes of all they hold, but the run, which each has its own.
+      const fork = createFold({
+        rows,
+        indexOf,
+        changed,
+        touchedAt,
+        turns,
+        waitingMessages,
+        waitingNotices,
+        silentRows,
+        replies,
+        calls,
+        usage,
+        people,
+        compacting,
+        run: run && { ...run },
+        last,
+        view,
+        context,
+      });
+      mine = new WeakSet(run ? [run] : []);
+      return fork;
     },
   };
 }
