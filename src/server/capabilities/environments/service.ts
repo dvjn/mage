@@ -20,7 +20,6 @@ import { ulid } from "ulid";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import { silentChange } from "@/server/journal/notices/index.ts";
-import type { Queue } from "@/server/queue/queue.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Spaces } from "@/server/tenancy/spaces/index.ts";
@@ -51,6 +50,7 @@ import {
   type HostTarget,
 } from "./adapter.ts";
 import { createCloser } from "./closing.ts";
+import type { NoticePoster } from "./ports.ts";
 import type { EnvironmentStore, ListedHostRow, WorkspaceRow } from "./store.ts";
 import { workspaceToolset } from "./workspaces.ts";
 
@@ -83,7 +83,7 @@ class OpenedMeanwhile extends Error {}
 export interface EnvironmentsOptions {
   store: EnvironmentStore;
   spaces: Pick<Spaces, "require" | "list">;
-  queue: Pick<Queue, "enqueue">;
+  queue: NoticePoster;
   // Holds threads' rows for a write to their workspaces, which takes them first.
   log: Pick<ThreadLog, "write">;
   transact: Transact;

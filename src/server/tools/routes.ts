@@ -10,9 +10,9 @@ import {
 } from "@/shared/tools.ts";
 
 import type { ThreadAccess } from "@/server/access/access.ts";
-import type { Calls } from "@/server/calls/calls.ts";
 
 import type { ToolPolicies } from "./policies.ts";
+import type { CallActions } from "./ports.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/index.ts";
 
 const toolDecision = jsonBody(toolDecisionSchema, "allow is required; scope is once or for_now");
@@ -33,7 +33,7 @@ export function toolRoutes(options: {
   toolPolicies: ToolPolicies;
   // Who may act in a thread, and its calls; apps that serve no threads go without.
   access?: Pick<ThreadAccess, "require">;
-  calls?: Pick<Calls, "decide" | "answer" | "toJob" | "cancel">;
+  calls?: CallActions;
 }) {
   const { tools, toolPolicies } = options;
   const calls = () => options.calls!;

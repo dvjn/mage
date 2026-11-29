@@ -1,14 +1,5 @@
 {
   "upward": {
-    "capabilities → admission": {
-      "capabilities/environments/service.ts": ["queue/queue.ts"]
-    },
-    "capabilities → runtime": {
-      "capabilities/tools/registry.ts": ["calls/live.ts"]
-    },
-    "policy → runtime": {
-      "tools/routes.ts": ["calls/calls.ts"]
-    },
     "admission → runtime": {
       "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"],
       "threads/branches.ts": ["execution/execution.ts"],

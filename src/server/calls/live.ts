@@ -7,6 +7,7 @@
 
 import type { AfterCommit, Sync, Transact } from "@/server/platform/sync/sync.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { LiveReporter } from "@/server/capabilities/tools/index.ts";
 import type { LiveChunk, LiveProgress } from "@/shared/threads/events.ts";
 
 import type { LiveStore } from "./live-store.ts";
@@ -15,14 +16,6 @@ import type { LiveStore } from "./live-store.ts";
 export const LIVE_CHARS = 64_000;
 // The least time between two pieces of one call stored.
 export const LIVE_FLUSH_MS = 100;
-
-// What a tool reports while its call runs.
-export interface LiveReporter {
-  // Adds to what the call printed.
-  output(text: string): void;
-  // Says how far the call has come.
-  progress(progress: LiveProgress): void;
-}
 
 export interface LiveOptions {
   store: LiveStore;

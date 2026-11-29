@@ -16,6 +16,7 @@ export type {
   CallStates,
   CallView,
   DeferredTool,
+  LiveReporter,
   ModelNames,
   People,
   ProducedFile,

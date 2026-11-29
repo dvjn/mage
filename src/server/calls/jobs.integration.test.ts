@@ -11,7 +11,7 @@ import type { LiveChunk } from "@/shared/threads/events.ts";
 import { EDITORS } from "@/shared/tools.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 
-import type { LiveReporter } from "@/server/calls/live.ts";
+import type { LiveReporter } from "@/server/capabilities/tools/index.ts";
 import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 
 // A tool that runs until the test finishes it, by the label of its call.

@@ -20,7 +20,7 @@ import type { Access, Reader, ThreadGate } from "@/server/tenancy/scopes/index.t
 import type { NewEvent, Thread, Word } from "@/server/journal/thread/index.ts";
 import type { AskAnswers } from "@/shared/ask.ts";
 import { mcpToolOf } from "@/shared/mcp.ts";
-import type { Influencer, ToolRisk, ToolScope } from "@/shared/threads/events.ts";
+import type { Influencer, LiveProgress, ToolRisk, ToolScope } from "@/shared/threads/events.ts";
 import {
   textOf,
   toolIdNow,
@@ -43,7 +43,6 @@ import type { Work } from "@/shared/jobs.ts";
 import type { SubagentSummary } from "@/shared/subagents.ts";
 import type { CallEffect, ShownRow } from "@/shared/threads/rows.ts";
 
-import type { LiveReporter } from "@/server/calls/live.ts";
 import type { AgentCapabilities } from "./scope.ts";
 import type { ThreadToolStore } from "./thread-tool-store.ts";
 import { choiceInWords, TOP_LEVEL_CHOICES } from "./signatures.ts";
@@ -133,6 +132,14 @@ export interface ToolContext {
   write<T>(
     work: (append: (event: NewEvent, title?: string) => Promise<{ seq: number }>) => Promise<T>,
   ): Promise<T>;
+}
+
+// What a tool reports while its call runs.
+export interface LiveReporter {
+  // Adds to what the call printed.
+  output(text: string): void;
+  // Says how far the call has come.
+  progress(progress: LiveProgress): void;
 }
 
 // A tool as MCP defines one: its name (the tool's id), what it is called and does, and the JSON
