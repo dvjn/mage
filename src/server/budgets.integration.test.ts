@@ -67,7 +67,7 @@ const GROWS: Record<string, { counts: [number, number]; why: string }> = {
     why: "each space reads its org and its creator on its own",
   },
   "thread stream event": {
-    counts: [95, 285],
+    counts: [95, 283],
     why: "each follower's listeners read the thread, access, activity and tasks again from its id",
   },
 };
@@ -123,7 +123,7 @@ const REPEATS: Record<string, Record<string, string>> = {
     "activitySeen (views/read-store.ts) 12× (1 distinct)": FOLLOWER,
     "branches (threads/store.ts) 3× (1 distinct)": FOLLOWER,
     "children (threads/store.ts) 9× (1 distinct)": FOLLOWER,
-    "eventsWhere (threads/store.ts) 9× (3 distinct)": FOLLOWER,
+    "eventsWhere (threads/store.ts) 6× (2 distinct)": FOLLOWER,
     "find (spaces/store.ts) 48× (1 distinct)": FOLLOWER,
     "find (threads/store.ts) 33× (1 distinct)": FOLLOWER,
     "get (orgs/setting-store.ts) 36× (1 distinct)": FOLLOWER,

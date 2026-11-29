@@ -41,6 +41,8 @@ export function createTranscripts(
   writing: () => boolean = () => false,
 ) {
   const held = new Map<string, { folds: Map<string, Held>; holders: number }>();
+  // Reads of held folds under way, each with the stamp it is at least as new as.
+  const reading = new Map<string, { fold: Promise<TranscriptFold>; stamp: number }>();
   // Told through the signals, so every instance's folds go, whichever saw people leave.
   hooks?.on("org.membersSettled", ({ left }) => {
     if (left.length > 0) signals?.peopleLeft();
@@ -53,6 +55,48 @@ export function createTranscripts(
     for (const entry of held.values()) entry.folds.clear();
   });
 
+  async function refresh(
+    threadId: string,
+    branch: string,
+    found: StampedThread | null | undefined,
+    given: Held | undefined,
+    folds: Map<string, Held> | undefined,
+  ): Promise<TranscriptFold> {
+    let entry = given;
+    // From the newest event folded in, so one read both checks it is still there and brings
+    // the fold up to date.
+    let events = await threads.eventsAfter(
+      threadId,
+      Math.max(0, (entry?.fold.last ?? 0) - 1),
+      branch,
+    );
+    if (entry && entry.fold.last > 0) {
+      if (events[0]?.id === entry.lastId) events = events.slice(1);
+      else {
+        entry = undefined;
+        events = await threads.eventsAfter(threadId, 0, branch);
+      }
+    }
+    const stamp = Math.max(found?.lastEventSeq ?? 0, events.at(-1)?.seq ?? entry?.stamp ?? 0);
+    if (entry && events.length === 0) {
+      if (stamp > entry.stamp && folds?.get(branch) === entry)
+        folds.set(branch, { ...entry, stamp });
+      return entry.fold;
+    }
+    const fold = entry ? entry.fold.fork() : createFold();
+    let lastId = entry?.lastId ?? null;
+    for (const event of events) {
+      fold.add(eventSummary(event));
+      lastId = event.id;
+    }
+    // Kept for others, unless another read kept a newer one meanwhile.
+    const kept = folds?.get(branch);
+    if (folds && !writing() && (!kept || kept.fold.last <= fold.last)) {
+      folds.set(branch, { fold, lastId, stamp });
+    }
+    return fold;
+  }
+
   return {
     // The transcript of the branch, the thread's current one when none is named, up to its
     // newest event.
@@ -62,40 +106,22 @@ export function createTranscripts(
       const found = row ?? (branchId ? undefined : await threads.find(threadId));
       const branch = branchId ?? found?.currentBranchId ?? threadId;
       const folds = held.get(threadId)?.folds;
-      let entry = folds?.get(branch);
+      const entry = folds?.get(branch);
       if (entry && row && entry.stamp >= row.lastEventSeq) return entry.fold;
-      // From the newest event folded in, so one read both checks it is still there and brings
-      // the fold up to date.
-      let events = await threads.eventsAfter(
-        threadId,
-        Math.max(0, (entry?.fold.last ?? 0) - 1),
-        branch,
-      );
-      if (entry && entry.fold.last > 0) {
-        if (events[0]?.id === entry.lastId) events = events.slice(1);
-        else {
-          entry = undefined;
-          events = await threads.eventsAfter(threadId, 0, branch);
-        }
+      if (!folds || writing()) return await refresh(threadId, branch, found, entry, folds);
+      // Readers of one moment of a held thread, as each follower told of one event, share one
+      // read of the log.
+      const key = `${threadId}\u0000${branch}`;
+      const pending = reading.get(key);
+      if (pending && row && pending.stamp >= row.lastEventSeq) return await pending.fold;
+      const fold = refresh(threadId, branch, found, entry, folds);
+      const mine = { fold, stamp: row?.lastEventSeq ?? 0 };
+      reading.set(key, mine);
+      try {
+        return await fold;
+      } finally {
+        if (reading.get(key) === mine) reading.delete(key);
       }
-      const stamp = Math.max(found?.lastEventSeq ?? 0, events.at(-1)?.seq ?? entry?.stamp ?? 0);
-      if (entry && events.length === 0) {
-        if (stamp > entry.stamp && folds?.get(branch) === entry)
-          folds.set(branch, { ...entry, stamp });
-        return entry.fold;
-      }
-      const fold = entry ? entry.fold.fork() : createFold();
-      let lastId = entry?.lastId ?? null;
-      for (const event of events) {
-        fold.add(eventSummary(event));
-        lastId = event.id;
-      }
-      // Kept for others, unless another read kept a newer one meanwhile.
-      const kept = folds?.get(branch);
-      if (folds && !writing() && (!kept || kept.fold.last <= fold.last)) {
-        folds.set(branch, { fold, lastId, stamp });
-      }
-      return fold;
     },
 
     // The rows with the results kept apart from the log read back into them.
