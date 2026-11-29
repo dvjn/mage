@@ -23,7 +23,7 @@ const routesOfAnother = {
 const outOfFolder = { regex: "^\\.\\./", message: "Import another folder's code by its @/ path." };
 // What readers are shown is read by routes alone, which the app and the entry point mount.
 const readModels = {
-  regex: "^@/server/views/(?!schema\\.ts$)",
+  group: ["@/server/views/**", "!@/server/views/schema.ts"],
   message: "Only the app, the entry point and routes read views.",
 };
 const webCode = { regex: "^@/web/", message: "Only the web client imports web code." };
@@ -113,7 +113,19 @@ function timedOrPosted(own: string, other: string) {
             storeOfAnother,
             routesOfAnother,
             {
-              regex: `^@/server/(${other}|execution|subagents|tasks)/|^@/server/threads/(?!schema\\.ts$)|^@/server/tools/(?!registry\\.ts$)|^@/server/calls/(live|live-store|ask)\\.ts$`,
+              group: [
+                `@/server/${other}/**`,
+                "@/server/execution/**",
+                "@/server/subagents/**",
+                "@/server/tasks/**",
+                "@/server/threads/**",
+                "!@/server/threads/schema.ts",
+                "@/server/tools/**",
+                "!@/server/tools/registry.ts",
+                "@/server/calls/live.ts",
+                "@/server/calls/live-store.ts",
+                "@/server/calls/ask.ts",
+              ],
               message: `The ${own} import neither the ${other}, threads, runs nor the agent but its tools' registry.`,
             },
           ],
@@ -370,7 +382,13 @@ export default defineConfig({
                 readModels,
                 webCode,
                 {
-                  regex: "^@/server/(?!db/|kernel/|sync/|oauth/)",
+                  group: [
+                    "@/server/**",
+                    "!@/server/db/**",
+                    "!@/server/kernel/**",
+                    "!@/server/sync/**",
+                    "!@/server/oauth/**",
+                  ],
                   message: "Sign-ins import the database, the kernel and sync alone.",
                 },
               ],
