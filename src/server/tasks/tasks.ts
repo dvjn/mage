@@ -289,10 +289,13 @@ export function createTasks(options: TasksOptions) {
     {
       archived = false,
       subagents: given,
+      rows: read,
     }: {
       archived?: boolean;
       // The subagents of the scope's thread, retired ones among them, when the caller has them.
       subagents?: readonly { record: Pick<SubagentRecord, "threadId" | "name" | "archivedAt"> }[];
+      // The rows of the scope's thread's transcript, when the caller has read them.
+      rows?: readonly TranscriptRow[];
     } = {},
   ): Promise<TaskList> {
     const { thread, space, settings } = scope;
@@ -307,7 +310,7 @@ export function createTasks(options: TasksOptions) {
     // A subagent's thread is read alike its starter's, so who may post in one may in the other.
     const owner = own ? thread : await threads.find(ownerId);
     const writers = owner
-      ? writersFrom((await options.transcripts.of(owner)).transcript().rows)
+      ? writersFrom(own && read ? read : (await options.transcripts.of(owner)).transcript().rows)
       : [];
     const posters = owner
       ? await options.access.allowedAmong(
