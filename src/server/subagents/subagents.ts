@@ -18,7 +18,7 @@
 
 import { ulid } from "ulid";
 
-import type { Reader, ThreadAccess } from "@/server/access/access.ts";
+import type { Reader, ThreadAccess } from "@/server/policy/access/index.ts";
 import { agentNameFrom } from "@/server/tenancy/spaces/index.ts";
 import type { CallEffect } from "@/shared/threads/rows.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
@@ -74,7 +74,7 @@ import type {
   Toolset,
   ToolSpec,
 } from "@/server/capabilities/tools/index.ts";
-import { AGENT_NAME, influenceIn } from "@/server/calls/influence.ts";
+import { AGENT_NAME, influenceIn } from "@/server/policy/influence/index.ts";
 import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 
 export interface SubagentRecord {

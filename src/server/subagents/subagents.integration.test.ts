@@ -13,7 +13,7 @@ import { type ToolRow, transcriptOf } from "@/shared/transcript.ts";
 import { NOTICES_HEADING } from "@/server/capabilities/agent/context.ts";
 import { LIVE_LIMIT, MESSAGE_LIMIT, RUNNING_LIMIT } from "./subagents.ts";
 import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
-import { influenceIn } from "@/server/calls/influence.ts";
+import { influenceIn } from "@/server/policy/influence/index.ts";
 import * as z from "zod";
 
 // The notices the model is given together, and that as the call's texts show it.

@@ -17,7 +17,7 @@ import type { Transact } from "@/server/platform/sync/sync.ts";
 import type { Models, OrgModels } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { SharedThread } from "@/shared/guests.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
 import { statusOf, type ThreadShow, type ThreadStatus } from "@/shared/thread-status.ts";

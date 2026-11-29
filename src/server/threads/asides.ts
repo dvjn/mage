@@ -7,7 +7,7 @@
 import { asc, eq, inArray, and } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";

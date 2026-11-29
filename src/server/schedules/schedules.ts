@@ -12,7 +12,7 @@ import { Cron } from "croner";
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Reader } from "@/server/access/access.ts";
+import type { Reader } from "@/server/policy/access/index.ts";
 import type { CallPresentation, Toolset, ToolSpec } from "@/server/capabilities/tools/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";

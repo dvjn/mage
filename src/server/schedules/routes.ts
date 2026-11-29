@@ -4,7 +4,7 @@
 import { Hono } from "hono";
 import * as z from "zod";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import { type ApiEnv, queryOf, signedIn } from "@/server/platform/http.ts";
 
 import type { Schedules } from "./schedules.ts";

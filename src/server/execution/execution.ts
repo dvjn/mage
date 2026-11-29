@@ -8,7 +8,7 @@
 // What a thread's agent is offered and reads beyond Mage's own comes from the systems that
 // contribute it.
 
-import type { Reader } from "@/server/access/access.ts";
+import type { Reader } from "@/server/policy/access/index.ts";
 import type { Calls } from "@/server/calls/calls.ts";
 import type { Hooks } from "@/server/platform/kernel/hooks.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";

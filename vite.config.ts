@@ -118,7 +118,7 @@ function timedOrPosted(own: string, other: string): Pattern[] {
         "@/server/journal/**",
         "!@/server/journal/thread/schema.ts",
         "!@/server/journal/notices/index.ts",
-        "@/server/tools/**",
+        "@/server/policy/rules/**",
         "!@/server/capabilities/tools/registry.ts",
         "@/server/calls/live.ts",
         "@/server/calls/live-store.ts",

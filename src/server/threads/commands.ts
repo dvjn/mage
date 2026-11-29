@@ -4,7 +4,7 @@
 // What a command stands for is worked out as it is sent and kept with the message, so the agent
 // reads what it meant then. Beside them, Mage's own: compacting the thread and asking aside.
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import { type McpServers, promptHint } from "@/server/capabilities/mcp/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Skill, Skills } from "@/server/capabilities/skills/index.ts";

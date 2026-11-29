@@ -4,7 +4,7 @@
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
-import type { Reader as AccessReader } from "@/server/access/access.ts";
+import type { Reader as AccessReader } from "@/server/policy/access/index.ts";
 
 import type { ThreadFollowStore } from "./follow-store.ts";
 

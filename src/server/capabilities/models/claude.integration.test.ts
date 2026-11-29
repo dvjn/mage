@@ -7,7 +7,7 @@ import type { Webhooks } from "@/server/webhooks/webhooks.ts";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ToolPolicies } from "@/server/tools/policies.ts";
+import type { ToolPolicies } from "@/server/policy/rules/index.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/registry.ts";
 import { createApp } from "@/server/app.ts";
 import { openStoreDatabase } from "@/server/testing/database.ts";

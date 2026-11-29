@@ -25,7 +25,7 @@ import type { Principal } from "@/server/platform/identity.ts";
 import type { ArtifactRole } from "@/shared/artifacts.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import { spaceNameFor } from "@/shared/spaces.ts";
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import { type Page, PAGE_LIMIT } from "@/shared/paging.ts";
 import type { GuestStore } from "@/server/tenancy/guests/index.ts";
 import type { ThreadStore } from "@/server/journal/thread/index.ts";

@@ -6,7 +6,7 @@
 // untitled thread and brings the notices that open it ahead of it, and whoever hears of posts does
 // so in the write that stores them.
 
-import type { Reader, ThreadAccess } from "@/server/access/access.ts";
+import type { Reader, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";

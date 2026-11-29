@@ -10,8 +10,8 @@
 // may read. Each row written again shows its versions.
 
 import type { Subagents } from "@/server/subagents/subagents.ts";
-import { influenceParts } from "@/server/calls/influence.ts";
-import { canUse } from "@/server/tools/authority.ts";
+import { influenceParts } from "@/server/policy/influence/index.ts";
+import { canUse } from "@/server/policy/rules/index.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
 import {
   type CallPresentation,
@@ -36,7 +36,7 @@ import type {
   Reader as AccessReader,
   ThreadAccess,
   ThreadScope,
-} from "@/server/access/access.ts";
+} from "@/server/policy/access/index.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ThreadCan, ThreadDetail, ThreadHead } from "@/shared/threads/detail.ts";

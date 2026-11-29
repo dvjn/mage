@@ -60,7 +60,7 @@ import {
   type Models,
   type OpenModel,
 } from "@/server/capabilities/models/index.ts";
-import type { AgentScope, ThreadAccess } from "@/server/access/access.ts";
+import type { AgentScope, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";

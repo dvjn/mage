@@ -14,7 +14,7 @@ import type { SQL } from "drizzle-orm";
 import { context, trace } from "@opentelemetry/api";
 import * as z from "zod";
 
-import type { Reader } from "@/server/access/access.ts";
+import type { Reader } from "@/server/policy/access/index.ts";
 import type { Live } from "@/server/calls/live.ts";
 import {
   type AnyToolSpec,
@@ -45,23 +45,15 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { AfterCommit, Sync } from "@/server/platform/sync/sync.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { NewEvent, Thread, ThreadStore, Word } from "@/server/journal/thread/index.ts";
-import { influenceOf } from "./influence.ts";
+import { influenceOf } from "@/server/policy/influence/index.ts";
+import { approvedNow, judge } from "@/server/policy/judgement/index.ts";
 import { type AskAnswers, askInputSchema, answersProblem } from "@/shared/ask.ts";
 import type { EventDataMap, ToolRisk, ToolScope } from "@/shared/threads/events.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
 
 import { callWork, createJobs } from "./jobs.ts";
-import {
-  approvedNow,
-  CallPaused,
-  judge,
-  keptOutput,
-  linkRan,
-  ranData,
-  spanEnded,
-  toolSpan,
-} from "./lifecycle.ts";
+import { CallPaused, keptOutput, linkRan, ranData, spanEnded, toolSpan } from "./lifecycle.ts";
 import { inputToRun } from "./resolve.ts";
 import { createScripts } from "./scripts.ts";
 import type { CallStatus } from "./schema.ts";

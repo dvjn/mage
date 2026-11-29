@@ -49,7 +49,7 @@ export const subsystems: Subsystem[] = [
     name: "policy",
     rank: 4,
     job: "every may",
-    paths: ["access", "tools", "calls/lifecycle.ts", "calls/influence.ts"],
+    paths: ["policy"],
   },
   {
     name: "admission",

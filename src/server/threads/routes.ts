@@ -2,7 +2,7 @@ import { type Context, Hono } from "hono";
 import { stream } from "hono/streaming";
 
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Posts } from "@/server/queue/posts.ts";
 import type { Execution } from "@/server/execution/execution.ts";

@@ -8,7 +8,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import { type ApiEnv, jsonBody, queryOf, signedIn } from "@/server/platform/http.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";

@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
-import type { ToolPolicies } from "@/server/tools/policies.ts";
+import type { ToolPolicies } from "@/server/policy/rules/index.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/registry.ts";
 import type { Guests } from "@/server/tenancy/guests/service.ts";
 import type { Instructions } from "@/server/capabilities/instructions/service.ts";

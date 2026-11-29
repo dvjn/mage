@@ -34,7 +34,7 @@ import {
   type Rule,
   ruleFor,
   riskOf as riskUnder,
-} from "@/server/tools/authority.ts";
+} from "@/server/policy/rules/index.ts";
 
 // The checks over a tool's policies, each collapsed into the one rule the tool is used under.
 const canUse = (person: Person, rules: Rule[]) => canUseUnder(person, ruleFor(rules));

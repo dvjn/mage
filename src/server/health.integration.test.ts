@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Tasks } from "@/server/tasks/tasks.ts";
 import type { Schedules } from "@/server/schedules/schedules.ts";
 import type { Webhooks } from "@/server/webhooks/webhooks.ts";
-import type { ToolPolicies } from "@/server/tools/policies.ts";
+import type { ToolPolicies } from "@/server/policy/rules/index.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/registry.ts";
 import { pingDatabase } from "@/server/platform/db/db.ts";
 import { openStoreDatabase } from "@/server/testing/database.ts";

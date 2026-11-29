@@ -4,10 +4,10 @@
 // they have seen its kind.
 
 import type { Subagents } from "@/server/subagents/subagents.ts";
-import { influenceIn } from "@/server/calls/influence.ts";
+import { influenceIn } from "@/server/policy/influence/index.ts";
 import type { Tools } from "@/server/capabilities/tools/index.ts";
 
-import type { ThreadScope } from "@/server/access/access.ts";
+import type { ThreadScope } from "@/server/policy/access/index.ts";
 import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Tasks } from "@/server/tasks/tasks.ts";

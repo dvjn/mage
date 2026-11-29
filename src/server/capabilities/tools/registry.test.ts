@@ -9,7 +9,7 @@ import {
   personOf,
   type Rule,
   ruleFor,
-} from "@/server/tools/authority.ts";
+} from "@/server/policy/rules/index.ts";
 import {
   type AnyToolSpec,
   type ToolRules,

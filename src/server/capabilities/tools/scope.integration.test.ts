@@ -4,7 +4,7 @@ import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
 import { replyFrom } from "@/server/capabilities/models/service.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { queries } from "@/server/testing/tracing.ts";
-import { canUse } from "@/server/tools/authority.ts";
+import { canUse } from "@/server/policy/rules/index.ts";
 import { toolsShown } from "./registry.ts";
 
 type Arranged = Awaited<ReturnType<typeof agentThread>>;
@@ -102,7 +102,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("loading a scope's capabilities"
       [
         "builtinSwitchesAt (skills/store.ts)",
         "groupIdsOf (orgs/directory-store.ts)",
-        "inOrg (tools/policy-store.ts)",
+        "inOrg (policy/rules/policy-store.ts)",
         "list (models/connection-store.ts)",
         "reachableFrom (mcp/store.ts)",
         "readyIn (environments/workspaces.ts)",

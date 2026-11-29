@@ -9,7 +9,7 @@ import {
   toolsetEnabledChangeSchema,
 } from "@/shared/tools.ts";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 
 import type { ToolPolicies } from "./policies.ts";
 import type { CallActions } from "./ports.ts";

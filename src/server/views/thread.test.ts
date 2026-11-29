@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Access, ThreadAction, ThreadScope } from "@/server/access/access.ts";
+import type { Access, ThreadAction, ThreadScope } from "@/server/policy/access/index.ts";
 import type { Model } from "@/server/capabilities/models/service.ts";
-import { personOf } from "@/server/tools/authority.ts";
+import { personOf } from "@/server/policy/rules/index.ts";
 import type { AnyToolSpec, SpaceTools, Toolset } from "@/server/capabilities/tools/registry.ts";
 import type { Capabilities, Scope } from "@/server/capabilities/tools/scope.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";

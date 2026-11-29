@@ -10,14 +10,14 @@ import { requestId, type RequestIdVariables } from "hono/request-id";
 
 import { artifactRoutes } from "@/server/artifacts/routes.ts";
 import type { Artifacts } from "@/server/artifacts/service.ts";
-import { toolRoutes } from "@/server/tools/routes.ts";
+import { toolRoutes } from "@/server/policy/rules/routes.ts";
 import { taskRoutes } from "@/server/tasks/routes.ts";
 import type { Tasks } from "@/server/tasks/tasks.ts";
 import { scheduleRoutes } from "@/server/schedules/routes.ts";
 import type { Schedules } from "@/server/schedules/schedules.ts";
 import { hookRoutes, webhookRoutes } from "@/server/webhooks/routes.ts";
 import type { Webhooks } from "@/server/webhooks/webhooks.ts";
-import type { ToolPolicies } from "@/server/tools/policies.ts";
+import type { ToolPolicies } from "@/server/policy/rules/index.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/index.ts";
 import { fileRoutes } from "@/server/capabilities/files/routes.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
@@ -49,7 +49,7 @@ import type { Threads } from "@/server/threads/threads.ts";
 import { ORG_NOT_FOUND, ORG_NOT_FOUND_CODE } from "@/shared/orgs.ts";
 import type { SignInOptions } from "@/shared/sign-in.ts";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Calls } from "@/server/calls/calls.ts";
 import type { Posts } from "@/server/queue/posts.ts";

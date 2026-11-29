@@ -16,7 +16,7 @@ import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Models } from "@/server/capabilities/models/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Spaces } from "@/server/tenancy/spaces/index.ts";
-import type { ThreadAccess, ThreadAction } from "@/server/access/access.ts";
+import type { ThreadAccess, ThreadAction } from "@/server/policy/access/index.ts";
 import type { CommandInput } from "@/shared/threads/commands.ts";
 import type { Calls } from "@/server/calls/calls.ts";
 import { type Change, fileIdsOf } from "@/shared/threads/events.ts";

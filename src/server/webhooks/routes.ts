@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import { type ApiEnv, jsonBody, queryOf, signedIn } from "@/server/platform/http.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import {

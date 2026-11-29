@@ -4,7 +4,7 @@
 // the conversation up to it, each stopping the run under way in the branch before.
 
 import { findAsync } from "@/server/platform/kernel/async.ts";
-import type { Reader as AccessReader, ThreadAccess } from "@/server/access/access.ts";
+import type { Reader as AccessReader, ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Execution } from "@/server/execution/execution.ts";
 import type { Tools } from "@/server/capabilities/tools/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";

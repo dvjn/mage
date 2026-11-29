@@ -29,9 +29,11 @@ import { createExecution, type Execution } from "@/server/execution/execution.ts
 import type { RunWorkerOptions } from "@/server/execution/worker.ts";
 import { createAgentViews } from "@/server/execution/agent-view.ts";
 import { createSystemTools } from "@/server/execution/system-tools.ts";
-import { createToolPolicies } from "@/server/tools/policies.ts";
-import { authority } from "@/server/tools/authority.ts";
-import { createToolPolicyStore } from "@/server/tools/policy-store.ts";
+import {
+  authority,
+  createToolPolicies,
+  createToolPolicyStore,
+} from "@/server/policy/rules/index.ts";
 import {
   createMcpTools,
   createToolSearch,
@@ -121,7 +123,7 @@ import {
   createSpaces,
   createSpaceStore,
 } from "@/server/tenancy/spaces/index.ts";
-import { createAccess } from "@/server/access/access.ts";
+import { createAccess } from "@/server/policy/access/index.ts";
 import { createDeltaStore, createThreadLog, type ThreadLog } from "@/server/journal/log/index.ts";
 import { createAsideStore, createAsides, type ThreadAsk } from "@/server/threads/asides.ts";
 import { createBranches } from "@/server/threads/branches.ts";
