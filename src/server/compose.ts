@@ -96,6 +96,7 @@ import { createZipReader } from "@/server/skills/zip.ts";
 import { agentNameFrom, agentNameIn, createSpaces } from "@/server/spaces/service.ts";
 import { createSpaceStore } from "@/server/spaces/store.ts";
 import { createAccess } from "@/server/access/access.ts";
+import { createCapabilities } from "@/server/tools/scope.ts";
 import { createDeltaStore } from "@/server/threads/delta-store.ts";
 import { createAsideStore, createAsides } from "@/server/threads/asides.ts";
 import { createBranches } from "@/server/threads/branches.ts";
@@ -344,6 +345,8 @@ export function compose(deps: ComposeDeps) {
       deps.logger.warn({ toolId }, "text for the model names a tool that is not there");
     },
   });
+  // What the agent can use in a thread, loaded once for a scope the views of a request share.
+  const capabilities = createCapabilities({ tools, models, directory, access });
   // What the model calls each of a space's tools, as text it reads writes them.
   const modelNamesIn = async (space: { id: string; orgId: string }) => {
     return tools.textNamer(await tools.modelNames(space));
@@ -976,6 +979,7 @@ export function compose(deps: ComposeDeps) {
     toolSettings,
     toolPolicyStore,
     tools,
+    capabilities,
     subagents,
     subagentStore,
     watches,
