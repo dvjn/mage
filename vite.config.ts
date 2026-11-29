@@ -235,8 +235,16 @@ function serverImports(file: string, allowed: string[], table: boolean) {
   ];
   return { "no-restricted-imports": ["error", { patterns }] as ["error", { patterns: Pattern[] }] };
 }
+// The paths whose files get an override of their own: each table path, and each folder with
+// boundaries of its own inside one, the narrower after the wider.
+const ruled = [
+  ...held.map(({ at }) => at),
+  ...Object.keys(folderPatterns).filter((key) => !held.some(({ at }) => at === key)),
+]
+  .map((at) => ({ at, subsystem: subsystemOf(at) }))
+  .sort((a, b) => a.at.split("/").length - b.at.split("/").length);
 const rankOverrides = [
-  ...held
+  ...ruled
     .filter(({ subsystem }) => subsystem.rank < topRank)
     .flatMap(({ at }) => {
       const files = [isFolder(at) ? `src/server/${at}/**` : `src/server/${at}`];
