@@ -13,6 +13,7 @@ import type { Run, RunReads } from "@/server/execution/execution.ts";
 import type { GuestStore, GuestThread } from "@/server/guests/service.ts";
 
 import type { Signals } from "@/server/sync/signals.ts";
+import type { Transact } from "@/server/sync/sync.ts";
 import type { Models, OrgModels } from "@/server/models/service.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import { type Space, type SpaceStore, type Spaces } from "@/server/spaces/service.ts";
@@ -74,6 +75,8 @@ export interface ListsOptions {
   reads: Pick<Reads, "seen">;
   follows: Pick<Follows, "of">;
   levels: Pick<Levels, "standing">;
+  // Runs reads that must agree with each other as of one moment.
+  snapshot: Transact;
   // The subagents threads' agents start, when given.
   subagents?: Pick<Subagents, "ofParents">;
   now?: () => Date;
@@ -140,6 +143,7 @@ export function createLists(options: ListsOptions) {
     follows,
     levels,
     subagents,
+    snapshot,
   } = options;
   const now = options.now ?? (() => new Date());
 
@@ -622,8 +626,15 @@ export function createLists(options: ListsOptions) {
         let items: Awaited<ReturnType<typeof feedItems>>;
         let popups: Awaited<ReturnType<typeof popupsOf>>;
         try {
-          items = await feedItems(principal, ids);
-          popups = await popupsOf([...items.values()].flatMap((item) => item ?? []));
+          // As of one moment, so a thread is not told with a run read before a commit and what
+          // that run wrote read after it.
+          ({ items, popups } = await snapshot(async () => {
+            const items = await feedItems(principal, ids);
+            return {
+              items,
+              popups: await popupsOf([...items.values()].flatMap((item) => item ?? [])),
+            };
+          }));
         } catch (err) {
           // Told at the next flush, as the beat that found them does not find them again.
           for (const id of ids) pending.add(id);

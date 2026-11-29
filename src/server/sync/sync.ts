@@ -44,7 +44,8 @@ export function createSync(deps: {
       );
     },
   });
-  const { db, transact, join, afterCommit, inTransaction, ordered, holds, outside } = transactor;
+  const { db, transact, join, snapshot, afterCommit, inTransaction, ordered, holds, outside } =
+    transactor;
   const signals = createSignals({
     instanceId,
     logger: deps.logger,
@@ -98,6 +99,7 @@ export function createSync(deps: {
     db,
     transact,
     join,
+    snapshot,
     afterCommit,
     inTransaction,
     ordered,

@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -238,6 +240,54 @@ describe("a list feed", () => {
     failing.mockClear();
     await feed.recheck();
     await vi.waitFor(() => expect(told).toEqual([t.thread.id]));
+    feed.stop();
+  });
+
+  it("reads a thread as of one moment, though its run ends between the reads", async () => {
+    const t = await agentThread();
+    const runId = (
+      await t.runStore.create({ threadId: t.thread.id, wokenBySeq: 0, createdBy: null })
+    ).id;
+    await t.db.execute(sql`update run set status = 'running' where id = ${runId}`);
+    await t.threadStore.append(t.thread.id, {
+      type: "run.created",
+      actor: { kind: "agent" },
+      data: { runId, reason: null, continuesRunId: null },
+    });
+    // Outside whatever transaction the read is in, as another instance's write would be.
+    const elsewhere = AsyncLocalStorage.snapshot();
+    // The run fails as soon as its row has been read: its row and its failure in one commit.
+    const ended = Promise.withResolvers<void>();
+    const activeIn = t.runStore.activeIn.bind(t.runStore);
+    vi.spyOn(t.runStore, "activeIn").mockImplementationOnce(async (ids) => {
+      const active = await activeIn(ids);
+      const failing = elsewhere(async () =>
+        t.transact(async () => {
+          await t.db.execute(sql`update run set status = 'failed' where id = ${runId}`);
+          await t.threadStore.append(t.thread.id, {
+            type: "run.failed",
+            actor: { kind: "agent" },
+            data: { runId, error: "No" },
+          });
+        }),
+      );
+      failing.then(() => ended.resolve(), ended.reject);
+      // Where the read holds the database to itself, as one connection does, the failure waits
+      // for it to end.
+      await Promise.race([failing, new Promise((resolve) => setTimeout(resolve, 300))]);
+      return active;
+    });
+    const told: { run: boolean; failed: boolean }[] = [];
+    const feed = await t.views.lists.feed(t.ada, (item) => {
+      if (item.kind === "thread") {
+        told.push({ run: !!item.thread.standing.run, failed: !!item.thread.standing.failed });
+      }
+    });
+    t.signals.changed({ threadId: t.thread.id });
+    await ended.promise;
+    await vi.waitFor(() => expect(told.length).toBeGreaterThan(0));
+    // Running and not failed yet, or failed and over: never both.
+    expect(told[0]).toEqual({ run: true, failed: false });
     feed.stop();
   });
 });

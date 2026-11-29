@@ -330,13 +330,15 @@
   },
   "guest feed flush": {
     "counts": {
-      "2": 19,
-      "20": 19
+      "2": 21,
+      "20": 21
     },
     "statements at 20": [
       "activeIn (execution/store.ts) < feedItems (views/lists.ts) × 1",
       "begin <anonymous> (budgets.integration.test.ts) × 1",
+      "begin flush (views/lists.ts) × 1",
       "commit <anonymous> (budgets.integration.test.ts) × 1",
+      "commit flush (views/lists.ts) × 1",
       "facts (threads/store.ts) < itemsOf (views/lists.ts) × 1",
       "find (spaces/store.ts) × 1",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
@@ -415,13 +417,15 @@
   },
   "member feed flush": {
     "counts": {
-      "2": 19,
-      "20": 19
+      "2": 21,
+      "20": 21
     },
     "statements at 20": [
       "activeIn (execution/store.ts) < feedItems (views/lists.ts) × 1",
       "begin <anonymous> (budgets.integration.test.ts) × 1",
+      "begin flush (views/lists.ts) × 1",
       "commit <anonymous> (budgets.integration.test.ts) × 1",
+      "commit flush (views/lists.ts) × 1",
       "facts (threads/store.ts) < itemsOf (views/lists.ts) × 1",
       "find (spaces/store.ts) × 1",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",

@@ -812,6 +812,7 @@ export function compose(deps: ComposeDeps) {
       follows,
       levels,
       subagents,
+      snapshot: sync.snapshot,
     }),
     thread: createThreadViews({
       access,

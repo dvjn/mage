@@ -90,7 +90,12 @@ export function createTransactor(root: Db, options: TransactorOptions) {
     }
   }
 
-  async function once<T>(parent: Db, work: () => Promise<T>, outer?: Unit): Promise<T> {
+  async function once<T>(
+    parent: Db,
+    work: () => Promise<T>,
+    outer?: Unit,
+    config?: { isolationLevel: "repeatable read"; accessMode: "read only" },
+  ): Promise<T> {
     const unit: Unit = {
       tx: parent,
       done: false,
@@ -130,7 +135,7 @@ export function createTransactor(root: Db, options: TransactorOptions) {
         } finally {
           unit.done = true;
         }
-      });
+      }, config);
       if (outer) {
         outer.after.push(...unit.after);
         outer.queued.push(...unit.queued);
@@ -160,6 +165,18 @@ export function createTransactor(root: Db, options: TransactorOptions) {
         await new Promise((resolve) => setTimeout(resolve, backoff(attempt)));
       }
     }
+  };
+
+  // Runs reads that must agree with each other in one read-only transaction, which sees the
+  // database as it was at its first statement whatever commits meanwhile. Inside a transaction
+  // under way they run as part of it, which sees what it sees.
+  const snapshot: Transact = async (work) => {
+    const unit = current();
+    if (unit) return work();
+    return once(root, work, undefined, {
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    });
   };
 
   // Runs the work as part of the transaction under way with no savepoint of its own, for work that
@@ -202,6 +219,7 @@ export function createTransactor(root: Db, options: TransactorOptions) {
     db,
     transact,
     join,
+    snapshot,
     afterCommit,
     current,
     // Whether the caller is inside a transaction, which may read what others cannot see yet.
