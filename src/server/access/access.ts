@@ -64,9 +64,14 @@ export type Access =
 
 type Who = Pick<Principal, "userId" | "orgId"> & Partial<Pick<Principal, "role">>;
 
+// Only access builds a scope: the brand keeps any other code from making one up, so a function
+// taking a scope can trust it was read and checked here.
+declare const scoped: unique symbol;
+
 // A person before one thread, with everything the rule asks about read once. The space, the org
 // and its settings are the thread's own, whoever reads it.
-export interface Reader {
+export interface ThreadScope {
+  readonly [scoped]: true;
   principal: Who;
   thread: Thread;
   // Null once the space is gone.
@@ -83,6 +88,9 @@ export interface Reader {
   canInSpace(action: SpaceAction): boolean;
 }
 
+// The name callers knew a scope by.
+export type Reader = ThreadScope;
+
 // Whether two threads are read alike: those of one tree in one space, a subagent's as its starter's.
 export function readAlike(one: Thread, other: Thread) {
   return (
@@ -98,7 +106,7 @@ export function createAccess(options: AccessOptions) {
   // Reads what the rule needs to know of the person and each of the threads, at once: each space,
   // org and setting once however many threads share it, and what makes them a guest in one read
   // for all the threads they are not a member for.
-  async function readers(who: Who, list: readonly Thread[]): Promise<Map<string, Reader>> {
+  async function scopes(who: Who, list: readonly Thread[]): Promise<Map<string, ThreadScope>> {
     const once = <V>(read: (key: string) => Promise<V>) => {
       const known = new Map<string, Promise<V>>();
       return (key: string) => {
@@ -138,7 +146,7 @@ export function createAccess(options: AccessOptions) {
     ];
     const standing = await guests.standingIn(roots, who.userId, now());
 
-    const read = new Map<string, Reader>();
+    const read = new Map<string, ThreadScope>();
     for (const { thread, found, gone, role, org, orgSettings, archived } of spaced) {
       const space = found && { ...found, role, archived };
       let via: Access | null = null;
@@ -192,14 +200,14 @@ export function createAccess(options: AccessOptions) {
           // Every action a guest may take past reading needs what posting does.
           return GUEST_ALLOWED.includes(action) && shown.role === "message" && !archived;
         },
-      });
+      } as ThreadScope);
     }
     return read;
   }
 
   // Reads what the rule needs to know of the person and the thread.
-  async function reader(who: Who, thread: Thread): Promise<Reader> {
-    return (await readers(who, [thread])).get(thread.id)!;
+  async function reader(who: Who, thread: Thread): Promise<ThreadScope> {
+    return (await scopes(who, [thread])).get(thread.id)!;
   }
 
   // The reader before the thread with the id, when they may take the action in it, with the
@@ -226,16 +234,16 @@ export function createAccess(options: AccessOptions) {
     } else if (!read.can(action)) {
       throw new ServiceError(403, "This space is archived");
     }
-    return { ...read, thread } as Reader & { via: Access; principal: Principal; thread: Thread };
+    return { ...read, thread } as ThreadScope & { via: Access; principal: Principal };
   }
 
   return {
     reader,
-    readers,
+    scopes,
     require,
 
     // The reader before the thread, when they may come to it at all.
-    async of(who: Who, thread: Thread): Promise<Reader | null> {
+    async of(who: Who, thread: Thread): Promise<ThreadScope | null> {
       const read = await reader(who, thread);
       return read.via ? read : null;
     },
@@ -246,7 +254,7 @@ export function createAccess(options: AccessOptions) {
 
     // Whether they may read the thread; from what was read of them before another, when given and
     // that one is read alike.
-    async canRead(who: Who, thread: Thread, known?: Pick<Reader, "thread" | "can">) {
+    async canRead(who: Who, thread: Thread, known?: Pick<ThreadScope, "thread" | "can">) {
       if (known && readAlike(known.thread, thread)) return known.can("read");
       return (await reader(who, thread)).can("read");
     },

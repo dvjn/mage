@@ -63,7 +63,7 @@ export interface ListsOptions {
   spaces: Spaces;
   // Reads a thread's space for its defaults, whoever reads the thread.
   spaceStore: Pick<SpaceStore, "find">;
-  access: Pick<ThreadAccess, "readers">;
+  access: Pick<ThreadAccess, "scopes">;
   guests: Pick<GuestStore, "threadsOf" | "sharedListed">;
   threads: ThreadStore;
   runs: Pick<RunReads, "activeIn" | "activeInSpace">;
@@ -276,7 +276,7 @@ export function createLists(options: ListsOptions) {
   // How the reader comes to each thread, when they can read it and its space is not archived; read
   // at once for all of them.
   async function listedAccessOf(principal: Principal, list: readonly Thread[]) {
-    const read = await access.readers(principal, list);
+    const read = await access.scopes(principal, list);
     return new Map(
       list.map((thread) => {
         const one = read.get(thread.id);
