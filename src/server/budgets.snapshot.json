@@ -75,8 +75,8 @@
       "on (tools/thread-tool-store.ts) × 4",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 5",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 2",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 2",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 4",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 2",
       "readyIn (environments/workspaces.ts) × 3",
       "remove (calls/live-store.ts) < end (calls/live.ts) × 2",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 3",
@@ -343,7 +343,7 @@
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 1",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "put (execution/agent-view.ts) < viewOf (execution/worker.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
@@ -396,8 +396,8 @@
       "findAll (threads/store.ts) < recheck (views/lists.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "listInOrg (spaces/store.ts) < listed (spaces/service.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "roleIn (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "roleRows (spaces/store.ts) < readable (spaces/service.ts) × 1",
       "rows (guests/store.ts) < readableNow (views/lists.ts) × 1",
@@ -436,7 +436,7 @@
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 1",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
@@ -481,8 +481,8 @@
       "findAll (threads/store.ts) < recheck (views/lists.ts) × 1",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
       "listInOrg (spaces/store.ts) < listed (spaces/service.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "roleRows (spaces/store.ts) < readable (spaces/service.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "threadsOf (guests/store.ts) < readableNow (views/lists.ts) × 2"
@@ -495,10 +495,10 @@
     },
     "statements at 10": [
       "find (spaces/store.ts) < require (spaces/service.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "retire (memory/store.ts) < forget (memory/memory.ts) × 1",
       "roleRows (spaces/store.ts) < roleIn (spaces/service.ts) × 1",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1"
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1"
     ]
   },
   "memory list": {
@@ -509,11 +509,11 @@
     "statements at 10": [
       "find (spaces/store.ts) < require (spaces/service.ts) × 1",
       "inSpace (memory/memory.ts) < <anonymous> (memory/routes.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < roleIn (spaces/service.ts) × 1",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1"
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1"
     ]
   },
   "memory notice": {
@@ -668,8 +668,8 @@
       "notify write (threads/log.ts) < write (execution/worker.ts) × 7",
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 3",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 4",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "pause (calls/store.ts) < pause (calls/calls.ts) × 1",
       "readyIn (environments/workspaces.ts) × 2",
       "remove (calls/live-store.ts) < keep (calls/live.ts) × 1",
@@ -738,8 +738,8 @@
       "on (tools/thread-tool-store.ts) × 2",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 2",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 3",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 2",
       "remove (calls/live-store.ts) < end (calls/live.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
@@ -811,8 +811,8 @@
       "on (tools/thread-tool-store.ts) × 2",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 4",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 3",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 2",
       "remove (calls/live-store.ts) < end (calls/live.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 2",
@@ -928,32 +928,32 @@
       "listInSpace (threads/store.ts) < listIn [as inSpace] (views/lists.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < roleIn (spaces/service.ts) × 1",
       "seen (views/read-store.ts) × 1",
       "standing (views/level-store.ts) × 1",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1",
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
   },
   "spaces list": {
     "counts": {
-      "1": 13,
-      "5": 19
+      "1": 11,
+      "5": 11
     },
     "statements at 5": [
-      "get (orgs/setting-store.ts) < inOrg (models/service.ts) × 1",
+      "get (orgs/setting-store.ts) < list (spaces/service.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "listInOrg (spaces/store.ts) < listed (spaces/service.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 5",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < list (spaces/service.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 5"
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1"
     ]
   },
   "thread detail": {
@@ -1005,13 +1005,13 @@
       "listInSpace (threads/store.ts) < listIn [as inSpace] (views/lists.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < roleIn (spaces/service.ts) × 1",
       "seen (views/read-store.ts) × 1",
       "standing (views/level-store.ts) × 1",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1",
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
@@ -1081,13 +1081,14 @@
       "activeIn (execution/store.ts) < search (views/lists.ts) × 1",
       "facts (threads/store.ts) < itemsOf (views/lists.ts) × 1",
       "find (spaces/store.ts) × 1",
-      "get (orgs/setting-store.ts) < inOrg (models/service.ts) × 2",
+      "get (orgs/setting-store.ts) < inOrg (models/service.ts) × 1",
+      "get (orgs/setting-store.ts) < list (spaces/service.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "list (models/connection-store.ts) < shownModels (models/service.ts) × 1",
       "listInOrg (spaces/store.ts) < listed (spaces/service.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 2",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 2",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < list (spaces/service.ts) × 1",
@@ -1097,7 +1098,7 @@
       "standing (views/level-store.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "threadsOf (guests/store.ts) < search (views/lists.ts) × 2",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1",
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
@@ -1116,14 +1117,14 @@
       "list (models/connection-store.ts) < shownModels (models/service.ts) × 1",
       "of (views/follow-store.ts) × 1",
       "ofParents (subagents/store.ts) < ofParents (subagents/subagents.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < roleIn (spaces/service.ts) × 1",
       "seen (views/read-store.ts) × 1",
       "sidebar (threads/store.ts) < sidebar (views/lists.ts) × 3",
       "standing (views/level-store.ts) × 1",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1",
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "waiting (calls/store.ts) < waitingOn (calls/calls.ts) × 1",
       "writers (threads/store.ts) < itemsOf (views/lists.ts) × 1"
     ]
@@ -1188,11 +1189,11 @@
       "find (spaces/store.ts) < require (spaces/service.ts) × 1",
       "listed (threads/store.ts) × 1",
       "listed (threads/store.ts) < page (views/lists.ts) × 1",
-      "org (orgs/directory-store.ts) < memberSpace (spaces/service.ts) × 1",
+      "org (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < roleIn (spaces/service.ts) × 1",
-      "userOf [as user] (orgs/directory-store.ts) < viewAs (spaces/service.ts) × 1"
+      "users (orgs/directory-store.ts) < surroundings (spaces/service.ts) × 1"
     ]
   },
   "tray with idle subagents": {

@@ -22,7 +22,6 @@ const SNAPSHOT = "./budgets.snapshot.json";
 // The paths that read more the more they list, each with why. Any other path measured at two
 // sizes reads as much at both, and one named here that no longer grows leaves.
 const GROWING: Record<string, string> = {
-  "spaces list": "each space reads its org and its creator on its own",
   "thread stream event": "each follower reads its access, tray and tasks once for the event",
 };
 
@@ -408,6 +407,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
       for (let n = 1; n < count; n += 1) await t.createSpace(t.ada.cookie, `Space ${n}`);
       const connections = await t.api("GET", "/connections", t.ada.cookie);
       expect(((await connections.json()) as unknown[]).length).toBe(count);
+      // Their models listed once, as at any size making the spaces did, so no size measures it.
+      expect((await t.api("GET", "/models", t.ada.cookie)).status).toBe(200);
       return {
         spaces: await read(t, "/spaces", t.ada.cookie),
         connections: await read(t, "/connections", t.ada.cookie),

@@ -95,6 +95,11 @@ export function agentNameFrom(
   return space.agentName ?? settings.agentName ?? DEFAULT_AGENT_NAME;
 }
 
+// Whether the space is a team org member's own private one.
+export function memberSpaceIn(space: Pick<Space, "kind">, org: Pick<Org, "kind"> | null) {
+  return space.kind === "personal" && org?.kind === "team";
+}
+
 // Whether the space is archived: a team org member's own space while the org does not allow them
 // one, or while its person is not in the org. `creatorStays` is asked only when it matters.
 export async function archivedFrom(
@@ -103,9 +108,49 @@ export async function archivedFrom(
   settings: Pick<OrgSettings, "memberSpaces">,
   creatorStays: () => Promise<boolean>,
 ) {
-  if (space.kind !== "personal" || org?.kind !== "team") return false;
+  if (!memberSpaceIn(space, org)) return false;
   if (!settings.memberSpaces) return true;
   return !space.createdBy || !(await creatorStays());
+}
+
+// The same, with whether its person is still in the org already known.
+export function archivedKnowing(
+  space: Pick<Space, "kind" | "createdBy">,
+  org: Pick<Org, "kind"> | null,
+  settings: Pick<OrgSettings, "memberSpaces">,
+  creatorStays: boolean,
+) {
+  if (!memberSpaceIn(space, org)) return false;
+  if (!settings.memberSpaces) return true;
+  return !space.createdBy || !creatorStays;
+}
+
+// What working out the standing and names of some spaces of one org needs, read once for all of
+// them.
+export interface Surroundings<
+  S extends Pick<OrgSettings, "memberSpaces"> = Pick<OrgSettings, "memberSpaces">,
+> {
+  // Read only when one of the spaces is personal; a shared space does not need it.
+  org: Pick<Org, "kind"> | null;
+  // Read only when one of them is a member's own space, or already read; nothing else asks it.
+  settings: S | null;
+  // The names of the spaces' creators who still exist, when asked for.
+  names: ReadonlyMap<string, string>;
+  // The creators of the members' spaces among them who are still in the org.
+  staying: ReadonlySet<string>;
+}
+
+// Whether the space, one of those `around` was read for, is archived.
+export function archivedIn(space: Pick<Space, "kind" | "createdBy">, around: Surroundings) {
+  return (
+    !!around.settings &&
+    archivedKnowing(
+      space,
+      around.org,
+      around.settings,
+      !!space.createdBy && around.staying.has(space.createdBy),
+    )
+  );
 }
 
 // A member's own space in trash, with its person, who put it there and how many threads it has.
@@ -191,7 +236,7 @@ export interface SpacesOptions {
   models: Pick<Models, "requireModel" | "inOrg">;
   directory: Pick<
     Directory,
-    "org" | "roleIn" | "linkedRole" | "groupIdsOf" | "memberCount" | "user"
+    "org" | "roleIn" | "rolesIn" | "linkedRole" | "groupIdsOf" | "memberCount" | "users"
   >;
   settings: Pick<OrgSettingStore, "get">;
   hooks?: Hooks;
@@ -240,6 +285,12 @@ const REFUSED: Record<SpaceAction, string> = {
   hear: "Only the space's members can do this",
 };
 
+// What a caller already read of a space's org, so it is not read again.
+interface Read {
+  org?: Org | null;
+  settings?: OrgSettings;
+}
+
 // Who acts: their org role is known for signed-in people, not for the authors of waiting messages.
 type Who = Pick<Principal, "userId" | "orgId"> & { role?: OrgRole };
 
@@ -262,6 +313,52 @@ export type SpaceAccess = Space & {
 
 // The space as their lists show it: with whether its new threads' model takes images.
 export type SpaceView = SpaceAccess & { replyImages: boolean };
+
+// An owner of the space's team org, who manages its shared spaces.
+function orgManages(who: Who, space: Space) {
+  return (
+    space.orgId === who.orgId && who.role === "owner" && space.kind === "shared" && !space.trashedAt
+  );
+}
+
+// The one rule for what a person may do in a space: their org owns it and their role there allows
+// the action, or they own the org and manage its shared spaces. An archived space only lets its
+// person read it and clear it out.
+export function allows(who: Who, space: Space, { role, archived }: Standing, action: SpaceAction) {
+  if (archived) return role !== null && ARCHIVED_ALLOWED.includes(action);
+  if (role !== null && ALLOWED[role].includes(action)) return true;
+  return (action === "manage" || action === "remove") && orgManages(who, space);
+}
+
+// Where the person with the role stands in the space, one of those `around` was read for.
+export function standingIn(space: Space, role: SpaceRole | null, around: Surroundings): Standing {
+  return { role, archived: archivedIn(space, around) };
+}
+
+// What the person may do in the space; their own is their personal space, another's is named for
+// its person, as `around` knows them.
+export function accessIn(
+  who: Who,
+  space: Space,
+  stands: Standing,
+  around: Pick<Surroundings, "names">,
+  attaching: boolean,
+): SpaceAccess {
+  const owner = space.createdBy ? around.names.get(space.createdBy) : null;
+  const name = spaceNameFor(space, owner ?? "A former member", space.createdBy === who.userId);
+  const post = allows(who, space, stands, "message");
+  return {
+    ...space,
+    name,
+    role: stands.role,
+    post,
+    attach: post && attaching,
+    manage: allows(who, space, stands, "manage"),
+    remove: allows(who, space, stands, "remove"),
+    hear: allows(who, space, stands, "hear"),
+    archived: stands.archived,
+  };
+}
 
 export function createSpaces(options: SpacesOptions) {
   const { spaces, threads, models, directory, settings } = options;
@@ -303,19 +400,47 @@ export function createSpaces(options: SpacesOptions) {
 
   // A team org member's own private space.
   async function memberSpace(space: Space) {
-    return space.kind === "personal" && (await directory.org(space.orgId))?.kind === "team";
+    return space.kind === "personal" && memberSpaceIn(space, await directory.org(space.orgId));
+  }
+
+  // What working out the standing of the org's spaces needs, read once for all of them: the org
+  // when one is personal, its settings and which of their persons are still in it when one is a
+  // member's own, and, when asked, the names of who made them. What the caller already read is
+  // given and not read again.
+  async function surroundings(
+    orgId: string,
+    list: readonly Space[],
+    read: Read & { names?: boolean } = {},
+  ): Promise<Surroundings<OrgSettings>> {
+    const org =
+      read.org !== undefined
+        ? read.org
+        : list.some((space) => space.kind === "personal")
+          ? await directory.org(orgId)
+          : null;
+    const members = list.filter((space) => memberSpaceIn(space, org));
+    const orgSettings = read.settings ?? (members.length ? await settings.get(orgId) : null);
+    const creators = (spaces: readonly Space[]) => [
+      ...new Set(spaces.flatMap((space) => (space.createdBy ? [space.createdBy] : []))),
+    ];
+    const asked = orgSettings?.memberSpaces ? creators(members) : [];
+    const named = read.names ? creators(list) : [];
+    const [roles, users] = await Promise.all([
+      asked.length ? directory.rolesIn(orgId, asked) : new Map<string, OrgRole>(),
+      named.length ? directory.users(named) : new Map<string, { name: string }>(),
+    ]);
+    return {
+      org,
+      settings: orgSettings,
+      names: new Map([...users].map(([id, user]) => [id, user.name])),
+      staying: new Set(roles.keys()),
+    };
   }
 
   // A member's space while their org does not allow them, or while its person is not in the org.
   // Worked out whenever it is asked, so allowing them again, or rejoining, restores it.
   async function archived(space: Space) {
-    if (!(await memberSpace(space))) return false;
-    return archivedFrom(
-      space,
-      { kind: "team" },
-      await settings.get(space.orgId),
-      async () => !!(await directory.roleIn(space.orgId, space.createdBy!)),
-    );
+    return archivedIn(space, await surroundings(space.orgId, [space]));
   }
 
   // The person's role in the space, or null when its org is not theirs, they have none or it is in
@@ -324,16 +449,6 @@ export function createSpaces(options: SpacesOptions) {
     return space.orgId === who.orgId && !space.trashedAt
       ? await spaces.roleOf(space.id, who.userId)
       : null;
-  }
-
-  // An owner of the space's team org, who manages its shared spaces.
-  function orgManages(who: Who, space: Space) {
-    return (
-      space.orgId === who.orgId &&
-      who.role === "owner" &&
-      space.kind === "shared" &&
-      !space.trashedAt
-    );
   }
 
   // The space in trash, when the principal put it there or owns its org.
@@ -356,15 +471,6 @@ export function createSpaces(options: SpacesOptions) {
       role: given === undefined ? await roleIn(who, space) : given,
       archived: await archived(space),
     };
-  }
-
-  // The one rule for what a person may do in a space: their org owns it and their role there
-  // allows the action, or they own the org and manage its shared spaces. An archived space only
-  // lets its person read it and clear it out.
-  function allows(who: Who, space: Space, { role, archived }: Standing, action: SpaceAction) {
-    if (archived) return role !== null && ARCHIVED_ALLOWED.includes(action);
-    if (role !== null && ALLOWED[role].includes(action)) return true;
-    return (action === "manage" || action === "remove") && orgManages(who, space);
   }
 
   async function can(who: Who, space: Space, action: SpaceAction) {
@@ -390,45 +496,40 @@ export function createSpaces(options: SpacesOptions) {
     return space && role ? { ...space, role } : null;
   }
 
-  // The space as the person sees it, with whether its new threads' model takes images. `org` is
-  // the space's org's models as read once for every space viewed together.
-  async function view(
+  // The spaces of one org as the person sees them, each with their role there as `roles` says,
+  // and with whether its new threads' model takes images: the org, its settings, the spaces'
+  // creators and the org's models read once for them all. `read` is what the caller already read;
+  // without `names`, a space named for its person is named for a former member.
+  async function views(
     who: Who,
-    space: Space,
-    given?: SpaceRole | null,
-    org?: OrgModels,
-  ): Promise<SpaceView> {
-    const access = await viewAs(who, space, await standing(who, space, given));
-    return {
+    list: readonly Space[],
+    roles: (space: Space) => SpaceRole | null,
+    read: Read & { names?: boolean } = {},
+  ): Promise<SpaceView[]> {
+    const [first] = list;
+    if (!first) return [];
+    const around = await surroundings(first.orgId, list, { names: true, ...read });
+    const accesses = list.map((space) =>
+      accessIn(who, space, standingIn(space, roles(space), around), around, !!options.attaching),
+    );
+    let org: Promise<OrgModels> | undefined;
+    return mapAsync(accesses, async (access) => ({
       ...access,
       replyImages:
         !access.attach ||
         replyTakesImages(
-          await (org ?? (await models.inOrg(space.orgId))).replyModel(space, {
-            model: null,
-            effort: null,
-          }),
+          await (
+            await (org ??= models.inOrg(first.orgId, around.settings ?? undefined))
+          ).replyModel(access, { model: null, effort: null }),
         ),
-    };
+    }));
   }
 
-  // What the person may do in the space; their own is their personal space, another's is named
-  // for its person.
-  async function viewAs(who: Who, space: Space, stands: Standing): Promise<SpaceAccess> {
-    const owner = space.createdBy ? (await directory.user(space.createdBy))?.name : null;
-    const name = spaceNameFor(space, owner ?? "A former member", space.createdBy === who.userId);
-    const post = allows(who, space, stands, "message");
-    return {
-      ...space,
-      name,
-      role: stands.role,
-      post,
-      attach: post && !!options.attaching,
-      manage: allows(who, space, stands, "manage"),
-      remove: allows(who, space, stands, "remove"),
-      hear: allows(who, space, stands, "hear"),
-      archived: stands.archived,
-    };
+  // One space as the person sees it, with their role there when given.
+  async function view(who: Who, space: Space, given?: SpaceRole | null): Promise<SpaceView> {
+    const role = given === undefined ? await roleIn(who, space) : given;
+    const [one] = await views(who, [space], () => role);
+    return one!;
   }
 
   // The space when the principal may take the action there. A space they cannot see is not found,
@@ -443,9 +544,10 @@ export function createSpaces(options: SpacesOptions) {
     if (!space || (!role && !orgManages(principal, space))) {
       throw new ServiceError(404, REFUSED.read);
     }
-    const stands = await standing(principal, space, role);
+    const around = await surroundings(space.orgId, [space], { names: true });
+    const stands = standingIn(space, role, around);
     refuseUnless(principal, space, stands, action);
-    return viewAs(principal, space, stands);
+    return accessIn(principal, space, stands, around, !!options.attaching);
   }
 
   // Refuses the action, as `require` does, unless the person's standing allows it.
@@ -511,19 +613,23 @@ export function createSpaces(options: SpacesOptions) {
     // The spaces the principal has a role in and, for a team org's owners, its other shared ones.
     async list(principal: Principal): Promise<SpaceView[]> {
       const roles = await spaces.rolesIn(principal.orgId, principal.userId);
-      const org = await models.inOrg(principal.orgId);
-      return await Promise.all(
-        (await listed(principal, roles)).map(async (space) =>
-          view(principal, space, roles.get(space.id) ?? null, org),
-        ),
+      return views(
+        principal,
+        await listed(principal, roles),
+        (space) => roles.get(space.id) ?? null,
+        {
+          settings: await settings.get(principal.orgId),
+        },
       );
     },
 
     // Those of them the principal reads now, archived ones left out.
     async readable(principal: Principal): Promise<Space[]> {
       const roles = await spaces.rolesIn(principal.orgId, principal.userId);
-      return filterAsync(await listed(principal, roles), async (space) => {
-        const stands = await standing(principal, space, roles.get(space.id) ?? null);
+      const list = await listed(principal, roles);
+      const around = await surroundings(principal.orgId, list);
+      return list.filter((space) => {
+        const stands = standingIn(space, roles.get(space.id) ?? null, around);
         return !stands.archived && allows(principal, space, stands, "read");
       });
     },
@@ -535,25 +641,24 @@ export function createSpaces(options: SpacesOptions) {
       principal: Principal,
       params: PageParams & { kind?: Space["kind"]; everyone?: EveryoneRole | "none" },
     ) {
-      if ((await directory.org(principal.orgId))?.kind !== "team" || principal.role !== "owner") {
+      const org = await directory.org(principal.orgId);
+      if (org?.kind !== "team" || principal.role !== "owner") {
         throw new ServiceError(403, "Only the organization's owners can see all its spaces");
       }
       const roles = await spaces.rolesIn(principal.orgId, principal.userId);
-      const org = await models.inOrg(principal.orgId);
       const page = await spaces.catalogPage(principal.orgId, params);
+      // Each comes with the name everyone sees and who made it, so neither is read again.
+      const shown = await views(principal, page.items, (space) => roles.get(space.id) ?? null, {
+        org,
+        settings: await settings.get(principal.orgId),
+        names: false,
+      });
       return {
         ...page,
-        items: await Promise.all(
-          page.items.map(
-            async ({ displayName, ownerName, memberCount, threadCount, ...space }) => ({
-              ...(await view(principal, space, roles.get(space.id) ?? null, org)),
-              name: displayName,
-              ownerName,
-              memberCount,
-              threadCount,
-            }),
-          ),
-        ),
+        items: shown.map((space, i) => {
+          const { displayName, ownerName, memberCount, threadCount } = page.items[i]!;
+          return { ...space, name: displayName, ownerName, memberCount, threadCount };
+        }),
       };
     },
 
