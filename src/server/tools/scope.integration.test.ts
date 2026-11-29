@@ -101,11 +101,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("loading a scope's capabilities"
       [
         "builtinSwitchesAt (skills/store.ts)",
         "groupIdsOf (orgs/directory-store.ts)",
-        "inOrg (mcp/store.ts)",
         "inOrg (tools/policy-store.ts)",
-        "inSpace (mcp/store.ts)",
-        "inSpaceSettings (mcp/store.ts)",
         "list (models/connection-store.ts)",
+        "reachableFrom (mcp/store.ts)",
         "readyIn (environments/workspaces.ts)",
         "skillsAt (skills/store.ts)",
         "sourcesAt (skills/store.ts)",
