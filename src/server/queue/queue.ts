@@ -12,7 +12,7 @@
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
-import type { SpaceStore } from "@/server/spaces/service.ts";
+import type { SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import { type Append, eventSummary, type ThreadLog } from "@/server/journal/log/index.ts";
 import type { ThreadStore, Word } from "@/server/journal/thread/index.ts";

@@ -12,7 +12,7 @@ import * as z from "zod";
 import type { Files } from "@/server/files/service.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { Queue } from "@/server/queue/queue.ts";
-import type { Space, SpaceStore } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import { LeaseLost } from "@/server/platform/sync/lease.ts";
 import type { AfterCommit, Sync } from "@/server/platform/sync/sync.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";

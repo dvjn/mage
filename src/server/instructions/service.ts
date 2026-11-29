@@ -4,7 +4,7 @@
 // does but never what it may do: tool policies still decide every call.
 
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Space, Spaces } from "@/server/spaces/service.ts";
+import type { Space, Spaces } from "@/server/tenancy/spaces/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Instructions as InstructionsBody, SpaceInstructions } from "@/shared/instructions.ts";
 

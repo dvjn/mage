@@ -4,14 +4,14 @@ import { ulid } from "ulid";
 
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import type { Db } from "@/server/platform/db/db.ts";
-import { user } from "@/server/orgs/schema.ts";
+import { user } from "@/server/tenancy/orgs/schema.ts";
 import {
   type SettingScope,
   type SpaceScope,
   scopedOn,
   splitScoped,
-} from "@/server/spaces/scope.ts";
-import { space } from "@/server/spaces/schema.ts";
+} from "@/server/tenancy/spaces/index.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 
 import type { Scope, Skill, SkillSource, SkillStore, WithinSpace } from "./service.ts";

@@ -10,7 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Hooks } from "@/server/platform/kernel/hooks.ts";
-import type { SpaceStore, Spaces } from "@/server/spaces/service.ts";
+import type { SpaceStore, Spaces } from "@/server/tenancy/spaces/service.ts";
 import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import {
   type AgentName,

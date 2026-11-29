@@ -9,10 +9,10 @@ import { ulid } from "ulid";
 import * as z from "zod";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import type { GuestStore } from "@/server/guests/service.ts";
-import { member, session, user } from "@/server/orgs/schema.ts";
-import { space, spaceMember } from "@/server/spaces/schema.ts";
-import type { SpaceRole } from "@/server/spaces/service.ts";
+import type { GuestStore } from "@/server/tenancy/guests/index.ts";
+import { member, session, user } from "@/server/tenancy/orgs/schema.ts";
+import { space, spaceMember } from "@/server/tenancy/spaces/schema.ts";
+import type { SpaceRole } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { NewEvent, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { ThreadReadStore } from "@/server/views/read-store.ts";

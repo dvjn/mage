@@ -4,10 +4,10 @@ import { pgTable, text, integer, index, primaryKey, boolean } from "drizzle-orm/
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 import { POLICY_COLORS } from "@/shared/tools.ts";
-import { organization } from "@/server/orgs/schema.ts";
+import { organization } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
-import { scopeColumns, scopeIndexes } from "@/server/spaces/scope.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { scopeColumns, scopeIndexes } from "@/server/tenancy/spaces/index.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 
 // An access policy: the org's when spaceId is null, usable in every space, or one space's. Who
 // can use its tools without approval and who approves are its members.

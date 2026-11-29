@@ -6,7 +6,7 @@
 import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { type PgColumn, text, uniqueIndex } from "drizzle-orm/pg-core";
 
-import { organization } from "@/server/orgs/schema.ts";
+import { organization } from "@/server/tenancy/orgs/schema.ts";
 
 import { space } from "./schema.ts";
 

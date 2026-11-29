@@ -5,7 +5,7 @@ import { and, asc, eq, inArray, isNull, lte, notInArray, type SQL } from "drizzl
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import { user, userHandle } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 
 import { schedule, scheduleMachine } from "./schema.ts";
 

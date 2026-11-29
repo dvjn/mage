@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 
 import type { People } from "@/server/journal/thread/index.ts";
 import type { Db } from "@/server/platform/db/db.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 
 import { orgFormerMember, user, userHandle } from "./schema.ts";
 

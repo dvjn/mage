@@ -8,7 +8,7 @@ import {
   type SpaceScope,
   scopedOn,
   splitScoped,
-} from "@/server/spaces/scope.ts";
+} from "@/server/tenancy/spaces/index.ts";
 
 import type { ToolSettingStore } from "./registry.ts";
 import { toolSetting, toolsetOption, toolsetSetting } from "./schema.ts";

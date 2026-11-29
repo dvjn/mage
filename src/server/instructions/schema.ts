@@ -2,8 +2,8 @@ import { pgTable, text } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 
-import { space } from "@/server/spaces/schema.ts";
-import { user, organization } from "@/server/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
+import { user, organization } from "@/server/tenancy/orgs/schema.ts";
 
 // The instructions an org or one of its spaces gives the agent, by the org's or the space's id.
 export const instruction = pgTable("instruction", {

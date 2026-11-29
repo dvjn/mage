@@ -6,7 +6,7 @@
 // all its spaces; a space adds an extra rule of its own on top, or turns a tool off there, and sets
 // its own toolsets' tools as it likes.
 
-import type { OrgSettings } from "@/server/orgs/service.ts";
+import type { OrgSettings, Directory } from "@/server/tenancy/orgs/index.ts";
 import { filterAsync } from "@/server/platform/kernel/async.ts";
 import { createHash } from "node:crypto";
 
@@ -14,10 +14,8 @@ import * as z from "zod";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ModelTool, ThreadRequest } from "@/server/models/gateway.ts";
-import type { Directory } from "@/server/orgs/directory.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
-import type { Space, Spaces } from "@/server/spaces/service.ts";
+import type { OrgAndSpace, SpaceScope, Space, Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { Access, Reader, ThreadAccess } from "@/server/access/access.ts";
 import type { NewEvent, Thread, Word } from "@/server/journal/thread/index.ts";
 import type { AskAnswers } from "@/shared/ask.ts";

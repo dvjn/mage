@@ -4,8 +4,8 @@
 import { boolean, pgTable, text, integer, primaryKey } from "drizzle-orm/pg-core";
 
 import { at } from "@/server/platform/db/columns.ts";
-import { user } from "@/server/orgs/schema.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { user } from "@/server/tenancy/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 
 // How far into a thread a person has seen: the seq of the newest event they saw there, and when.

@@ -3,8 +3,8 @@ import { alias } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import { organization, scimGroup, user } from "@/server/orgs/schema.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { organization, scimGroup, user } from "@/server/tenancy/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 import {
   kept,
   listedThread,

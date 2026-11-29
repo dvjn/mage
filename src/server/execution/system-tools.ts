@@ -8,9 +8,9 @@
 
 import * as z from "zod";
 
-import type { GuestStore } from "@/server/guests/service.ts";
+import type { GuestStore } from "@/server/tenancy/guests/index.ts";
 import type { Models, OpenModel } from "@/server/models/service.ts";
-import type { SpaceStore } from "@/server/spaces/service.ts";
+import type { SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import { type Transcripts, wholeWhereRead } from "@/server/journal/transcripts/index.ts";
 import { effortSchema } from "@/shared/threads/thread.ts";

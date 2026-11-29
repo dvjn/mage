@@ -18,7 +18,7 @@ import type { Transcripts } from "@/server/journal/transcripts/index.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import type { TranscriptRow } from "@/shared/transcript.ts";
-import { agentNameFrom } from "@/server/spaces/service.ts";
+import { agentNameFrom } from "@/server/tenancy/spaces/index.ts";
 import { handleIn, personLabel } from "@/shared/people.ts";
 import {
   ADD_LIMIT,

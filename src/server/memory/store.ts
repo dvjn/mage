@@ -4,7 +4,7 @@
 import { and, desc, eq, getTableColumns, isNull, type SQL, sql } from "drizzle-orm";
 
 import type { Db } from "@/server/platform/db/db.ts";
-import { user } from "@/server/orgs/schema.ts";
+import { user } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 import type { MemoryType } from "@/shared/memory.ts";
 

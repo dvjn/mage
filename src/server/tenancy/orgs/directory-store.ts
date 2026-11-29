@@ -10,7 +10,7 @@ import { ulid } from "ulid";
 import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { environmentHost, threadWorkspace } from "@/server/environments/schema.ts";
-import { space, spaceMember } from "@/server/spaces/schema.ts";
+import { space, spaceMember } from "@/server/tenancy/spaces/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 
 import type { OrgRole } from "@/server/platform/identity.ts";

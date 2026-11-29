@@ -29,7 +29,7 @@ import { createFixtures, gitStandIn } from "../../../mock/git.ts";
 import { mcpStandIn } from "../../../mock/mcp.ts";
 import { scimClient } from "../../../mock/directory.ts";
 import { openTestDatabase, type TestDatabase } from "./database.ts";
-import type { SpaceRole } from "@/server/spaces/service.ts";
+import type { SpaceRole } from "@/server/tenancy/spaces/index.ts";
 import { invariants } from "./invariants.ts";
 import { wordsIn } from "@/server/tools/authority.ts";
 import { influenceIn, influenceOf } from "@/server/calls/influence.ts";

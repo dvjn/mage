@@ -12,9 +12,9 @@ import {
 
 import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 
-import { scopeColumns, scopeIndexes } from "@/server/spaces/scope.ts";
-import { space } from "@/server/spaces/schema.ts";
-import { user, organization } from "@/server/orgs/schema.ts";
+import { scopeColumns, scopeIndexes } from "@/server/tenancy/spaces/index.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
+import { user, organization } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 

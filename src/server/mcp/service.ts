@@ -40,12 +40,11 @@ import type {
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Hooks } from "@/server/platform/kernel/hooks.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { OAuthAttempts } from "@/server/oauth/attempts.ts";
+import type { OAuthAttempts } from "@/server/tenancy/oauth/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { OrgSettingStore } from "@/server/orgs/service.ts";
+import type { OrgSettingStore } from "@/server/tenancy/orgs/index.ts";
 import type { OrgRead } from "@/server/tools/registry.ts";
-import type { SpaceScope } from "@/server/spaces/scope.ts";
-import type { Space, Spaces } from "@/server/spaces/service.ts";
+import type { SpaceScope, Space, Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { Lease } from "@/server/platform/sync/lease.ts";
 import {
   contentText,

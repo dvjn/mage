@@ -3,8 +3,8 @@ import { pgTable, text, integer, index, primaryKey, boolean, json } from "drizzl
 import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 import { leaseColumns } from "@/server/platform/sync/lease.ts";
 
-import { space } from "@/server/spaces/schema.ts";
-import { user, organization } from "@/server/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
+import { user, organization } from "@/server/tenancy/orgs/schema.ts";
 
 // An MCP server an org's owners added for all its spaces, or a space's managers for that space
 // alone, with the tools it last listed. One turned off keeps everything but offers no tools.

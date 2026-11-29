@@ -16,7 +16,7 @@ import { createConnectionStore } from "@/server/models/connection-store.ts";
 import { createCredentialStore } from "@/server/models/credential-store.ts";
 import type { ModelGateway } from "@/server/models/gateway.ts";
 import type { Models } from "@/server/models/service.ts";
-import { orgSetting } from "@/server/orgs/schema.ts";
+import { orgSetting } from "@/server/tenancy/orgs/schema.ts";
 import * as schema from "@/server/schema.ts";
 import { HOST_IDS, type HostId } from "@/shared/hosts.ts";
 import type { Effort } from "@/shared/threads/thread.ts";

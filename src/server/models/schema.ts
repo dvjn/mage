@@ -13,7 +13,7 @@ import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 import { leaseColumns } from "@/server/platform/sync/lease.ts";
 
 import { AUTH_KINDS } from "@/shared/hosts.ts";
-import { user, organization } from "@/server/orgs/schema.ts";
+import { user, organization } from "@/server/tenancy/orgs/schema.ts";
 
 // A provider account an org reaches models through.
 export const connection = pgTable(

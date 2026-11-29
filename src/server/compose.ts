@@ -21,7 +21,7 @@ import { createTaskStore } from "@/server/tasks/store.ts";
 import { parentOf } from "@/server/subagents/parent.ts";
 import { createSubagentStore } from "@/server/subagents/store.ts";
 import { createSubagents } from "@/server/subagents/subagents.ts";
-import { createOAuthAttempts } from "@/server/oauth/attempts.ts";
+import { createOAuthAttempts } from "@/server/tenancy/oauth/index.ts";
 import { createWatchStore } from "@/server/subagents/watches.ts";
 import { createRichReplies } from "@/server/execution/rich-replies.ts";
 import { createRunStore } from "@/server/execution/store.ts";
@@ -44,8 +44,7 @@ import { type Db, pingDatabase } from "@/server/platform/db/db.ts";
 import { createFiles, fileBytes } from "@/server/files/service.ts";
 import { createS3Storage, type ObjectStorage } from "@/server/files/storage.ts";
 import { createFileStore } from "@/server/files/store.ts";
-import { createGuests } from "@/server/guests/service.ts";
-import { createGuestStore } from "@/server/guests/store.ts";
+import { createGuests, createGuestStore } from "@/server/tenancy/guests/index.ts";
 import { createInstructions } from "@/server/instructions/service.ts";
 import { createInstructionStore } from "@/server/instructions/store.ts";
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
@@ -84,19 +83,26 @@ import {
   type OpenModel,
   replyTakesImages,
 } from "@/server/models/service.ts";
-import { createAuth, createIdentity } from "@/server/orgs/auth.ts";
-import { createDirectory } from "@/server/orgs/directory-store.ts";
-import { createGroups } from "@/server/orgs/groups.ts";
-import { createOrgInviteStore } from "@/server/orgs/invite-store.ts";
-import { createPeople } from "@/server/orgs/people.ts";
-import { createOrgs } from "@/server/orgs/service.ts";
-import { createOrgSettingStore } from "@/server/orgs/setting-store.ts";
+import {
+  createAuth,
+  createIdentity,
+  createDirectory,
+  createGroups,
+  createOrgInviteStore,
+  createPeople,
+  createOrgs,
+  createOrgSettingStore,
+} from "@/server/tenancy/orgs/index.ts";
 import { createGitReader } from "@/server/skills/git.ts";
 import { createSkills } from "@/server/skills/service.ts";
 import { createSkillStore } from "@/server/skills/store.ts";
 import { createZipReader } from "@/server/skills/zip.ts";
-import { agentNameFrom, agentNameIn, createSpaces } from "@/server/spaces/service.ts";
-import { createSpaceStore } from "@/server/spaces/store.ts";
+import {
+  agentNameFrom,
+  agentNameIn,
+  createSpaces,
+  createSpaceStore,
+} from "@/server/tenancy/spaces/index.ts";
 import { createAccess } from "@/server/access/access.ts";
 import { createCapabilities } from "@/server/tools/scope.ts";
 import { createDeltaStore, createThreadLog, type ThreadLog } from "@/server/journal/log/index.ts";

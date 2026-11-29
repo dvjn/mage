@@ -1,4 +1,4 @@
-import { createOAuthAttempts } from "@/server/oauth/attempts.ts";
+import { createOAuthAttempts } from "@/server/tenancy/oauth/attempts.ts";
 import { createHash } from "node:crypto";
 
 import type { Tasks } from "@/server/tasks/tasks.ts";
@@ -11,7 +11,7 @@ import type { ToolPolicies } from "@/server/tools/policies.ts";
 import type { ToolDecisions } from "@/server/tools/registry.ts";
 import { createApp } from "@/server/app.ts";
 import { openStoreDatabase } from "@/server/testing/database.ts";
-import type { Guests } from "@/server/guests/service.ts";
+import type { Guests } from "@/server/tenancy/guests/service.ts";
 import type { Instructions } from "@/server/instructions/service.ts";
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { createLogger } from "@/server/platform/kernel/logger.ts";
@@ -19,15 +19,15 @@ import type { Environments } from "@/server/environments/service.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
 import { createClaudeOAuth } from "@/server/models/hosts/anthropic-claude.ts";
 import { createCodexOAuth } from "@/server/models/hosts/openai-codex.ts";
-import { createAuth, createIdentity } from "@/server/orgs/auth.ts";
-import { createDirectory } from "@/server/orgs/directory-store.ts";
-import type { Groups } from "@/server/orgs/groups.ts";
-import type { Orgs } from "@/server/orgs/service.ts";
+import { createAuth, createIdentity } from "@/server/tenancy/orgs/auth.ts";
+import { createDirectory } from "@/server/tenancy/orgs/directory-store.ts";
+import type { Groups } from "@/server/tenancy/orgs/groups.ts";
+import type { Orgs } from "@/server/tenancy/orgs/service.ts";
 import * as schema from "@/server/schema.ts";
 import type { Memory } from "@/server/memory/memory.ts";
 import type { Skills } from "@/server/skills/service.ts";
 import type { Artifacts } from "@/server/artifacts/service.ts";
-import type { Spaces } from "@/server/spaces/service.ts";
+import type { Spaces } from "@/server/tenancy/spaces/service.ts";
 import type { Threads } from "@/server/threads/threads.ts";
 
 import { createConnectionStore } from "./connection-store.ts";

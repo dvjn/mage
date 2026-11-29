@@ -19,7 +19,7 @@
 import { ulid } from "ulid";
 
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
-import { agentNameFrom } from "@/server/spaces/service.ts";
+import { agentNameFrom } from "@/server/tenancy/spaces/index.ts";
 import type { CallEffect } from "@/shared/threads/rows.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import * as z from "zod";

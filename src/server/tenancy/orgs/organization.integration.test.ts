@@ -8,7 +8,7 @@ import type { ToolPolicies } from "@/server/tools/policies.ts";
 import type { ToolDecisions } from "@/server/tools/registry.ts";
 import { createApp } from "@/server/app.ts";
 import { openStoreDatabase } from "@/server/testing/database.ts";
-import type { Guests } from "@/server/guests/service.ts";
+import type { Guests } from "@/server/tenancy/guests/service.ts";
 import type { Instructions } from "@/server/instructions/service.ts";
 import { createLogger } from "@/server/platform/kernel/logger.ts";
 import type { Environments } from "@/server/environments/service.ts";
@@ -19,7 +19,7 @@ import * as schema from "@/server/schema.ts";
 import type { Memory } from "@/server/memory/memory.ts";
 import type { Skills } from "@/server/skills/service.ts";
 import type { Artifacts } from "@/server/artifacts/service.ts";
-import type { Spaces } from "@/server/spaces/service.ts";
+import type { Spaces } from "@/server/tenancy/spaces/service.ts";
 import type { Threads } from "@/server/threads/threads.ts";
 
 import { createAuth, createIdentity } from "./auth.ts";

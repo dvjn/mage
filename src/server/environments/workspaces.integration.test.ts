@@ -18,8 +18,8 @@ import {
   testHost,
   testSshAdapter,
 } from "@/server/testing/ssh.ts";
-import { organization } from "@/server/orgs/schema.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { organization } from "@/server/tenancy/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 import { queries } from "@/server/testing/tracing.ts";
 import type { EnvironmentHost, EnvironmentHostList } from "@/shared/environments.ts";
 

@@ -9,7 +9,7 @@ import type { McpServers } from "@/server/mcp/service.ts";
 import { promptHint } from "@/server/mcp/prompts.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Skill, Skills } from "@/server/skills/service.ts";
-import type { Space, SpaceStore, Spaces } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import {
   BTW,
   COMPACT,

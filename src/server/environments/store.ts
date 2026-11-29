@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzl
 
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import { type Db, errorCodeOf } from "@/server/platform/db/db.ts";
-import { user, userHandle } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 
 import type { HostTarget } from "./adapter.ts";

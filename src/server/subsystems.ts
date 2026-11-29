@@ -37,7 +37,7 @@ export const subsystems: Subsystem[] = [
     name: "tenancy",
     rank: 2,
     job: "who and where",
-    paths: ["orgs", "spaces", "guests", "oauth"],
+    paths: ["tenancy"],
   },
   {
     name: "capabilities",

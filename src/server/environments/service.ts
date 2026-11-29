@@ -23,7 +23,7 @@ import { silentChange } from "@/server/journal/notices/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Spaces } from "@/server/spaces/service.ts";
+import type { Spaces } from "@/server/tenancy/spaces/index.ts";
 import { serialByKey } from "@/server/platform/kernel/async.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";
 import type { Toolset } from "@/server/tools/registry.ts";

@@ -11,8 +11,8 @@ import * as z from "zod";
 
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { OAuthAttempts } from "@/server/oauth/attempts.ts";
-import type { Directory } from "@/server/orgs/directory.ts";
+import type { OAuthAttempts } from "@/server/tenancy/oauth/index.ts";
+import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Sync, Transact } from "@/server/platform/sync/sync.ts";
 import type { Lease } from "@/server/platform/sync/lease.ts";

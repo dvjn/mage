@@ -1,11 +1,11 @@
 {
   "upward": {
     "tenancy → capabilities": {
-      "orgs/directory-store.ts": ["environments/schema.ts"],
-      "spaces/store.ts": ["environments/schema.ts"]
+      "tenancy/orgs/directory-store.ts": ["environments/schema.ts"],
+      "tenancy/spaces/store.ts": ["environments/schema.ts"]
     },
     "tenancy → policy": {
-      "guests/service.ts": ["access/access.ts"]
+      "tenancy/guests/service.ts": ["access/access.ts"]
     },
     "capabilities → policy": {
       "files/service.ts": ["access/access.ts"],
@@ -29,8 +29,8 @@
   },
   "cycles": {
     "tenancy → capabilities": {
-      "orgs/directory-store.ts": ["environments/schema.ts"],
-      "spaces/store.ts": ["environments/schema.ts"]
+      "tenancy/orgs/directory-store.ts": ["environments/schema.ts"],
+      "tenancy/spaces/store.ts": ["environments/schema.ts"]
     },
     "capabilities → policy": {
       "tools/registry.ts": ["tools/authority.ts"],

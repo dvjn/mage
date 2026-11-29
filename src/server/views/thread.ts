@@ -23,7 +23,7 @@ import type { CapabilitiesLoader, Scope } from "@/server/tools/scope.ts";
 import type { Signals, ThreadHint } from "@/server/platform/sync/signals.ts";
 import { defaultsOf, type Models, replyFrom, replyTakesImages } from "@/server/models/service.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import { agentNameFrom, type Space } from "@/server/spaces/service.ts";
+import { agentNameFrom, type Space } from "@/server/tenancy/spaces/index.ts";
 import type {
   Access,
   Reader as AccessReader,

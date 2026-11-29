@@ -3,7 +3,7 @@ import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import type { Page } from "@/shared/paging.ts";
 import { type OrgSpace, TRASH_DAYS, type TrashedSpaceSummary } from "@/shared/spaces.ts";
 
-import { ARCHIVE_DAYS } from "@/server/spaces/service.ts";
+import { ARCHIVE_DAYS } from "@/server/tenancy/spaces/service.ts";
 import { type SpaceBody, type ThreadBody, setup } from "@/server/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;

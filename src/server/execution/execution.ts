@@ -15,7 +15,7 @@ import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ModelMessage } from "@/server/models/gateway.ts";
 import type { Notice } from "@/server/journal/notices/index.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
-import type { Space, SpaceStore } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { AfterCommit } from "@/server/platform/sync/sync.ts";
 import type { ThreadLog } from "@/server/journal/log/index.ts";

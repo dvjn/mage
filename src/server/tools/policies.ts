@@ -3,9 +3,9 @@
 // The org's owners keep the org's, which every space may use; those who manage a space keep its
 // own. A policy still in use can't be deleted.
 
-import type { Directory } from "@/server/orgs/directory.ts";
+import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { Space, SpaceStore, Spaces } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import {
   EDITORS,

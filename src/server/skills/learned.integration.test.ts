@@ -4,7 +4,7 @@
 
 import { eq, sql } from "drizzle-orm";
 
-import { user } from "@/server/orgs/schema.ts";
+import { user } from "@/server/tenancy/orgs/schema.ts";
 import { thread as threadTable } from "@/server/journal/thread/schema.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
 

@@ -15,10 +15,9 @@ import * as z from "zod";
 
 import type { Principal } from "@/server/platform/identity.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
-import type { OrgSettingStore } from "@/server/orgs/service.ts";
+import type { OrgSettingStore } from "@/server/tenancy/orgs/index.ts";
 import type { OrgRead } from "@/server/tools/registry.ts";
-import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
-import type { Space, Spaces } from "@/server/spaces/service.ts";
+import type { OrgAndSpace, SpaceScope, Space, Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { AnyToolSpec, SpaceTools, Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import type { Guidance, SkillLine } from "@/server/execution/context.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";

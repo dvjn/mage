@@ -10,11 +10,10 @@
 // member, their guest, group and org-wide access. The reader answers every question after that
 // without reading again.
 
-import type { GuestStanding, GuestStore } from "@/server/guests/service.ts";
+import type { GuestStanding, GuestStore } from "@/server/tenancy/guests/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Directory, Org } from "@/server/orgs/directory.ts";
+import type { Directory, Org, OrgSettings, OrgSettingStore } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
 import {
   archivedFrom,
   type Space,
@@ -22,7 +21,7 @@ import {
   type SpaceRole,
   type SpaceStore,
   type Spaces,
-} from "@/server/spaces/service.ts";
+} from "@/server/tenancy/spaces/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { ThreadRole } from "@/shared/guests.ts";
 

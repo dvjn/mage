@@ -4,7 +4,7 @@ import { ulid } from "ulid";
 import type { ToolDefinition } from "@/shared/tools.ts";
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import type { Db } from "@/server/platform/db/db.ts";
-import { scopedOn, splitScoped } from "@/server/spaces/scope.ts";
+import { scopedOn, splitScoped } from "@/server/tenancy/spaces/index.ts";
 import { leasesOn } from "@/server/platform/sync/lease.ts";
 
 import type { McpPrompt } from "./client.ts";

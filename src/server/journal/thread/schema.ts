@@ -12,8 +12,8 @@ import {
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 
-import { user } from "@/server/orgs/schema.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { user } from "@/server/tenancy/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 
 // A conversation in a space; its content is its event log, in branches of which one is current.
 export const thread = pgTable(

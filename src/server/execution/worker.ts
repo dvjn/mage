@@ -60,7 +60,7 @@ import {
 } from "@/server/models/gateway.ts";
 import type { AgentScope, ThreadAccess } from "@/server/access/access.ts";
 import type { Models, OpenModel } from "@/server/models/service.ts";
-import type { Space, SpaceStore } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore } from "@/server/tenancy/spaces/index.ts";
 import type { Append, ThreadLog } from "@/server/journal/log/index.ts";
 import type { DeltaStore, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";

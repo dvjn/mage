@@ -12,7 +12,7 @@ import type { Models } from "@/server/models/service.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { PostListener } from "@/server/queue/posts.ts";
 import type { Queue, QueuedInput } from "@/server/queue/queue.ts";
-import type { Space } from "@/server/spaces/service.ts";
+import type { Space } from "@/server/tenancy/spaces/index.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { ThreadCan } from "@/shared/threads/detail.ts";
 import type { BranchAction, BranchActionResult, ShownBranch } from "@/shared/threads/history.ts";

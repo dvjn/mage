@@ -15,7 +15,7 @@ import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Models } from "@/server/models/service.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import { type Spaces } from "@/server/spaces/service.ts";
+import type { Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadAccess, ThreadAction } from "@/server/access/access.ts";
 import type { CommandInput } from "@/shared/threads/commands.ts";
 import type { Calls } from "@/server/calls/calls.ts";

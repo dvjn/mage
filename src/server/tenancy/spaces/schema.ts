@@ -2,7 +2,7 @@ import { pgTable, text, index, primaryKey, boolean } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
 
-import { user, organization } from "@/server/orgs/schema.ts";
+import { user, organization } from "@/server/tenancy/orgs/schema.ts";
 
 // Where an org's threads live; people see a space's threads by being its members.
 export const space = pgTable(

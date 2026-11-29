@@ -7,8 +7,8 @@ import { type SQL, sql } from "drizzle-orm";
 import { customType, index, json, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { at, NOW } from "@/server/platform/db/columns.ts";
-import { user } from "@/server/orgs/schema.ts";
-import { space } from "@/server/spaces/schema.ts";
+import { user } from "@/server/tenancy/orgs/schema.ts";
+import { space } from "@/server/tenancy/spaces/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 import { MEMORY_TYPES } from "@/shared/memory.ts";
 import type { Influencer } from "@/shared/threads/events.ts";

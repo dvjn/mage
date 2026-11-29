@@ -20,14 +20,14 @@ import * as z from "zod";
 
 import type { Toolset, ToolSpec, ToolContext } from "@/server/tools/registry.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Directory } from "@/server/orgs/directory.ts";
+import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { ArtifactRole } from "@/shared/artifacts.ts";
-import type { Space, SpaceStore, Spaces } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import { spaceNameFor } from "@/shared/spaces.ts";
 import type { ThreadAccess } from "@/server/access/access.ts";
 import { type Page, PAGE_LIMIT } from "@/shared/paging.ts";
-import type { GuestStore } from "@/server/guests/service.ts";
+import type { GuestStore } from "@/server/tenancy/guests/index.ts";
 import type { ThreadStore } from "@/server/journal/thread/index.ts";
 import {
   ARTIFACT_TOOLS,

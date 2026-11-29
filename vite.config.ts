@@ -16,11 +16,11 @@ const here = import.meta.dirname;
 // A feature reaches another through its service: only the entry point wires stores, and only the
 // app mounts routes.
 const storeOfAnother = {
-  regex: "^@/server/[^/]+/([^/]+-)?store\\.ts$",
+  regex: "^@/server/([^/]+/)?[^/]+/([^/]+-)?store\\.ts$",
   message: "Use the feature's service; only the entry point wires stores.",
 };
 const routesOfAnother = {
-  regex: "^@/server/[^/]+/routes\\.ts$",
+  regex: "^@/server/([^/]+/)?[^/]+/routes\\.ts$",
   message: "Only the app mounts a feature's routes.",
 };
 const outOfFolder = { regex: "^\\.\\./", message: "Import another folder's code by its @/ path." };
@@ -150,7 +150,7 @@ const folderPatterns: Record<string, Pattern[]> = {
   schedules: timedOrPosted("schedules", "webhooks"),
   webhooks: timedOrPosted("webhooks", "schedules"),
   // Sign-ins under way stand on the database, the kernel and sync alone.
-  oauth: [
+  "tenancy/oauth": [
     ...nearby,
     {
       group: [
@@ -158,7 +158,7 @@ const folderPatterns: Record<string, Pattern[]> = {
         "!@/server/platform/db/**",
         "!@/server/platform/kernel/**",
         "!@/server/platform/sync/**",
-        "!@/server/oauth/**",
+        "!@/server/tenancy/oauth/**",
       ],
       message: "Sign-ins import the database, the kernel and sync alone.",
     },

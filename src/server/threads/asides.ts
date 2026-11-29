@@ -11,7 +11,7 @@ import type { ThreadAccess } from "@/server/access/access.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import { user, userHandle } from "@/server/orgs/schema.ts";
+import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 import {
   type ModelMessage,
   modelPart,

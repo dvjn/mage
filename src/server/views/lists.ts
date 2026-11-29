@@ -10,13 +10,13 @@
 import { filterAsync } from "@/server/platform/kernel/async.ts";
 import type { Subagents } from "@/server/subagents/subagents.ts";
 import type { Run, RunReads } from "@/server/execution/execution.ts";
-import type { GuestStore, GuestThread } from "@/server/guests/service.ts";
+import type { GuestStore, GuestThread } from "@/server/tenancy/guests/index.ts";
 
 import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";
 import type { Models, OrgModels } from "@/server/models/service.ts";
 import type { Principal } from "@/server/platform/identity.ts";
-import { type Space, type SpaceStore, type Spaces } from "@/server/spaces/service.ts";
+import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadAccess } from "@/server/access/access.ts";
 import type { SharedThread } from "@/shared/guests.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
