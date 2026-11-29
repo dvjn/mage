@@ -139,6 +139,16 @@ export interface Writer {
 // A subagent a task may be given to.
 type LiveSubagent = { threadId: string; name: string };
 
+// What a thread's task list is for every reader alike: its tasks, the live subagents and whom a
+// task may be given to.
+export interface ListLoaded {
+  records: readonly TaskRecord[];
+  shared: boolean;
+  archived: boolean;
+  live: readonly LiveSubagent[];
+  candidates: readonly TaskCandidate[];
+}
+
 // The people who have written in the rows, each once, in the order they first wrote.
 export function writersFrom(rows: readonly TranscriptRow[]): Writer[] {
   const seen = new Map<string, Writer>();
@@ -281,32 +291,35 @@ export function createTasks(options: TasksOptions) {
     return writers;
   }
 
-  // The list of the scope's thread as its reader sees it, read once: the tasks, the live subagents
-  // (the ones given when the caller read the thread's own), the owner's transcript for who has
-  // written, and which of those may post, together.
-  async function listIn(
+  // What the list of the scope's thread is for every reader alike, read once: the tasks, the live
+  // subagents (the ones given when the caller read the thread's own), the owner's transcript for
+  // who has written, and which of those may post, together. The list's owner, when the caller
+  // read it already, is given.
+  async function loadList(
     scope: ThreadScope,
     {
       archived = false,
       subagents: given,
       rows: read,
+      owner: known,
     }: {
       archived?: boolean;
       // The subagents of the scope's thread, retired ones among them, when the caller has them.
       subagents?: readonly { record: Pick<SubagentRecord, "threadId" | "name" | "archivedAt"> }[];
       // The rows of the scope's thread's transcript, when the caller has read them.
       rows?: readonly TranscriptRow[];
+      // The thread whose list the scope's thread works on.
+      owner?: string;
     } = {},
-  ): Promise<TaskList> {
+  ): Promise<ListLoaded> {
     const { thread, space, settings } = scope;
-    const ownerId = await ownerOf(thread.id);
+    const ownerId = known ?? (await ownerOf(thread.id));
     const own = ownerId === thread.id;
-    const canEdit = scope.can("post");
     const records = await tasks.inThread(ownerId, archived);
     const live =
       given && own ? liveOf(given.map(({ record }) => record)) : await liveSubagents(ownerId);
     const shared = !own;
-    if (archived) return listFrom({ records, canEdit, shared, archived, live, candidates: [] });
+    if (archived) return { records, shared, archived, live, candidates: [] };
     // A subagent's thread is read alike its starter's, so who may post in one may in the other.
     const owner = own ? thread : await threads.find(ownerId);
     const writers = owner
@@ -322,10 +335,22 @@ export function createTasks(options: TasksOptions) {
     const agentName =
       owner && space ? agentNameFrom(space, settings ?? { agentName: null }) : DEFAULT_AGENT_NAME;
     const candidates = candidatesFrom(agentName, live, writers, posters);
+    return { records, shared, archived, live, candidates };
+  }
+
+  // The list of the scope's thread as its reader sees it, from what was read of it for everyone
+  // when given, else read now.
+  async function listIn(
+    scope: ThreadScope,
+    asked: Parameters<typeof loadList>[1] & { loaded?: ListLoaded } = {},
+  ): Promise<TaskList> {
+    const loaded = asked.loaded ?? (await loadList(scope, asked));
+    const canEdit = scope.can("post");
     const { userId } = scope.principal;
-    const known = candidates.some((one) => one.kind === "person" && one.userId === userId);
-    const reader = canEdit && !known ? await person(scope.principal) : undefined;
-    return listFrom({ records, canEdit, shared, archived, live, candidates, reader });
+    const known = loaded.candidates.some((one) => one.kind === "person" && one.userId === userId);
+    const reader =
+      canEdit && !loaded.archived && !known ? await person(scope.principal) : undefined;
+    return listFrom({ ...loaded, canEdit, reader });
   }
 
   // The assignee a name the agent gave stands for: agent, a live subagent of the list's owner, or a
@@ -1037,6 +1062,7 @@ export function createTasks(options: TasksOptions) {
       });
     },
 
+    loadList,
     listIn,
 
     async add(principal: Principal, threadId: string, title: string) {

@@ -12,7 +12,7 @@ import type { WaitingCall } from "@/server/calls/calls.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { Tasks } from "@/server/tasks/tasks.ts";
 import { type ActivityList, type TrayKind, trayKindOf } from "@/shared/jobs.ts";
-import type { Task } from "@/shared/tasks.ts";
+import type { Task, TaskList } from "@/shared/tasks.ts";
 import { attentionOf, liveFor, subagentStatus, underway } from "./tray.ts";
 import type { ToolRow as TranscriptToolRow, TranscriptRow } from "@/shared/transcript.ts";
 
@@ -37,6 +37,13 @@ export type Activity = ReturnType<typeof createActivity>;
 
 type Presenter = Awaited<ReturnType<Tools["present"]>>;
 type Started = Awaited<ReturnType<Subagents["ofParents"]>>[number];
+
+// What the caller read already of what the tray is worked out from: the thread's subagents,
+// retired ones among them, and the reader's task list.
+export interface TrayGiven {
+  subagents?: readonly Started[];
+  tasks?: TaskList;
+}
 
 // What the tray of a thread is worked out from, read once for its reader.
 export interface TrayLoaded {
@@ -174,15 +181,18 @@ export function createActivity(options: ActivityOptions) {
 
   // Everything the reader's tray of the thread is worked out from, each read once: its rows, what
   // its calls show, what waits in it, what the reader has seen, the subagents its agent started,
-  // and its tasks.
-  async function load(scope: ThreadScope & { principal: Principal }): Promise<TrayLoaded> {
+  // and its tasks; what the caller gives is not read again.
+  async function load(
+    scope: ThreadScope & { principal: Principal },
+    given: TrayGiven = {},
+  ): Promise<TrayLoaded> {
     const { thread, principal, space } = scope;
     const at = now();
     // The thread's subagents, retired ones among them, read once for the tray and its tasks.
     const [seen, fold, all] = await Promise.all([
       reads.activitySeen(principal.userId, thread.id),
       transcripts.of(thread),
-      subagents?.ofParents([thread.id]),
+      given.subagents ?? subagents?.ofParents([thread.id]),
     ]);
     const { rows } = fold.transcript();
     const present = await tools.present(scope, toolRowsOf(rows));
@@ -199,8 +209,8 @@ export function createActivity(options: ActivityOptions) {
     for (const row of titledIn(rows, present, waiting)) {
       titles.set(row.id, (await names(row)).title);
     }
-    const given =
-      (await tasks?.listIn(scope, { ...(all && { subagents: all }), rows }))?.tasks ?? [];
+    const list =
+      given.tasks ?? (await tasks?.listIn(scope, { ...(all && { subagents: all }), rows }));
     const started = (all ?? []).filter(({ summary }) => summary.state !== "archived");
     // Their threads, and what waits on those that need someone, read once for them all.
     const childThreads = new Map(
@@ -226,19 +236,22 @@ export function createActivity(options: ActivityOptions) {
       started,
       childThreads,
       waitingIn,
-      tasks: given,
+      tasks: list?.tasks ?? [],
       mayPost: scope.can("post"),
     };
   }
 
   // What runs or waits in the thread, and the timers, schedules and webhooks set in it, each with
   // the row that holds its card; what the reader may do with them is theirs to do from here.
-  async function activityOf(scope: ThreadScope & { principal: Principal }): Promise<ActivityList> {
-    return trayOf(await load(scope));
+  async function activityOf(
+    scope: ThreadScope & { principal: Principal },
+    given?: TrayGiven,
+  ): Promise<ActivityList> {
+    return trayOf(await load(scope, given));
   }
 
   return {
-    // The live activity of the thread, as the reader sees it.
+    // The live activity of the thread, as the reader sees it, from what the caller gives of it.
     of: activityOf,
 
     // Notes that the reader has seen a kind of it, so what ended leaves their tray.

@@ -74,7 +74,7 @@ import type { Transcripts } from "@/server/threads/transcripts.ts";
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Reads } from "./reads.ts";
-import type { Activity } from "./activity.ts";
+import type { Activity, TrayGiven } from "./activity.ts";
 import { threadSummary } from "@/server/threads/threads.ts";
 
 // How long a stream gathers the hints and changes of one burst before it tells the reader of them.
@@ -1208,45 +1208,58 @@ export function createThreadViews(options: ThreadViewsOptions) {
         ) {
           await sendRows(read);
         }
-        if (await ours(changed.backgroundOf)) await sendBackground(read);
-        if (changed.tasksOf.size > 0 && tasks && changed.tasksOf.has((await tasks.ownerOf(id))!)) {
-          await sendTasks(read);
-        }
+        const trayChanged = await ours(changed.backgroundOf);
+        const tasksChanged =
+          changed.tasksOf.size > 0 && !!tasks && changed.tasksOf.has((await tasks.ownerOf(id))!);
+        // The task list, which the tray counts its subagents' tasks from, is read once for both.
+        const list = trayChanged && tasksChanged ? await taskListOf(read) : undefined;
+        if (trayChanged) await sendBackground(read, false, deliver, list && { tasks: list });
+        if (tasksChanged) await sendTasks(read, false, deliver, list);
       }
       // The head, with what the agent can use in the thread, loaded only here.
       async function sendHead(read: Reading) {
         const { head } = await headIn(read);
         if (!stopped) deliver({ kind: "thread", head });
       }
-      // The thread's task list, told again whenever it differs from what was last told.
+      // The reader's task list; none without tasks, or once the reader may no longer read the
+      // thread, which the stream says on its own.
+      async function taskListOf(read: Reading) {
+        if (!tasks) return undefined;
+        try {
+          return await tasks.listIn(read);
+        } catch (err) {
+          if (!(err instanceof ServiceError)) throw err;
+          return undefined;
+        }
+      }
+      // The thread's task list, told again whenever it differs from what was last told; the one
+      // given when read already.
       let toldTasks = "";
       async function sendTasks(
         read: Reading,
         first = false,
         to: (item: ThreadFollowItem) => void = deliver,
+        given?: TaskList,
       ) {
-        if (!tasks) return;
-        try {
-          const list = await tasks.listIn(read);
-          const text = JSON.stringify(list);
-          if (text === toldTasks) return;
-          toldTasks = text;
-          // An empty list is what the page read already.
-          if (!first || list.tasks.length > 0) to({ kind: "tasks", list });
-        } catch (err) {
-          // The reader may no longer read the thread, which the stream says on its own.
-          if (!(err instanceof ServiceError)) throw err;
-        }
+        const list = given ?? (await taskListOf(read));
+        if (!list) return;
+        const text = JSON.stringify(list);
+        if (text === toldTasks) return;
+        toldTasks = text;
+        // An empty list is what the page read already.
+        if (!first || list.tasks.length > 0) to({ kind: "tasks", list });
       }
-      // The thread's live background work, told again whenever it differs from what was last told.
+      // The thread's live background work, told again whenever it differs from what was last told;
+      // from what the caller read of it already.
       let toldBackground = "";
       async function sendBackground(
         read: Reading,
         first = false,
         to: (item: ThreadFollowItem) => void = deliver,
+        given?: TrayGiven,
       ) {
         try {
-          const list = await activity.of(read);
+          const list = await activity.of(read, given);
           const text = JSON.stringify(list);
           if (text === toldBackground) return;
           toldBackground = text;
