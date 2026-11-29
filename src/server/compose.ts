@@ -307,7 +307,15 @@ export function compose(deps: ComposeDeps) {
   const spaces = createSpaces({
     spaces: spaceStore,
     threads: threadStore,
-    models,
+    models: {
+      requireModel: models.requireModel,
+      // As a thread that follows the space's defaults replies.
+      repliesTakeImages: async (orgId, settings) => {
+        const org = await models.inOrg(orgId, settings);
+        return async (space) =>
+          replyTakesImages(await org.replyModel(space, { model: null, effort: null }));
+      },
+    },
     directory,
     settings: settingStore,
     hooks,

@@ -14,7 +14,6 @@
 
 import { ServiceError } from "@/server/kernel/errors.ts";
 import type { Hooks } from "@/server/kernel/hooks.ts";
-import { type Models, type OrgModels, replyTakesImages } from "@/server/models/service.ts";
 import type { Directory, Org, OrgRole } from "@/server/orgs/directory.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
@@ -228,12 +227,24 @@ export interface SpaceStore {
   memberSpaces(): Promise<Space[]>;
 }
 
+// What spaces ask of the org's models.
+export interface SpaceModels {
+  // Refuses a model the org cannot use.
+  requireModel(orgId: string, ref: string): Promise<void>;
+  // Whether the model each space's new threads reply with takes images, from one read of the
+  // org's models; `settings` is the org's, when already read.
+  repliesTakeImages(
+    orgId: string,
+    settings?: OrgSettings,
+  ): Promise<(space: Pick<Space, "defaultModel" | "defaultEffort">) => Promise<boolean>>;
+}
+
 export interface SpacesOptions {
   spaces: SpaceStore;
   threads: Pick<ThreadStore, "anyInSpace">;
   // Checks models chosen, and reads whether the model a space's new threads reply with takes
-  // images.
-  models: Pick<Models, "requireModel" | "inOrg">;
+  // images; the entry point answers from the org's models, which rank above spaces.
+  models: SpaceModels;
   directory: Pick<
     Directory,
     "org" | "roleIn" | "rolesIn" | "linkedRole" | "groupIdsOf" | "memberCount" | "users"
@@ -512,16 +523,14 @@ export function createSpaces(options: SpacesOptions) {
     const accesses = list.map((space) =>
       accessIn(who, space, standingIn(space, roles(space), around), around, !!options.attaching),
     );
-    let org: Promise<OrgModels> | undefined;
+    let takes: ReturnType<SpaceModels["repliesTakeImages"]> | undefined;
     return mapAsync(accesses, async (access) => ({
       ...access,
       replyImages:
         !access.attach ||
-        replyTakesImages(
-          await (
-            await (org ??= models.inOrg(first.orgId, around.settings ?? undefined))
-          ).replyModel(access, { model: null, effort: null }),
-        ),
+        (await (
+          await (takes ??= models.repliesTakeImages(first.orgId, around.settings ?? undefined))
+        )(access)),
     }));
   }
 
