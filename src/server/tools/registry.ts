@@ -879,9 +879,10 @@ export function createTools(options: ToolsOptions) {
   }
 
   // What a call's state is decided with of the space's tools: every tool it may have called and
-  // the rules on each, without what only the agent's own requests need.
-  async function callTools(space: Pick<Space, "id" | "orgId">): Promise<CallTools> {
-    const added = await scoped.readIn(space);
+  // the rules on each, without what only the agent's own requests need. `org` reads the org's
+  // settings, for a caller that has them already.
+  async function callTools(space: Pick<Space, "id" | "orgId">, org?: OrgRead): Promise<CallTools> {
+    const added = await scoped.readIn(space, org);
     return {
       every: specsOf([...toolsets, ...added.forSpaceSettings]),
       rules: await rulesIn(space, added.forOrgSettings),
@@ -891,18 +892,22 @@ export function createTools(options: ToolsOptions) {
   // Calls' states as one reader sees them across a request: each space's tools read once, and the
   // reader as they reach each thread tree read once, a subagent's thread as its starter's. `known`
   // is how they reach one tree, when already read in its space's org, or the reader as tools'
-  // rules judge them there, when already read; `loaded`, a space's tools already read.
+  // rules judge them there, when already read; `loaded`, a space's tools already read; `settings`,
+  // an org's settings already read.
   function callStates(
     userId: string,
     known?: { tree: string; via?: Access | null; person?: Person },
     loaded?: { spaceId: string; now: CallTools },
+    settings?: { orgId: string; settings: OrgSettings },
   ) {
     const spaces = new Map<string, Promise<CallTools>>(
       loaded ? [[loaded.spaceId, Promise.resolve(loaded.now)]] : [],
     );
     const people = new Map<string, Promise<Person>>();
     const toolsOf = (space: Pick<Space, "id" | "orgId">) => {
-      const found = spaces.get(space.id) ?? callTools(space);
+      const org =
+        settings?.orgId === space.orgId ? () => Promise.resolve(settings.settings) : undefined;
+      const found = spaces.get(space.id) ?? callTools(space, org);
       spaces.set(space.id, found);
       return found;
     };
@@ -1195,7 +1200,7 @@ export function createTools(options: ToolsOptions) {
     // when the access rule read it in its space's org; the thread's space's tools and the reader
     // as their rules judge them, when given, not read again.
     callStatesFor(
-      read: Pick<Reader, "principal" | "space" | "thread" | "via">,
+      read: Pick<Reader, "principal" | "space" | "thread" | "via" | "settings">,
       now?: CallTools,
       person?: Person,
     ) {
@@ -1207,6 +1212,9 @@ export function createTools(options: ToolsOptions) {
           ? { tree, ...(sameOrg && { via: read.via }), ...(person && { person }) }
           : undefined,
         read.space && now ? { spaceId: read.space.id, now } : undefined,
+        read.space && read.settings
+          ? { orgId: read.space.orgId, settings: read.settings }
+          : undefined,
       );
     },
     callTools,

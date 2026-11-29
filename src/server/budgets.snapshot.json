@@ -94,8 +94,8 @@
   },
   "busy thread rows page": {
     "counts": {
-      "10": 37,
-      "40": 54
+      "10": 36,
+      "40": 53
     },
     "statements at 40": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 1",
@@ -114,7 +114,6 @@
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
       "findAll (threads/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
       "jobs (calls/store.ts) < present (calls/calls.ts) × 1",
@@ -137,7 +136,7 @@
     ]
   },
   "busy thread tray, guest": {
-    "count": 57,
+    "count": 56,
     "statements": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "activitySeen (views/read-store.ts) × 1",
@@ -152,7 +151,6 @@
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
       "findAll (threads/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 2",
-      "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
       "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
@@ -182,7 +180,7 @@
     ]
   },
   "busy thread tray, owner": {
-    "count": 49,
+    "count": 48,
     "statements": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "activitySeen (views/read-store.ts) × 1",
@@ -197,7 +195,6 @@
       "findAll (threads/store.ts) < prepare (subagents/subagents.ts) × 1",
       "findAll (threads/store.ts) < waitingLoad (calls/calls.ts) × 2",
       "get (orgs/setting-store.ts) < scopes (access/access.ts) × 1",
-      "get (orgs/setting-store.ts) < spacesMayAdd (mcp/service.ts) × 1",
       "groupIdsOf (orgs/directory-store.ts) < personIn (tools/registry.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
       "inThread (tasks/store.ts) < loadList (tasks/tasks.ts) × 1",
