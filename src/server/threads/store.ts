@@ -260,16 +260,18 @@ export function createThreadStore(db: Db): ThreadStore {
       );
     },
 
-    async changesOf(threadId, messageIds, branchId) {
-      if (messageIds.length === 0) return [];
-      return await eventsWhere(
-        and(
-          eq(threadEvent.threadId, threadId),
-          eq(threadEvent.type, "message.changed"),
-          inArray(sql`${threadEvent.data}->>'messageId'`, [...messageIds]),
-          branchId ? ofBranch(branchId) : ofCurrent,
-        ),
-      );
+    async inputEvents(threadId, seqs, messageIds, branchId) {
+      if (seqs.length === 0 && messageIds.length === 0) return [];
+      const at = seqs.length > 0 ? inArray(threadEvent.seq, [...seqs]) : undefined;
+      const changes =
+        messageIds.length > 0
+          ? and(
+              eq(threadEvent.type, "message.changed"),
+              inArray(sql`${threadEvent.data}->>'messageId'`, [...messageIds]),
+              branchId ? ofBranch(branchId) : ofCurrent,
+            )
+          : undefined;
+      return await eventsWhere(and(eq(threadEvent.threadId, threadId), or(at, changes)));
     },
 
     async sources(branchId) {

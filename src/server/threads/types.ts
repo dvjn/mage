@@ -242,10 +242,11 @@ export interface ThreadStore {
   eventAt(threadId: string, seq: number): Promise<StoredEvent | null>;
   // The thread's events at the seqs, oldest first.
   eventsAt(threadId: string, seqs: readonly number[]): Promise<StoredEvent[]>;
-  // The changes made to the messages on the branch, the thread's current one when none is named,
-  // oldest first.
-  changesOf(
+  // What waiting inputs say, in one read: the thread's events at the seqs, and the changes made to
+  // the messages on the branch, the thread's current one when none is named; oldest first.
+  inputEvents(
     threadId: string,
+    seqs: readonly number[],
     messageIds: readonly string[],
     branchId?: string,
   ): Promise<StoredEvent[]>;

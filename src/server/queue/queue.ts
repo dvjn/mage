@@ -93,7 +93,7 @@ export interface EnqueueOptions {
 export interface QueueOptions {
   store: QueueStore;
   log: ThreadLog;
-  threads: Pick<ThreadStore, "find" | "eventAt" | "eventsAt" | "changesOf">;
+  threads: Pick<ThreadStore, "find" | "eventAt" | "eventsAt" | "inputEvents">;
   spaceStore: Pick<SpaceStore, "find">;
   access: Pick<ThreadAccess, "can">;
   signals: Pick<Signals, "wake">;
@@ -140,13 +140,12 @@ export function createQueue(options: QueueOptions) {
   async function withContent(rows: InputRow[], threadId: string, branchId?: string) {
     if (rows.length === 0) return [];
     const changed = rows.filter((row) => row.kind === "message").map((row) => row.id);
-    const events = [
-      ...(await threads.eventsAt(
-        threadId,
-        rows.map((row) => row.seq),
-      )),
-      ...(await threads.changesOf(threadId, changed, branchId)),
-    ].toSorted((one, other) => one.seq - other.seq);
+    const events = await threads.inputEvents(
+      threadId,
+      rows.map((row) => row.seq),
+      changed,
+      branchId,
+    );
     const waiting = waitingIn(events.map(eventSummary));
     const messages = new Map(waiting.messages.map((message) => [message.id, message]));
     const notices = new Map(waiting.notices.map((notice) => [notice.id, notice]));
