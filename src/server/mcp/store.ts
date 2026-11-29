@@ -4,6 +4,7 @@ import { ulid } from "ulid";
 import type { ToolDefinition } from "@/shared/tools.ts";
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
+import { scopedOn, splitScoped } from "@/server/spaces/scope.ts";
 import { leasesOn } from "@/server/sync/lease.ts";
 
 import type { McpPrompt } from "./client.ts";
@@ -49,6 +50,8 @@ type Row = Omit<McpServer, "settings" | "tools" | "prompts" | "slug"> & {
   tools: unknown[];
   prompts: unknown[];
 };
+
+const servers = scopedOn(mcpServer);
 
 function serverOf(row: Row): McpServer {
   return {
@@ -108,6 +111,29 @@ export function createMcpServerStore(db: Db): McpServerStore {
       ).map(serverOf);
     },
 
+    async reachableFrom(scope) {
+      const rows = await db
+        .select({ server: columns, inSpace: spaceMcpServerSetting.enabled })
+        .from(mcpServer)
+        .leftJoin(
+          spaceMcpServerSetting,
+          and(
+            eq(spaceMcpServerSetting.serverId, mcpServer.id),
+            eq(spaceMcpServerSetting.spaceId, scope.spaceId),
+          ),
+        )
+        .where(servers.within(scope))
+        .orderBy(asc(mcpServer.id));
+      const { org, space } = splitScoped(rows.map((row) => serverOf(row.server)));
+      const inSpace = new Map<string, boolean>();
+      for (const row of rows) {
+        if (row.server.spaceId === null && row.inSpace !== null) {
+          inSpace.set(row.server.id, row.inSpace);
+        }
+      }
+      return { org, own: space, inSpace };
+    },
+
     async everyInOrg(orgId) {
       return (
         await db
@@ -132,17 +158,6 @@ export function createMcpServerStore(db: Db): McpServerStore {
 
     async delete(id) {
       await db.delete(mcpServer).where(eq(mcpServer.id, id));
-    },
-
-    async inSpaceSettings(spaceId) {
-      const rows = await db
-        .select({
-          serverId: spaceMcpServerSetting.serverId,
-          enabled: spaceMcpServerSetting.enabled,
-        })
-        .from(spaceMcpServerSetting)
-        .where(eq(spaceMcpServerSetting.spaceId, spaceId));
-      return new Map(rows.map((row) => [row.serverId, row.enabled]));
     },
 
     async setInSpace(spaceId, serverId, enabled) {

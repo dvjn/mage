@@ -44,6 +44,7 @@ import type { OAuthAttempts } from "@/server/oauth/attempts.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import type { OrgSettingStore } from "@/server/orgs/service.ts";
 import type { OrgRead } from "@/server/tools/registry.ts";
+import type { SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
 import type { Lease } from "@/server/sync/lease.ts";
 import {
@@ -174,12 +175,15 @@ export interface McpServerStore {
   inOrg(orgId: string): Promise<McpServer[]>;
   // The servers added for a space.
   inSpace(spaceId: string): Promise<McpServer[]>;
+  // What a space reaches, in one read: the org's servers, the space's own, and whether the space
+  // uses each of the org's, for those it set.
+  reachableFrom(
+    scope: SpaceScope,
+  ): Promise<{ org: McpServer[]; own: McpServer[]; inSpace: Map<string, boolean> }>;
   // Every server of the org, its own and its spaces'.
   everyInOrg(orgId: string): Promise<McpServer[]>;
   update(id: string, changes: McpServerChanges): Promise<void>;
   delete(id: string): Promise<void>;
-  // Whether the space uses each of the org's servers, for those it set.
-  inSpaceSettings(spaceId: string): Promise<Map<string, boolean>>;
   setInSpace(spaceId: string, serverId: string, enabled: boolean): Promise<void>;
 }
 
@@ -546,10 +550,8 @@ export function createMcpServers(options: McpServersOptions) {
   // on and not turned off in the space, then its own that are on, while the org lets spaces have
   // them.
   async function serversOf(space: Pick<Space, "id" | "orgId">, given?: OrgRead) {
-    const [org, own, set, mayAdd] = await Promise.all([
-      servers.inOrg(space.orgId),
-      servers.inSpace(space.id),
-      servers.inSpaceSettings(space.id),
+    const [{ org, own, inSpace: set }, mayAdd] = await Promise.all([
+      servers.reachableFrom({ orgId: space.orgId, spaceId: space.id }),
       spacesMayAdd(space.orgId, given),
     ]);
     const used = [
@@ -1259,12 +1261,17 @@ export function createMcpServers(options: McpServersOptions) {
     // uses it, and its own.
     async spaceServers(principal: Principal, spaceId: string) {
       const space = await spaces.require(principal, spaceId, "manage");
-      const set = await servers.inSpaceSettings(space.id);
+      const {
+        org,
+        own,
+        inSpace: set,
+      } = await servers.reachableFrom({
+        orgId: space.orgId,
+        spaceId: space.id,
+      });
       return {
-        org: await Promise.all(
-          (await servers.inOrg(space.orgId)).map(async (server) => inSpaceSummary(server, set)),
-        ),
-        own: await mapAsync(await servers.inSpace(space.id), summary),
+        org: await Promise.all(org.map(async (server) => inSpaceSummary(server, set))),
+        own: await mapAsync(own, summary),
         allowed: await spacesMayAdd(space.orgId),
       };
     },
@@ -1433,9 +1440,8 @@ export function createMcpServers(options: McpServersOptions) {
     },
 
     async toolsetsForSpaceSettings(space: Pick<Space, "id" | "orgId">): Promise<Toolset[]> {
-      return [...(await servers.inOrg(space.orgId)), ...(await servers.inSpace(space.id))].map(
-        toolsetOf,
-      );
+      const { org, own } = await servers.reachableFrom({ orgId: space.orgId, spaceId: space.id });
+      return [...org, ...own].map(toolsetOf);
     },
 
     // Whether the org has servers, or for a space, the org or the space.
