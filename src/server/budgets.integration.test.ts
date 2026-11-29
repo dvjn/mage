@@ -23,11 +23,11 @@ import { SAVE_MEMORY, SEARCH_MEMORY } from "@/shared/memory.ts";
 import { EDITORS } from "@/shared/tools.ts";
 
 const MAX = {
-  detail: 39,
-  rows: 12,
+  detail: 36,
+  rows: 10,
   // A list reads the reader's levels in its spaces once.
-  threadList: 20,
-  tray: 27,
+  threadList: 19,
+  tray: 26,
   // A thread's first run, which takes the tools and instructions the thread keeps.
   firstRun: 85,
   // A later run, which reads what the thread kept and no tool settings.
@@ -55,7 +55,7 @@ const MAX = {
 // lowers it, and one that makes it dearer says why.
 const GROWS: Record<string, { counts: [number, number]; why: string }> = {
   "spaces list": {
-    counts: [14, 20],
+    counts: [13, 19],
     why: "each space reads its org and its creator on its own",
   },
   "thread stream event": {

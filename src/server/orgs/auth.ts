@@ -294,7 +294,9 @@ export function createIdentity(auth: Auth, db: Db): Identity {
         }
         return { ...signedIn, principal: { userId, orgId, role } };
       }
-      for (const candidate of [last, await personalOrgOf(userId)]) {
+      // The personal org is read only when the last one no longer answers.
+      for (const pick of [async () => last, () => personalOrgOf(userId)]) {
+        const candidate = await pick();
         const role = candidate ? await roleIn(userId, candidate) : null;
         if (candidate && role)
           return { ...signedIn, principal: { userId, orgId: candidate, role } };
