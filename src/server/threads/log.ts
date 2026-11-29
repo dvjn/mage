@@ -64,30 +64,31 @@ export function createThreadLog(options: ThreadLogOptions) {
     // the events. `also` names the other threads the work writes to, locked with this one in
     // order. `hold` checks whatever the write is made under, as a run's lease, before the work;
     // told `withThread`, it locks the thread too, so the write's lock costs no statement of its
-    // own.
+    // own, and selects `notify` as the lock would.
     async write<T>(
       threadId: string,
       work: (append: Append) => Promise<T>,
       branchId?: string,
       also: string[] = [],
-      hold?: (withThread: boolean) => Promise<unknown>,
+      hold?: (withThread: boolean, notify?: SQL) => Promise<unknown>,
     ) {
       let appended: StoredEvent[] = [];
       const run = options.join && held([threadId, ...also]) ? options.join : transact;
       const result = await run(async () => {
         appended = [];
         let checked = false;
+        // Run changes made in the write, such as waiting for a decision, show too. Told as the
+        // write commits, and only if it does, as each event is; queued first, so the write's lock,
+        // or else its first append, notifies it.
+        signals.changed({ threadId });
         // Writes to one thread take turns, so what one reads of it holds until it is done.
         await ordered("thread", [threadId, ...also], async (ids) => {
-          if (!hold || ids.length !== 1 || ids[0] !== threadId) return threads.lock(ids);
-          await hold(true);
+          const notify = notifyIn?.();
+          if (!hold || ids.length !== 1 || ids[0] !== threadId) return threads.lock(ids, notify);
+          await hold(true, notify);
           checked = true;
         });
         if (hold && !checked) await hold(false);
-        // Run changes made in the write, such as waiting for a decision, show too. Told as the
-        // write commits, and only if it does, as each event is; queued first, so the write's
-        // first append notifies it.
-        signals.changed({ threadId });
         return work(async (event, title, to) => {
           const notify = notifyIn && ((seq: SQL) => notifyIn(signals.eventNotice(threadId, seq)));
           const stored = await threads.append(threadId, event, title, to ?? branchId, notify);

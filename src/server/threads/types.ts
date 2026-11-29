@@ -211,7 +211,9 @@ export interface ThreadStore {
   // The threads of the subagents started under the thread, oldest first.
   children(id: string): Promise<Thread[]>;
   // Holds the thread for the transaction under way: another that would write to it waits.
-  lock(ids: string[]): Promise<void>;
+  // `notify` is an expression the statement selects too, so that what it notifies costs no
+  // statement of its own.
+  lock(ids: string[], notify?: SQL): Promise<void>;
   // Adds the event with the thread's next seq in one transaction, to the branch, the current one
   // when none is named. `title` names the thread, as from its first message, when it has no title
   // yet. What a call gave back is kept apart from the log when it is large, and the event stored
@@ -222,7 +224,7 @@ export interface ThreadStore {
     event: NewEvent,
     title?: string,
     branchId?: string,
-    notify?: (seq: SQL) => SQL,
+    notify?: (seq: SQL) => SQL | undefined,
   ): Promise<StoredEvent>;
   // What the calls gave back that is kept apart from the log, by the id of the event that ended
   // each.

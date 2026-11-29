@@ -614,9 +614,9 @@ export function createThreadStore(db: Db): ThreadStore {
         .orderBy(asc(thread.createdAt), asc(thread.id));
     },
 
-    async lock(ids) {
+    async lock(ids, notify) {
       await db
-        .select({ id: thread.id })
+        .select({ id: thread.id, ...(notify && { notified: notify }) })
         .from(thread)
         .where(inArray(thread.id, ids))
         .orderBy(asc(thread.id))
@@ -632,6 +632,7 @@ export function createThreadStore(db: Db): ThreadStore {
       const current = sql`${thread.currentBranchId}`;
       const branch = branchId ?? current;
       const message = event.type === "message" || event.type === "message.completed";
+      const notified = notify?.(sql`e.seq`);
       // One statement, so it is atomic without a transaction of its own and answers the row it
       // wrote, with who wrote it, instead of reading it back.
       const row = (
@@ -659,7 +660,7 @@ export function createThreadStore(db: Db): ThreadStore {
                  e.actor_kind as "actorKind", e.actor_user_id as "actorUserId",
                  ${user.name} as "actorName", ${userHandle.handle} as "actorHandle",
                  ${orgFormerMember.removedAt} as "actorRemovedAt", e.data, e.created_at as "createdAt"
-                 ${notify ? sql`, ${notify(sql`e.seq`)} as notified` : sql``}
+                 ${notified ? sql`, ${notified} as notified` : sql``}
             from e
             join t on true
             join ${space} on ${space.id} = t.space_id

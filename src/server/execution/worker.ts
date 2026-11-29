@@ -22,6 +22,7 @@
 // thread, as a subagent's do; and whoever needs to hears of each run that ends. Each run is traced
 // as a root span of its own, linked to whatever woke its thread, with a span for each tool call.
 
+import type { SQL } from "drizzle-orm";
 import {
   context,
   INVALID_SPAN_CONTEXT,
@@ -193,8 +194,9 @@ export interface RunStore {
   // Ends the lease now, so that whoever looks next takes the run over.
   expire(lease: Lease): Promise<void>;
   // The run as it is now; throws LeaseLost unless the lease holds. With `withThread`, it also
-  // locks the run's thread as a write to it does, in the same statement.
-  hold(lease: Lease, withThread?: boolean): Promise<Run>;
+  // locks the run's thread as a write to it does, in the same statement, which selects `notify`
+  // too.
+  hold(lease: Lease, withThread?: boolean, notify?: SQL): Promise<Run>;
   // Extends the lease; throws LeaseLost unless it holds.
   renew(lease: Lease, leaseMs: number): Promise<Run>;
   // Records the model the run replies with.
@@ -529,7 +531,7 @@ export function createRunWorker(options: RunWorkerOptions) {
         async (append) => work(append),
         run.branchId,
         also,
-        async (withThread) => runs.hold(lease, withThread),
+        async (withThread, notify) => runs.hold(lease, withThread, notify),
       )
     ).result;
   }
@@ -976,7 +978,7 @@ export function createRunWorker(options: RunWorkerOptions) {
     const { run, lease } = execution;
     return {
       run,
-      hold: async (withThread?: boolean) => runs.hold(lease, withThread),
+      hold: async (withThread?: boolean, notify?: SQL) => runs.hold(lease, withThread, notify),
       ref: execution.ref,
     };
   }

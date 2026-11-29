@@ -10,6 +10,7 @@
 // the tools' authority over the call's row, whose words the thread's agent read and the vouches
 // its branch holds, all read inside the write they guard.
 
+import type { SQL } from "drizzle-orm";
 import { context, trace } from "@opentelemetry/api";
 import * as z from "zod";
 
@@ -76,11 +77,11 @@ export interface RunRef {
 }
 
 // The run a call is made for, held by the caller: `hold` throws LeaseLost once the run's lease no
-// longer holds, and with `withThread` locks the run's thread as a write to it does; `ref` is the
-// model it replies with.
+// longer holds, and with `withThread` locks the run's thread as a write to it does, selecting
+// `notify` too; `ref` is the model it replies with.
 export interface RunHold {
   run: RunRef;
-  hold(withThread?: boolean): Promise<unknown>;
+  hold(withThread?: boolean, notify?: SQL): Promise<unknown>;
   ref: string | null;
 }
 
@@ -409,8 +410,8 @@ export function createCalls(options: CallsOptions) {
   // A write for the run, made only while the caller holds it.
   async function held<T>(hold: RunHold, work: (append: Append) => Promise<T>) {
     return (
-      await log.write(hold.run.threadId, work, hold.run.branchId, [], async (withThread) =>
-        hold.hold(withThread),
+      await log.write(hold.run.threadId, work, hold.run.branchId, [], async (withThread, notify) =>
+        hold.hold(withThread, notify),
       )
     ).result;
   }

@@ -242,7 +242,8 @@ export function createRunStore(db: Db): RunStore {
     // update locks it for no key update, waits for the write that checked the lease to commit and
     // only then takes the run. Key share would not make it wait. With `thread`, the run's thread
     // is locked for no key update first, in the same statement, as a write to it locks it.
-    async hold(lease, withThread = false) {
+    // `notify` is an expression the statement selects too, so what it notifies costs no statement.
+    async hold(lease, withThread = false, notify) {
       const locked = withThread
         ? exists(
             db
@@ -252,15 +253,16 @@ export function createRunStore(db: Db): RunStore {
               .for("no key update"),
           )
         : undefined;
-      const row = (
+      const found = (
         await db
-          .select(columns)
+          .select({ ...columns, ...(notify && { notified: notify }) })
           .from(run)
           .where(and(held(lease), locked))
           .limit(1)
           .for("share")
       )[0];
-      if (!row) throw new LeaseLost(lease.runId);
+      if (!found) throw new LeaseLost(lease.runId);
+      const { notified: _, ...row } = found as typeof found & { notified?: unknown };
       return row;
     },
 

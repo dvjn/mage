@@ -51,8 +51,10 @@ export function createSync(deps: {
   // the transaction queued so far and then the messages given, so that its commit needs no
   // statement of its own for them. Postgres delivers them as it commits, and never when it rolls
   // back; what the statement took is off the queue, as a savepoint rolled back drops its queue.
-  function notifyIn(...messages: SQL[]): SQL {
+  // Nothing when there is nothing to notify.
+  function notifyIn(...messages: SQL[]): SQL | undefined {
     const all = [...transactor.take().map((one) => sql`${one}::text`), ...messages];
+    if (all.length === 0) return undefined;
     return sql`(select count(*) from (select pg_notify(${CHANNEL}, m) from unnest(array[${sql.join(all, sql`, `)}]::text[]) as m) as n)`;
   }
   const signals = createSignals({
