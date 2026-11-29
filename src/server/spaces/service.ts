@@ -148,6 +148,8 @@ export interface SpaceStore {
   rolesIn(orgId: string, userId: string): Promise<Map<string, SpaceRole>>;
   // The user's highest role in the space, as above, or null when they have none.
   roleOf(spaceId: string, userId: string): Promise<SpaceRole | null>;
+  // Each of the users' highest role in the space, as above, for those who have one.
+  rolesOf(spaceId: string, userIds: readonly string[]): Promise<Map<string, SpaceRole>>;
   // The roles given in the space to people and groups: people first, then groups, by name.
   grants(spaceId: string): Promise<Grant[]>;
   // A page of them, matching the text in the name or email, of the role if given.

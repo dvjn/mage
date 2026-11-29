@@ -91,6 +91,15 @@ export function createDirectory(db: Db, auth: Auth): Directory {
     return row ? (row.role as OrgRole) : null;
   }
 
+  async function rolesIn(orgId: string, userIds: readonly string[]) {
+    if (userIds.length === 0) return new Map<string, OrgRole>();
+    const rows = await db
+      .select({ userId: member.userId, role: member.role })
+      .from(member)
+      .where(and(eq(member.organizationId, orgId), inArray(member.userId, [...userIds])));
+    return new Map(rows.map((row) => [row.userId, row.role as OrgRole]));
+  }
+
   async function directOwnerCount(orgId: string) {
     return (
       (
@@ -544,6 +553,16 @@ export function createDirectory(db: Db, auth: Auth): Directory {
 
     user: userOf,
 
+    async users(ids) {
+      if (ids.length === 0) return new Map();
+      const rows = (
+        await db.execute<{ id: string; name: string; email: string; source: RecordSource }>(sql`
+        select u.id, u.name, u.email, ${sourceOf(sql`u.id`)} as source from "user" u
+         where u.id in ${ids}`)
+      ).rows;
+      return new Map(rows.map((row) => [row.id, row]));
+    },
+
     async userByEmail(email) {
       const row = (
         await db
@@ -556,6 +575,7 @@ export function createDirectory(db: Db, auth: Auth): Directory {
     },
 
     roleIn,
+    rolesIn,
 
     async members(orgId) {
       return (

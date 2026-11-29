@@ -121,6 +121,35 @@ export function createSpaceStore(db: Db): SpaceStore {
       );
     },
 
+    async rolesOf(spaceId, userIds) {
+      const roles = new Map<string, SpaceRole>();
+      if (userIds.length === 0) return roles;
+      const rows = (
+        await db.execute<{ userId: string; role: SpaceRole }>(sql`
+        select sm.subject_id as "userId", sm.role as role
+          from space_member sm join space s on s.id = sm.space_id
+         where s.id = ${spaceId} and s.trashed_at is null
+           and sm.subject_kind = 'user' and sm.subject_id in ${userIds}
+        union all
+        select su.user_id as "userId", sm.role as role
+          from space_member sm join space s on s.id = sm.space_id
+          join scim_group_member gm on gm.group_id = sm.subject_id
+          join scim_user su on su.id = gm.scim_user_id
+         where s.id = ${spaceId} and s.trashed_at is null
+           and sm.subject_kind = 'group' and su.active = true and su.user_id in ${userIds}
+        union all
+        select m.user_id as "userId", s.everyone_role as role
+          from space s join member m on m.organization_id = s.organization_id
+         where s.id = ${spaceId} and s.trashed_at is null
+           and s.kind = 'shared' and s.everyone_role is not null and m.user_id in ${userIds}
+      `)
+      ).rows;
+      for (const row of rows) {
+        roles.set(row.userId, higherRole(roles.get(row.userId) ?? null, row.role)!);
+      }
+      return roles;
+    },
+
     async grants(spaceId) {
       const people: Grant[] = (
         await db

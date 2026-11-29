@@ -107,7 +107,7 @@ function lacksSpaceRole(userId: SQL) {
 
 // The thread grants `tg` for the user through a group of theirs the thread's org still links, in
 // threads `t` of spaces `s` where they have no role.
-function groupGranted(userId: string, now: Date) {
+function groupGranted(userId: string | SQL, now: Date) {
   return sql`from thread_group_guest tg
     join thread t on t.id = tg.thread_id
     join space s on s.id = t.space_id
@@ -508,6 +508,42 @@ export function createGuestStore(db: Db): GuestStore {
             group: row.group_message === null ? null : row.group_message ? "message" : "view",
             orgAccess: row.org_access,
             hostSpaceName: spaceNameFor(row, row.owner_name ?? row.org_name),
+          },
+        ]),
+      );
+    },
+
+    async standingOfUsers(threadId, userIds, now) {
+      if (userIds.length === 0) return new Map();
+      // `rt` is the thread asked of and `u` each user, apart from the `t` the group grant's own
+      // subquery joins.
+      const rows = (
+        await db.execute<{
+          user_id: string;
+          org_access: OrgAccess;
+          role: ThreadRole | null;
+          revoked_at: string | Date | null;
+          access_until: string | Date | null;
+          group_message: boolean | null;
+        }>(sql`
+          select u.id as user_id, rt.org_access, g.role, g.revoked_at, g.access_until,
+                 (select bool_or(tg.role = 'message') ${groupGranted(sql`u.id`, now)}
+                     and tg.thread_id = rt.id) as group_message
+            from thread rt
+            join "user" u on u.id in ${userIds}
+            left join thread_guest g on g.thread_id = rt.id and g.user_id = u.id
+           where rt.id = ${threadId}`)
+      ).rows;
+      const at = (value: string | Date | null) => (value === null ? null : new Date(value));
+      return new Map(
+        rows.map((row): [string, Omit<GuestStanding, "hostSpaceName">] => [
+          row.user_id,
+          {
+            own: row.role
+              ? { role: row.role, revokedAt: at(row.revoked_at), accessUntil: at(row.access_until) }
+              : null,
+            group: row.group_message === null ? null : row.group_message ? "message" : "view",
+            orgAccess: row.org_access,
           },
         ]),
       );

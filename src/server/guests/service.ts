@@ -166,6 +166,14 @@ export interface GuestStore {
     now: Date,
   ): Promise<Map<string, GuestStanding>>;
 
+  // For each of the users, what `standingIn` tells of the thread for them but its host space's
+  // name, read at once; none for a thread that does not exist.
+  standingOfUsers(
+    threadId: string,
+    userIds: readonly string[],
+    now: Date,
+  ): Promise<Map<string, Omit<GuestStanding, "hostSpaceName">>>;
+
   createInvite(invite: {
     threadId: string;
     tokenHash: string;

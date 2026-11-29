@@ -1,6 +1,9 @@
 import { sql } from "drizzle-orm";
+import { ulid } from "ulid";
 import { describe, expect, it } from "vite-plus/test";
 
+import * as schema from "@/server/schema.ts";
+import type { Thread } from "@/server/threads/types.ts";
 import { setup } from "@/server/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;
@@ -177,5 +180,191 @@ describe("a reader", () => {
       sql`delete from space_member where space_id = ${t.space.id} and subject_id = ${member.userId}`,
     );
     expect(await answers(t, member)).toMatchObject({ via: "guest", can: ["read"] });
+  });
+});
+
+// Someone made a member of Ada's org, with no role in her space.
+async function orgMember(t: Workspace, ada: Person, name: string, email: string) {
+  const user = await t.signUp(name, email);
+  await t.db.insert(schema.member).values({
+    id: ulid(),
+    organizationId: ada.orgId,
+    userId: user.userId,
+    role: "member",
+    directRole: "member",
+    createdAt: new Date(),
+  });
+  return { ...user, orgId: ada.orgId };
+}
+
+// A directory group linked to the org, with these people active in it.
+async function groupOf(t: Workspace, orgId: string, name: string, people: Person[]) {
+  const ids: string[] = [];
+  for (const person of people) {
+    const found = (await t.directory.user(person.userId))!;
+    ids.push(await t.scim.createUser({ name: found.name, email: found.email }));
+  }
+  const groupId = await t.scim.createGroup(name, ids);
+  await t.db.insert(schema.orgGroup).values({ organizationId: orgId, groupId, role: "member" });
+  return groupId;
+}
+
+// Who of the people may take each action, as `allowedAmong` answers from the scope of the one
+// reading, checked against asking `can` of each of them in the thread's org.
+async function among(
+  t: Workspace,
+  reading: Person,
+  thread: Thread,
+  people: Record<string, Person>,
+) {
+  const scope = await t.access.reader({ ...reading, role: reading.role ?? "member" }, thread);
+  const orgId = scope.space!.orgId;
+  const names = new Map(Object.entries(people).map(([name, who]) => [who.userId, name]));
+  const ids = [...names.keys()];
+  const answered: Record<string, string[]> = {};
+  for (const action of ACTIONS) {
+    const allowed = await t.access.allowedAmong(scope, ids, action);
+    const each = [];
+    for (const userId of ids) {
+      if (await t.access.can({ userId, orgId }, thread, action)) each.push(userId);
+    }
+    expect([...allowed].sort()).toEqual(each.sort());
+    answered[action] = each.map((id) => names.get(id)!).sort();
+  }
+  return answered;
+}
+
+describe("those allowed among people", () => {
+  it("are whom asking each of them would allow: members, guests, the org and strangers", async () => {
+    const t = await arranged();
+    const kay = await t.signUp("Kay Ellis", "kay@example.com");
+    await letIn(t, t.ada, t.thread.id, kay, "message");
+    await t.db.execute(
+      sql`update thread_guest set access_until = ${new Date(Date.now() - 1000)} where user_id = ${kay.userId}`,
+    );
+    const edsger = await orgMember(t, t.ada, "Edsger Dijkstra", "e@example.com");
+    const looms = await groupOf(t, t.ada.orgId, "Looms", [edsger]);
+    const given = await t.api("POST", `/threads/${t.thread.id}/group-guests`, t.ada.cookie, {
+      groupId: looms,
+      accessFor: "1d",
+      role: "message",
+    });
+    expect(given.status).toBe(200);
+    const donald = await orgMember(t, t.ada, "Donald Knuth", "d@example.com");
+    const cards = await groupOf(t, t.ada.orgId, "Cards", [donald]);
+    await t.db.insert(schema.spaceMember).values({
+      spaceId: t.space.id,
+      subjectKind: "group",
+      subjectId: cards,
+      role: "messager",
+      source: "direct",
+    });
+    const mary = await orgMember(t, t.ada, "Mary Sue", "mary@example.com");
+    await t.db.execute(sql`update thread set org_access = 'view' where id = ${t.thread.id}`);
+    const thread = (await t.threadStore.find(t.thread.id))!;
+    const all = {
+      ada: t.ada,
+      alan: t.alan,
+      grace: t.grace,
+      hedy: t.hedy,
+      joan: t.joan,
+      dee: t.dee,
+      kay,
+      edsger,
+      donald,
+      mary,
+    };
+
+    const answered = await among(t, t.ada, thread, all);
+    expect(answered).toEqual({
+      read: ["ada", "alan", "donald", "edsger", "grace", "hedy", "joan", "mary"],
+      post: ["ada", "alan", "donald", "edsger", "hedy"],
+      arrange: ["ada", "alan", "donald"],
+      share: ["ada", "alan", "donald"],
+      rewrite: ["ada"],
+      delete: ["ada"],
+      move: ["ada"],
+    });
+    // The scope of anyone before the thread answers alike.
+    expect(await among(t, t.hedy, thread, all)).toEqual(answered);
+    expect(
+      [...(await t.directory.users([t.ada.userId, kay.userId, "nobody"])).keys()].sort(),
+    ).toEqual([t.ada.userId, kay.userId].sort());
+    expect(await t.access.allowedAmong(await t.access.reader(t.ada, thread), [], "read")).toEqual(
+      new Set(),
+    );
+
+    // Taking the thread back from the org leaves Mary out.
+    await t.db.execute(sql`update thread set org_access = 'none' where id = ${t.thread.id}`);
+    const unshared = (await t.threadStore.find(t.thread.id))!;
+    expect((await among(t, t.ada, unshared, all)).read).not.toContain("mary");
+  });
+
+  it("are whom asking each would allow in a team's shared space, an archived one and one in trash", async () => {
+    const t = await arranged();
+    const team = await t.api("POST", "/orgs", t.ada.cookie, { name: "Analytical Engines" });
+    const { orgId } = (await team.json()) as { orgId: string };
+    const owner = { ...t.ada, orgId, role: "owner" as const };
+    const as = (who: Person, method: string, path: string, body?: object) =>
+      t.api(method, path, who.cookie, body, orgId);
+    const invited = await as(owner, "POST", "/org/invites", {
+      email: "grace@example.com",
+      role: "member",
+    });
+    const { url } = (await invited.json()) as { url: string };
+    const joined = await t.api("POST", "/org-invites/accept", t.grace.cookie, {
+      token: url.split("/join/")[1],
+    });
+    expect(joined.status).toBe(200);
+    const grace = { ...t.grace, orgId };
+    const allow = async (memberSpaces: boolean) =>
+      expect((await as(owner, "PATCH", "/org/settings", { memberSpaces })).status).toBe(200);
+    await allow(true);
+
+    // Ada's shared space, open to everyone in the org to read.
+    const shared = (await (await as(owner, "POST", "/spaces", { name: "Engines" })).json()) as {
+      id: string;
+    };
+    await t.db.execute(sql`update space set everyone_role = 'viewer' where id = ${shared.id}`);
+    const sharedThread = (await (
+      await as(owner, "POST", `/spaces/${shared.id}/threads`, {})
+    ).json()) as { id: string };
+    const people = { ada: owner, grace, hedy: t.hedy, dee: t.dee };
+    expect(await among(t, owner, (await t.threadStore.find(sharedThread.id))!, people)).toEqual({
+      read: ["ada", "grace"],
+      post: ["ada"],
+      arrange: ["ada"],
+      share: ["ada"],
+      rewrite: ["ada"],
+      delete: ["ada"],
+      move: ["ada"],
+    });
+
+    // Grace's own space, with Hedy her guest, archived once members' own spaces are turned off.
+    const mine = (await (await as(grace, "POST", "/spaces/mine")).json()) as { id: string };
+    const made = (await (await as(grace, "POST", `/spaces/${mine.id}/threads`, {})).json()) as {
+      id: string;
+    };
+    const link = await as(grace, "POST", `/threads/${made.id}/invites`, {
+      accessFor: "1d",
+      role: "message",
+    });
+    const token = ((await link.json()) as { url: string }).url.split("/invite/")[1];
+    expect((await t.api("POST", "/invites/accept", t.hedy.cookie, { token })).status).toBe(200);
+    const stored = async () => (await t.threadStore.find(made.id))!;
+    expect((await among(t, grace, await stored(), people)).post).toEqual(["grace", "hedy"]);
+    await allow(false);
+    expect(await among(t, grace, await stored(), people)).toEqual({
+      read: ["grace", "hedy"],
+      post: [],
+      arrange: [],
+      share: [],
+      rewrite: [],
+      delete: ["grace"],
+      move: ["grace"],
+    });
+
+    await t.spaceStore.trash(mine.id, grace.userId, new Date());
+    expect((await among(t, owner, await stored(), people)).read).toEqual([]);
   });
 });

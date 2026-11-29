@@ -104,10 +104,14 @@ export interface Directory {
   deleteOrg(orgId: string): Promise<void>;
 
   user(id: string): Promise<DirectoryUser | null>;
+  // Those of the users that exist, by id.
+  users(ids: readonly string[]): Promise<Map<string, DirectoryUser>>;
   userByEmail(email: string): Promise<DirectoryUser | null>;
 
   // The user's role in the org, or null when they are not in it.
   roleIn(orgId: string, userId: string): Promise<OrgRole | null>;
+  // Each of the users' role in the org, for those in it.
+  rolesIn(orgId: string, userIds: readonly string[]): Promise<Map<string, OrgRole>>;
   // The org's members, oldest first.
   members(orgId: string): Promise<OrgMember[]>;
   // A page of the org's members by name, matching the text in name or email, of the role and the one
