@@ -30,7 +30,7 @@ export interface AccessOptions {
   spaceStore: Pick<SpaceStore, "find" | "roleOf">;
   spaces: Pick<Spaces, "allows" | "refuseUnless">;
   threads: Pick<ThreadStore, "find">;
-  guests: Pick<GuestStore, "find" | "hostSpaceName" | "orgAccess" | "groupRole">;
+  guests: Pick<GuestStore, "standingIn">;
   directory: Pick<Directory, "roleIn" | "org">;
   settings: Pick<OrgSettingStore, "get">;
   now?: () => Date;
@@ -95,75 +95,111 @@ export function createAccess(options: AccessOptions) {
   const { spaceStore, spaces, threads, guests, directory, settings } = options;
   const now = options.now ?? (() => new Date());
 
+  // Reads what the rule needs to know of the person and each of the threads, at once: each space,
+  // org and setting once however many threads share it, and what makes them a guest in one read
+  // for all the threads they are not a member for.
+  async function readers(who: Who, list: readonly Thread[]): Promise<Map<string, Reader>> {
+    const once = <V>(read: (key: string) => Promise<V>) => {
+      const known = new Map<string, Promise<V>>();
+      return (key: string) => {
+        let value = known.get(key);
+        if (!value) known.set(key, (value = read(key)));
+        return value;
+      };
+    };
+    const spaceOf = once((id) => spaceStore.find(id));
+    const roleIn = once((spaceId) => spaceStore.roleOf(spaceId, who.userId));
+    const orgOf = once((orgId) => directory.org(orgId));
+    const settingsOf = once((orgId) => settings.get(orgId));
+    const inOrg = once((orgId) => directory.roleIn(orgId, who.userId));
+    const creatorIn = once(async (spaceId) => {
+      const found = await spaceOf(spaceId);
+      return found?.createdBy ? !!(await directory.roleIn(found.orgId, found.createdBy)) : false;
+    });
+
+    const spaced = [];
+    for (const thread of list) {
+      const found = await spaceOf(thread.spaceId);
+      const gone = !found || !!found.trashedAt;
+      const role =
+        found && found.orgId === who.orgId && !found.trashedAt ? await roleIn(found.id) : null;
+      const org = found && (await orgOf(found.orgId));
+      const orgSettings = found && (await settingsOf(found.orgId));
+      const archived =
+        !!found &&
+        !!orgSettings &&
+        (await archivedFrom(found, org, orgSettings, () => creatorIn(found.id)));
+      spaced.push({ thread, found, gone, role, org, orgSettings, archived });
+    }
+    const roots = [
+      ...new Set(
+        spaced.filter((one) => !one.role).map(({ thread }) => thread.rootThreadId ?? thread.id),
+      ),
+    ];
+    const standing = await guests.standingIn(roots, who.userId, now());
+
+    const read = new Map<string, Reader>();
+    for (const { thread, found, gone, role, org, orgSettings, archived } of spaced) {
+      const space = found && { ...found, role, archived };
+      let via: Access | null = null;
+      let ended = false;
+      if (role) {
+        via = { via: "space", role };
+      } else {
+        // A guest's own access, unless the space is gone; then any group's; then the org's.
+        const facts = standing.get(thread.rootThreadId ?? thread.id);
+        const guest = facts?.own;
+        const own =
+          guest && !gone
+            ? !!guest.revokedAt || (!!guest.accessUntil && guest.accessUntil <= now())
+              ? ((ended = true), null)
+              : guest.role
+            : null;
+        const grouped = gone ? null : (facts?.group ?? null);
+        const given = own === "message" || grouped === "message" ? "message" : (own ?? grouped);
+        const member = !gone && found && (await inOrg(found.orgId));
+        const shared = member ? (facts?.orgAccess ?? "none") : "none";
+        const fromOrg = shared === "none" ? null : shared;
+        const guestRole =
+          given === "message" || fromOrg === "message" ? "message" : (given ?? fromOrg);
+        if (guestRole) {
+          via = {
+            via: "guest",
+            spaceName: facts?.hostSpaceName ?? "",
+            role: guestRole,
+            viaOrg: given === null,
+          };
+        }
+      }
+
+      const held = { role, archived };
+      const canInSpace = (action: SpaceAction) =>
+        !!space && spaces.allows(who, space, held, action);
+      const shown = via;
+      read.set(thread.id, {
+        principal: who,
+        thread,
+        space,
+        org,
+        settings: orgSettings,
+        via,
+        ended: !via && ended,
+        canInSpace,
+        can(action) {
+          if (!shown) return false;
+          if (shown.via === "space") return canInSpace(SPACE_ACTION[action]);
+          if (action === "read") return true;
+          // Every action a guest may take past reading needs what posting does.
+          return GUEST_ALLOWED.includes(action) && shown.role === "message" && !archived;
+        },
+      });
+    }
+    return read;
+  }
+
   // Reads what the rule needs to know of the person and the thread.
   async function reader(who: Who, thread: Thread): Promise<Reader> {
-    const found = await spaceStore.find(thread.spaceId);
-    const gone = !found || !!found.trashedAt;
-    const role =
-      found && found.orgId === who.orgId && !found.trashedAt
-        ? await spaceStore.roleOf(found.id, who.userId)
-        : null;
-    const org = found && (await directory.org(found.orgId));
-    const orgSettings = found && (await settings.get(found.orgId));
-    const archived =
-      !!found &&
-      !!orgSettings &&
-      (await archivedFrom(found, org, orgSettings, async () =>
-        found.createdBy ? !!(await directory.roleIn(found.orgId, found.createdBy)) : false,
-      ));
-    const space = found && { ...found, role, archived };
-    const root = thread.rootThreadId ?? thread.id;
-
-    let via: Access | null = null;
-    let ended = false;
-    if (role) {
-      via = { via: "space", role };
-    } else {
-      // A guest's own access, unless the space is gone; then any group's; then the org's.
-      const guest = await guests.find(root, who.userId);
-      const own =
-        guest && !gone
-          ? !!guest.revokedAt || (!!guest.accessUntil && guest.accessUntil <= now())
-            ? ((ended = true), null)
-            : guest.role
-          : null;
-      const grouped = gone ? null : await guests.groupRole(root, who.userId, now());
-      const given = own === "message" || grouped === "message" ? "message" : (own ?? grouped);
-      const inOrg = !gone && found && (await directory.roleIn(found.orgId, who.userId));
-      const shared = inOrg ? await guests.orgAccess(root) : "none";
-      const fromOrg = shared === "none" ? null : shared;
-      const guestRole =
-        given === "message" || fromOrg === "message" ? "message" : (given ?? fromOrg);
-      if (guestRole) {
-        via = {
-          via: "guest",
-          spaceName: (await guests.hostSpaceName(root)) ?? "",
-          role: guestRole,
-          viaOrg: given === null,
-        };
-      }
-    }
-
-    const standing = { role, archived };
-    const canInSpace = (action: SpaceAction) =>
-      !!space && spaces.allows(who, space, standing, action);
-    return {
-      principal: who,
-      thread,
-      space,
-      org,
-      settings: orgSettings,
-      via,
-      ended: !via && ended,
-      canInSpace,
-      can(action) {
-        if (!via) return false;
-        if (via.via === "space") return canInSpace(SPACE_ACTION[action]);
-        if (action === "read") return true;
-        // Every action a guest may take past reading needs what posting does.
-        return GUEST_ALLOWED.includes(action) && via.role === "message" && !archived;
-      },
-    };
+    return (await readers(who, [thread])).get(thread.id)!;
   }
 
   // The reader before the thread with the id, when they may take the action in it, with the
@@ -195,6 +231,7 @@ export function createAccess(options: AccessOptions) {
 
   return {
     reader,
+    readers,
     require,
 
     // The reader before the thread, when they may come to it at all.

@@ -84,6 +84,14 @@ export interface GuestThread {
   accessUntil: Date | null;
 }
 
+// What decides whether a person who is not in a thread's space may reach it as a guest.
+export interface GuestStanding {
+  own: Pick<ThreadGuest, "role" | "revokedAt" | "accessUntil"> | null;
+  group: ThreadRole | null;
+  orgAccess: OrgAccess;
+  hostSpaceName: string;
+}
+
 export interface GuestStore {
   // The user's guest row in the thread, active or not, or null when they never were one.
   find(threadId: string, userId: string): Promise<ThreadGuest | null>;
@@ -150,6 +158,13 @@ export interface GuestStore {
   ): Promise<Listed<GuestThread & ListedThread>>;
   // The thread's space name as someone outside its org sees it, or null for an unknown thread.
   hostSpaceName(threadId: string): Promise<string | null>;
+  // For each of the threads that exists, all `find`, `groupRole`, `orgAccess` and
+  // `hostSpaceName` tell of it for the user, read at once.
+  standingIn(
+    threadIds: readonly string[],
+    userId: string,
+    now: Date,
+  ): Promise<Map<string, GuestStanding>>;
 
   createInvite(invite: {
     threadId: string;

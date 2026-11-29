@@ -14,12 +14,18 @@ import {
   windowOf,
 } from "@/server/threads/lists.ts";
 import { thread } from "@/server/threads/schema.ts";
-import type { ThreadRole } from "@/shared/guests.ts";
+import type { OrgAccess, ThreadRole } from "@/shared/guests.ts";
 import { FIRST_SPACE_NAME, spaceNameFor } from "@/shared/spaces.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";
 
 import { threadGroupGuest, threadGuest, threadInvite } from "./schema.ts";
-import type { GuestStore, ThreadGroupGuest, ThreadGuest, ThreadInvite } from "./service.ts";
+import type {
+  GuestStanding,
+  GuestStore,
+  ThreadGroupGuest,
+  ThreadGuest,
+  ThreadInvite,
+} from "./service.ts";
 import { parentOf } from "@/server/threads/parent.ts";
 
 const guestColumns = {
@@ -461,6 +467,50 @@ export function createGuestStore(db: Db): GuestStore {
           .limit(1)
       )[0];
       return row ? spaceNameFor(row, row.ownerName ?? row.orgName) : null;
+    },
+
+    async standingIn(threadIds, userId, now) {
+      if (threadIds.length === 0) return new Map();
+      // `rt` is the thread asked of, apart from the `t` the group grant's own subquery joins.
+      const rows = (
+        await db.execute<{
+          id: string;
+          org_access: OrgAccess;
+          name: string;
+          kind: "personal" | "shared";
+          primary: boolean;
+          owner_name: string | null;
+          org_name: string;
+          role: ThreadRole | null;
+          revoked_at: string | Date | null;
+          access_until: string | Date | null;
+          group_message: boolean | null;
+        }>(sql`
+          select rt.id, rt.org_access, s.name, s.kind, s.is_primary as "primary", c.name as owner_name,
+                 o.name as org_name, g.role, g.revoked_at, g.access_until,
+                 (select bool_or(tg.role = 'message') ${groupGranted(userId, now)}
+                     and tg.thread_id = rt.id) as group_message
+            from thread rt
+            join space s on s.id = rt.space_id
+            join organization o on o.id = s.organization_id
+            left join "user" c on c.id = s.created_by
+            left join thread_guest g on g.thread_id = rt.id and g.user_id = ${userId}
+           where rt.id in ${threadIds}`)
+      ).rows;
+      const at = (value: string | Date | null) => (value === null ? null : new Date(value));
+      return new Map(
+        rows.map((row): [string, GuestStanding] => [
+          row.id,
+          {
+            own: row.role
+              ? { role: row.role, revokedAt: at(row.revoked_at), accessUntil: at(row.access_until) }
+              : null,
+            group: row.group_message === null ? null : row.group_message ? "message" : "view",
+            orgAccess: row.org_access,
+            hostSpaceName: spaceNameFor(row, row.owner_name ?? row.org_name),
+          },
+        ]),
+      );
     },
 
     async setInviteRole(id, role) {

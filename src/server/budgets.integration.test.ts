@@ -27,7 +27,7 @@ const MAX = {
   rows: 12,
   // A list reads the reader's levels in its spaces once.
   threadList: 20,
-  tray: 29,
+  tray: 27,
   // A thread's first run, which takes the tools and instructions the thread keeps.
   firstRun: 85,
   // A later run, which reads what the thread kept and no tool settings.
@@ -54,14 +54,6 @@ const MAX = {
 // here reads exactly this, so a change that makes it flat, or cheaper, takes its entry out or
 // lowers it, and one that makes it dearer says why.
 const GROWS: Record<string, { counts: [number, number]; why: string }> = {
-  "guest feed flush": {
-    counts: [35, 161],
-    why: "a guest's access is read one thread at a time, seven reads each",
-  },
-  "guest feed recheck": {
-    counts: [29, 155],
-    why: "a guest's access is read one thread at a time, seven reads each, on every beat",
-  },
   "spaces list": {
     counts: [14, 20],
     why: "each space reads its org and its creator on its own",
@@ -74,7 +66,6 @@ const GROWS: Record<string, { counts: [number, number]; why: string }> = {
 
 // Why the reads repeat that the paths share.
 const ACCESS_AGAIN = "access is read again by the work it lets through";
-const GUEST_ACCESS = "a guest's access is read one thread at a time";
 const FOLLOWER = "each follower's listeners read it again from the thread's id";
 
 // The reads a path is known to run again in one piece of work, as `repeatKey` names them, each
@@ -90,22 +81,8 @@ const REPEATS: Record<string, Record<string, string>> = {
     "org (orgs/directory-store.ts) 2× (1 distinct)": "each space's standing reads its org",
   },
   "guest feed flush": {
-    "find (guests/store.ts) 21×": GUEST_ACCESS,
-    "find (spaces/store.ts) 22× (1 distinct)": GUEST_ACCESS,
-    "get (orgs/setting-store.ts) 22× (1 distinct)": GUEST_ACCESS,
-    "groupRole (guests/store.ts) 21×": GUEST_ACCESS,
-    "hostSpaceName (guests/store.ts) 21×": GUEST_ACCESS,
-    "org (orgs/directory-store.ts) 21× (1 distinct)": GUEST_ACCESS,
-    "roleIn (orgs/directory-store.ts) 21× (1 distinct)": GUEST_ACCESS,
-  },
-  "guest feed recheck": {
-    "find (guests/store.ts) 21×": GUEST_ACCESS,
-    "find (spaces/store.ts) 21× (1 distinct)": GUEST_ACCESS,
-    "get (orgs/setting-store.ts) 21× (1 distinct)": GUEST_ACCESS,
-    "groupRole (guests/store.ts) 21×": GUEST_ACCESS,
-    "hostSpaceName (guests/store.ts) 21×": GUEST_ACCESS,
-    "org (orgs/directory-store.ts) 22× (2 distinct)": GUEST_ACCESS,
-    "roleIn (orgs/directory-store.ts) 21× (1 distinct)": GUEST_ACCESS,
+    "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN,
+    "get (orgs/setting-store.ts) 2× (1 distinct)": ACCESS_AGAIN,
   },
   "member feed flush": {
     "find (spaces/store.ts) 2× (1 distinct)": ACCESS_AGAIN,

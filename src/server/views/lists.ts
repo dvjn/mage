@@ -16,7 +16,7 @@ import type { Signals } from "@/server/sync/signals.ts";
 import type { Models, OrgModels } from "@/server/models/service.ts";
 import type { Principal } from "@/server/orgs/identity.ts";
 import { type Space, type SpaceStore, type Spaces } from "@/server/spaces/service.ts";
-import type { Access, ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadAccess } from "@/server/access/access.ts";
 import type { SharedThread } from "@/shared/guests.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
 import { statusOf, type ThreadShow, type ThreadStatus } from "@/shared/thread-status.ts";
@@ -63,7 +63,7 @@ export interface ListsOptions {
   spaces: Spaces;
   // Reads a thread's space for its defaults, whoever reads the thread.
   spaceStore: Pick<SpaceStore, "find">;
-  access: Pick<ThreadAccess, "of">;
+  access: Pick<ThreadAccess, "readers">;
   guests: Pick<GuestStore, "threadsOf" | "sharedListed">;
   threads: ThreadStore;
   runs: Pick<RunReads, "activeIn" | "activeInSpace">;
@@ -273,29 +273,16 @@ export function createLists(options: ListsOptions) {
     );
   }
 
-  // How the reader comes to the thread, when they can read it and its space is not archived.
-  async function listedAccess(principal: Principal, thread: Thread) {
-    const read = await access.of(principal, thread);
-    return read && !read.space?.archived ? read.via : null;
-  }
-
   // How the reader comes to each thread, when they can read it and its space is not archived; read
-  // once per space for a member of it, whose standing there holds for all its threads, and per
-  // thread for a guest.
+  // at once for all of them.
   async function listedAccessOf(principal: Principal, list: readonly Thread[]) {
-    const vias = new Map<string, Access | null>();
-    for (const inSpace of Map.groupBy(list, (thread) => thread.spaceId).values()) {
-      const [first, ...rest] = inSpace;
-      const read = await access.of(principal, first!);
-      if (read?.space?.archived || read?.via?.via === "space") {
-        const via = read.space?.archived ? null : read.via;
-        for (const thread of inSpace) vias.set(thread.id, via);
-        continue;
-      }
-      vias.set(first!.id, read?.via ?? null);
-      for (const thread of rest) vias.set(thread.id, await listedAccess(principal, thread));
-    }
-    return vias;
+    const read = await access.readers(principal, list);
+    return new Map(
+      list.map((thread) => {
+        const one = read.get(thread.id);
+        return [thread.id, one && !one.space?.archived ? one.via : null];
+      }),
+    );
   }
 
   // The threads as the reader's list feed tells them, by the id asked for, or null for one not in
