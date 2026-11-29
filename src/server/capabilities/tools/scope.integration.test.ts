@@ -100,18 +100,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("loading a scope's capabilities"
     // In no fixed order, as the three kinds are read at once.
     expect([...asked].sort()).toMatchInlineSnapshot(`
       [
-        "builtinSwitchesAt (skills/store.ts)",
-        "groupIdsOf (orgs/directory-store.ts)",
+        "builtinSwitchesAt (capabilities/skills/store.ts)",
+        "groupIdsOf (tenancy/orgs/directory-store.ts)",
         "inOrg (policy/rules/policy-store.ts)",
-        "list (models/connection-store.ts)",
-        "reachableFrom (mcp/store.ts)",
-        "readyIn (environments/workspaces.ts)",
-        "skillsAt (skills/store.ts)",
-        "sourcesAt (skills/store.ts)",
-        "sync (models/choice-store.ts)",
-        "sync (models/choice-store.ts)",
-        "toolsAt (tools/setting-store.ts)",
-        "toolsetsAt (tools/setting-store.ts)",
+        "list (capabilities/models/connection-store.ts)",
+        "reachableFrom (capabilities/mcp/store.ts)",
+        "readyIn (capabilities/environments/workspaces.ts)",
+        "skillsAt (capabilities/skills/store.ts)",
+        "sourcesAt (capabilities/skills/store.ts)",
+        "sync (capabilities/models/choice-store.ts)",
+        "sync (capabilities/models/choice-store.ts)",
+        "toolsAt (capabilities/tools/setting-store.ts)",
+        "toolsetsAt (capabilities/tools/setting-store.ts)",
       ]
     `);
   });
