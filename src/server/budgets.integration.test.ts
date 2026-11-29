@@ -59,14 +59,14 @@ const GROWS: Record<string, { counts: [number, number]; why: string }> = {
     why: "each space reads its org and its creator on its own",
   },
   "thread stream event": {
-    counts: [95, 283],
-    why: "each follower's listeners read the thread, access, activity and tasks again from its id",
+    counts: [27, 79],
+    why: "each follower reads its access, tray and tasks once for the event",
   },
 };
 
 // Why the reads repeat that the paths share.
 const ACCESS_AGAIN = "access is read again by the work it lets through";
-const FOLLOWER = "each follower's listeners read it again from the thread's id";
+const FOLLOWER = "each follower reads it again for its own access, tray and tasks";
 
 // The reads a path is known to run again in one piece of work, as `repeatKey` names them, each
 // with why. A repeat not named here fails its test, and so does one named that no longer happens,
@@ -97,20 +97,20 @@ const REPEATS: Record<string, Record<string, string>> = {
     "userOf [as user] (orgs/directory-store.ts) 5× (1 distinct)": "each space reads its creator",
   },
   "thread stream event": {
-    "activitySeen (views/read-store.ts) 12× (1 distinct)": FOLLOWER,
+    "activitySeen (views/read-store.ts) 3× (1 distinct)": FOLLOWER,
     "branches (threads/store.ts) 3× (1 distinct)": FOLLOWER,
-    "children (threads/store.ts) 9× (1 distinct)": FOLLOWER,
+    "children (threads/store.ts) 3× (1 distinct)": FOLLOWER,
     "eventsWhere (threads/store.ts) 6× (2 distinct)": FOLLOWER,
-    "find (spaces/store.ts) 48× (1 distinct)": FOLLOWER,
-    "find (threads/store.ts) 33× (1 distinct)": FOLLOWER,
-    "get (orgs/setting-store.ts) 36× (1 distinct)": FOLLOWER,
-    "inThread (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
-    "ofParents (subagents/store.ts) 36× (1 distinct)": FOLLOWER,
-    "org (orgs/directory-store.ts) 24× (1 distinct)": FOLLOWER,
-    "person (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
-    "roleRows (spaces/store.ts) 24× (1 distinct)": FOLLOWER,
-    "sharedWith (tasks/store.ts) 12× (1 distinct)": FOLLOWER,
-    "waiting (calls/store.ts) 12× (1 distinct)": FOLLOWER,
+    "find (spaces/store.ts) 12× (1 distinct)": FOLLOWER,
+    "find (threads/store.ts) 6× (1 distinct)": FOLLOWER,
+    "get (orgs/setting-store.ts) 9× (1 distinct)": FOLLOWER,
+    "inThread (tasks/store.ts) 3× (1 distinct)": FOLLOWER,
+    "ofParents (subagents/store.ts) 9× (1 distinct)": FOLLOWER,
+    "org (orgs/directory-store.ts) 6× (1 distinct)": FOLLOWER,
+    "person (tasks/store.ts) 3× (1 distinct)": FOLLOWER,
+    "roleRows (spaces/store.ts) 6× (1 distinct)": FOLLOWER,
+    "sharedWith (tasks/store.ts) 3× (1 distinct)": FOLLOWER,
+    "waiting (calls/store.ts) 3× (1 distinct)": FOLLOWER,
     "waiting (queue/store.ts) 3× (1 distinct)": FOLLOWER,
   },
   "thread detail": {

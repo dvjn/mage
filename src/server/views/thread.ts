@@ -65,6 +65,9 @@ import type { Reads } from "./reads.ts";
 import type { Activity } from "./activity.ts";
 import { threadSummary } from "@/server/threads/threads.ts";
 
+// How long a stream gathers the hints and changes of one burst before it tells the reader of them.
+const GATHER_MS = 15;
+
 export interface ThreadViewsOptions {
   access: Pick<ThreadAccess, "can" | "canRead" | "of" | "require" | "reader">;
   threads: ThreadStore;
@@ -1037,10 +1040,7 @@ export function createThreadViews(options: ThreadViewsOptions) {
       // nothing.
       async function send(hint: ThreadHint) {
         if (hint.kind === "event") {
-          const read = await readerNow();
-          if (!read) return end();
-          if (hint.seq > last) await sendRows(read);
-          await sendBackground(false, read);
+          mark({ rows: hint.seq > last, background: id });
           return;
         }
         // Reply pieces and call output are told only to a reader who may still read the thread,
@@ -1094,27 +1094,78 @@ export function createThreadViews(options: ThreadViewsOptions) {
       let started = new Set<string>();
       const stopActivity = signals.onChanged((change) => {
         if (change.read || change.gone || change.tasks || change.activity) return;
-        later(async () => {
-          if (change.rows) {
-            if (change.threadId === id) await sendRows();
-            return;
-          }
-          if (change.threadId !== id) {
-            if (started.has(change.threadId)) await sendRows();
-            return;
-          }
-          started = await subagentsOf();
-          const thread = await threads.find(id);
-          if (thread && thread.currentBranchId !== branch) await sendRows();
-          if (!thread) return;
-          const now = await placeOf(thread);
-          if (now === place) return;
-          place = now;
-          await sendHead(thread);
-        });
+        if (change.rows) mark({ rowsOf: change.threadId });
+        else if (change.threadId === id) mark({ place: true });
+        else mark({ rowsOf: change.threadId });
       });
-      async function sendHead(thread: Thread) {
-        const read = await access.of(principal, thread);
+      // What changed since the stream last told the reader, told in one turn however many changes
+      // a burst brings: the reader's access read once, and each part read only when it changed.
+      interface Dirty {
+        rows: boolean;
+        place: boolean;
+        // Threads whose rows, tray or tasks changed: this one, its subagents', or others'.
+        rowsOf: Set<string>;
+        backgroundOf: Set<string>;
+        tasksOf: Set<string>;
+      }
+      let dirty: Dirty | null = null;
+      function mark(change: {
+        rows?: boolean;
+        place?: boolean;
+        rowsOf?: string;
+        background?: string;
+        tasksOf?: string;
+      }) {
+        if (stopped) return;
+        if (!dirty) {
+          dirty = {
+            rows: false,
+            place: false,
+            rowsOf: new Set(),
+            backgroundOf: new Set(),
+            tasksOf: new Set(),
+          };
+          // A write's hint and its change signals arrive apart; they are gathered for a moment
+          // and told in one turn.
+          setTimeout(() => later(flush), GATHER_MS);
+        }
+        if (change.rows) dirty.rows = true;
+        if (change.place) dirty.place = true;
+        if (change.rowsOf) dirty.rowsOf.add(change.rowsOf);
+        if (change.background) dirty.backgroundOf.add(change.background);
+        if (change.tasksOf) dirty.tasksOf.add(change.tasksOf);
+      }
+      async function flush() {
+        const changed = dirty;
+        dirty = null;
+        if (!changed) return;
+        const read = await readerNow();
+        if (!read) return end();
+        const { thread } = read;
+        if (changed.place) started = await subagentsOf();
+        const ours = (threadId: string) => threadId === id || started.has(threadId);
+        // Where the thread is and what it is set to comes before the rows that follow from it.
+        if (changed.place) {
+          const now = await placeOf(thread);
+          if (now !== place) {
+            place = now;
+            await sendHead(thread, read);
+          }
+        }
+        if (
+          changed.rows ||
+          [...changed.rowsOf].some(ours) ||
+          (changed.place && thread.currentBranchId !== branch)
+        ) {
+          await sendRows(read);
+        }
+        if ([...changed.backgroundOf].some(ours)) await sendBackground(false, read);
+        if (changed.tasksOf.size > 0 && tasks && changed.tasksOf.has((await tasks.ownerOf(id))!)) {
+          await sendTasks(false, deliver, read);
+        }
+      }
+      async function sendHead(thread: Thread, given?: AccessReader) {
+        const read = given ?? (await access.of(principal, thread));
         if (!read?.via) return;
         const head = await headOf(principal, thread, { ...read, via: read.via });
         if (!stopped) deliver({ kind: "thread", head });
@@ -1167,16 +1218,11 @@ export function createThreadViews(options: ThreadViewsOptions) {
         if (stopped || change.read || change.gone) return;
         // Tasks given to the subagents here count on their lines.
         if (change.tasks && change.threadId !== id) return;
-        later(async () => {
-          if (change.threadId !== id && !started.has(change.threadId)) return;
-          await sendBackground();
-        });
+        mark({ background: change.threadId });
       });
       const stopTasks = signals.onChanged((change) => {
         if (!change.tasks || stopped) return;
-        later(async () => {
-          if (change.threadId === (await tasks?.ownerOf(id))) await sendTasks();
-        });
+        mark({ tasksOf: change.threadId });
       });
       // What is stored comes first; what the listeners above hear meanwhile waits its turn. It is
       // read after this returns, so the caller can stop it while it is read.
