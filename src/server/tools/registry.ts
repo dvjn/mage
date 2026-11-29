@@ -965,8 +965,12 @@ export function createTools(options: ToolsOptions) {
     space: Pick<Space, "id" | "orgId">,
     now?: SpaceTools,
   ): Promise<(toolId: string) => ToolNames | null> {
+    return namesFrom(now?.added.forSpaceSettings ?? (await scoped.forSpaceSettings(space)));
+  }
+
+  // What each tool is called now, among Mage's own and what the org and the space added.
+  function namesFrom(added: readonly Toolset[]): (toolId: string) => ToolNames | null {
     const names = new Map<string, ToolNames>();
-    const added = now?.added.forSpaceSettings ?? (await scoped.forSpaceSettings(space));
     for (const toolset of [...toolsets, ...added]) {
       for (const spec of toolset.tools) {
         if (names.has(spec.name)) continue;
@@ -976,9 +980,10 @@ export function createTools(options: ToolsOptions) {
     return (toolId) => names.get(toolIdNow(toolId)) ?? null;
   }
 
-  // Says a call's input in a few words, where its tool is one of the space's that does.
-  async function summariesIn(space: Pick<Space, "id" | "orgId">) {
-    const saying = (await everyIn(space)).filter((tool) => tool.summary);
+  // Says a call's input in a few words, where its tool is one of the space's that does; `added` is
+  // what the org and the space added.
+  function summariesIn(space: Pick<Space, "id" | "orgId">, added: readonly Toolset[]) {
+    const saying = specsOf([...toolsets, ...added]).filter((tool) => tool.summary);
     return async (row: Pick<ToolRow, "toolId" | "input">) => {
       const spec = saying.find((tool) => tool.name === toolIdNow(row.toolId));
       const parsed = spec?.input.safeParse(row.input);
@@ -989,23 +994,27 @@ export function createTools(options: ToolsOptions) {
   // What each call is called where it shows: as its tool is called now; else as it was when the
   // call was asked for; else by what the model knows it by, where what added it is still there;
   // else by its id, or for an MCP server's tool, its own name there; a tool that says its input in
-  // a few words says it.
+  // a few words says it. What the org and the space added is read once for the names and the
+  // summaries.
   function namesIn(space: Pick<Space, "id" | "orgId"> | null) {
     let now: ((toolId: string) => ToolNames | null) | undefined;
-    let said: Awaited<ReturnType<typeof summariesIn>> | undefined;
+    let said: ReturnType<typeof summariesIn> | undefined;
+    let added: Promise<Toolset[]> | undefined;
+    const addedIn = async (one: Pick<Space, "id" | "orgId">) =>
+      (added ??= scoped.forSpaceSettings(one));
     return async (
       row: Pick<ToolRow, "toolId" | "input" | "state" | "title" | "toolset"> & {
         output?: ToolRow["output"];
       },
     ): Promise<CallNames> => {
-      now ??= space ? await namesNow(space) : () => null;
+      now ??= space ? namesFrom(await addedIn(space)) : () => null;
       const names = now(row.toolId) ??
         (row.title ? { title: row.title, toolset: row.toolset ?? null } : null) ??
         (await scoped.named(row.toolId)) ?? {
           title: mcpToolOf(row.toolId)?.name ?? row.toolId,
           toolset: null,
         };
-      said ??= space ? await summariesIn(space) : async () => Promise.resolve(null);
+      said ??= space ? summariesIn(space, await addedIn(space)) : async () => Promise.resolve(null);
       const summary = await said(row);
       return summary ? { ...names, summary } : names;
     };

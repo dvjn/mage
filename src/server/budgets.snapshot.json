@@ -94,8 +94,8 @@
   },
   "busy thread rows page": {
     "counts": {
-      "10": 38,
-      "40": 55
+      "10": 37,
+      "40": 54
     },
     "statements at 40": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 1",
@@ -125,7 +125,7 @@
       "ofParents (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
@@ -137,7 +137,7 @@
     ]
   },
   "busy thread tray, guest": {
-    "count": 58,
+    "count": 57,
     "statements": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "activitySeen (views/read-store.ts) × 1",
@@ -166,7 +166,7 @@
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 2",
       "person (tasks/store.ts) < person (tasks/tasks.ts) × 1",
       "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleIn (orgs/directory-store.ts) < scopes (access/access.ts) × 2",
@@ -182,7 +182,7 @@
     ]
   },
   "busy thread tray, owner": {
-    "count": 50,
+    "count": 49,
     "statements": [
       "activeOnCurrent (execution/store.ts) < summariesOf (subagents/subagents.ts) × 2",
       "activitySeen (views/read-store.ts) × 1",
@@ -210,7 +210,7 @@
       "ofParents (subagents/store.ts) < reachOf (subagents/subagents.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
@@ -767,8 +767,8 @@
   },
   "script thread page": {
     "counts": {
-      "1": 30,
-      "10": 30
+      "1": 29,
+      "10": 29
     },
     "statements at 10": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
@@ -786,7 +786,7 @@
       "ofCalls (webhooks/store.ts) < present (webhooks/webhooks.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
@@ -941,8 +941,8 @@
   },
   "thread page with nested jobs": {
     "counts": {
-      "1": 31,
-      "4": 31
+      "1": 30,
+      "4": 30
     },
     "statements at 4": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
@@ -961,7 +961,7 @@
       "ofCalls (webhooks/store.ts) < present (webhooks/webhooks.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "reachableFrom (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
-      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 2",
+      "reachableFrom (mcp/store.ts) < toolsetsForSpaceSettings (mcp/service.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
