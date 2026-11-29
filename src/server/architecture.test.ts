@@ -1,7 +1,9 @@
 // The subsystem ranks, checked over every server import. An import that reaches a higher rank is
 // allowed only while it is listed in subsystems.exceptions.json, and the list only shrinks: a
 // listed import that no longer occurs fails too, so it leaves the list with the change that fixed
-// it. Runtime cycles between subsystems are listed the same way.
+// it. Runtime cycles between subsystems are listed the same way. Another subsystem's module is
+// reached through its index.ts, but for its tables and routes; table files and tests may reach
+// past it.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -66,6 +68,14 @@ function importsOf(file: string): Import[] {
 }
 
 const isTable = (file: string) => path.posix.basename(file) === "schema.ts";
+
+// A module is a folder in its subsystem's folder, or a file there alone. A subsystem folder with an
+// index.ts of its own is one module for the files it holds directly.
+function moduleOf(file: string): string {
+  const [subsystem, name, ...deeper] = file.split("/");
+  if (deeper.length > 0) return `${subsystem}/${name}`;
+  return existsSync(path.join(root, subsystem!, "index.ts")) ? subsystem! : file;
+}
 
 // Imports between subsystems, leaving out those between table files, which may meet across ranks
 // (foreign keys, migrations).
@@ -154,14 +164,14 @@ describe("subsystems", () => {
     expect(difference(listed(closing), exceptions.cycles)).toEqual({ unlisted: [], gone: [] });
   });
 
-  it("reach another subsystem's module through its index.ts once it has one", () => {
-    const behind = crossings.filter(({ to }) => {
-      const folder = path.posix.dirname(to);
-      const name = path.posix.basename(to);
+  it("reach another subsystem's modules through their index.ts", () => {
+    const behind = crossings.filter(({ from, to }) => {
+      if (isTable(from)) return false;
+      const module = moduleOf(to);
       return (
-        folder !== "." &&
-        existsSync(path.join(root, folder, "index.ts")) &&
-        !["index.ts", "schema.ts", "routes.ts"].includes(name)
+        to !== module &&
+        to !== `${module}/index.ts` &&
+        !["schema.ts", "routes.ts"].includes(path.posix.basename(to))
       );
     });
     expect(behind.map(({ from, to }) => `${from} imports ${to}`)).toEqual([]);
