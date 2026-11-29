@@ -219,15 +219,17 @@ export function compose(deps: ComposeDeps) {
   const previewer = deps.previewer && {
     preview: sync.outside("artifact preview", deps.previewer.preview.bind(deps.previewer)),
   };
+  // A model whose replies stream outside any transaction.
+  const outside = (what: string, model: OpenModel): OpenModel => ({
+    ...model,
+    stream: sync.outside(what, model.stream.bind(model)),
+  });
   const opened = <M extends { open: (orgId: string, ref: string) => Promise<OpenModel> }>(
     what: string,
     models: M,
   ): M => ({
     ...models,
-    open: async (orgId: string, ref: string) => {
-      const model = await models.open(orgId, ref);
-      return { ...model, stream: sync.outside(what, model.stream.bind(model)) };
-    },
+    open: async (orgId: string, ref: string) => outside(what, await models.open(orgId, ref)),
   });
   const hooks = createHooks();
   const auth = createAuth({
@@ -506,10 +508,16 @@ export function compose(deps: ComposeDeps) {
   // Whether the space uses any MCP server, which Mage's own MCP tools need.
   const usesServers: UseTest = (_space, { added }) => added.inSpace.length > 0;
 
-  const runModels = opened(
-    "model",
-    config.fakeModels ? fakeRunModels(models, fileBytes(storage)) : models,
-  );
+  const runModels = (() => {
+    const base = config.fakeModels ? fakeRunModels(models, fileBytes(storage)) : models;
+    return {
+      ...opened("model", base),
+      pickReply: async (...args: Parameters<Models["pickReply"]>) => {
+        const reply = await base.pickReply(...args);
+        return reply && { ...reply, open: async () => outside("model", await reply.open()) };
+      },
+    };
+  })();
   // The agent's runs: started, stopped and ended in one place, offered and told what the other
   // systems contribute, and held back where the subagents' limits say.
   const execution: Execution = createExecution({
@@ -1033,10 +1041,10 @@ export function compose(deps: ComposeDeps) {
 function fakeRunModels(
   models: Models,
   load: (id: string) => Promise<Uint8Array | null>,
-): Pick<Models, "open" | "replyModel"> {
+): Pick<Models, "open" | "replyModel" | "pickReply"> {
   const fakeGateway = createFakeGateway();
   const fakeModel = { ref: FAKE_MODEL_REF, name: "echo", status: "ok" as const, images: true };
-  return {
+  const fake: Pick<Models, "open" | "replyModel"> = {
     // Picked as for providers, so a model turned off gives way; with none, the stand-in.
     replyModel: async (space, own) =>
       (await models.replyModel(space, own)) ?? {
@@ -1061,6 +1069,14 @@ function fakeRunModels(
           );
         },
       };
+    },
+  };
+  return {
+    ...fake,
+    pickReply: async (space, own) => {
+      const picked = await fake.replyModel(space, own);
+      if (!picked) return null;
+      return { picked, open: () => fake.open(space.orgId, picked.used?.ref ?? picked.chosen.ref) };
     },
   };
 }

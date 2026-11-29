@@ -29,9 +29,9 @@ const MAX = {
   threadList: 19,
   tray: 26,
   // A thread's first run, which takes the tools and instructions the thread keeps.
-  firstRun: 85,
+  firstRun: 82,
   // A later run, which reads what the thread kept and no tool settings.
-  run: 58,
+  run: 55,
   // A thread with every kind of background work, as its owner and as a guest read it.
   busyTray: { owner: 85, guest: 98 },
   busyDetail: { owner: 108, guest: 133 },
@@ -44,9 +44,9 @@ const MAX = {
   scriptCall: 17,
   // A thread's first run, which makes one call, then pauses its script at one that needs
   // approval; and the run that goes on once it is approved, to the reply.
-  scriptPause: 198,
+  scriptPause: 195,
   // Going on reads the calls it waited on by their ids, however many it gathered.
-  scriptResume: 168,
+  scriptResume: 165,
 };
 
 // The paths that read more the more they list, each with what it reads at the two sizes its shape
@@ -135,13 +135,9 @@ const REPEATS: Record<string, Record<string, string>> = {
       "a run's end asks twice whether it is a subagent's",
     "find (threads/store.ts) 3× (1 distinct)": "the worker and the run's step each find the thread",
     "hold (execution/store.ts) 8× (1 distinct)": "every write of the run checks its lease",
-    "list (models/connection-store.ts) 2× (1 distinct)":
-      "model availability and opening the model each list the connections",
     "lock (threads/store.ts) 4× (1 distinct)": "each write locks the thread in its own transaction",
     "openFor (calls/store.ts) 2× (1 distinct)":
       "a run's end and its calls each read the open calls",
-    "sync (models/choice-store.ts) 2× (1 distinct)":
-      "model availability and opening the model each read the choices",
     "waiting (queue/store.ts) 3× (1 distinct)": "each write that admits messages reads the queue",
   },
 };

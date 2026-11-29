@@ -478,6 +478,73 @@ export function createModels(options: ModelsOptions) {
     };
   }
 
+  // The model a ref names, through the org's connection it names. Rejects with a model error
+  // when the ref names no model or the org has no such connection. A model its live list says
+  // can think is asked for the effort requested, or medium; others are asked for none.
+  // From the org's connections as read; with its models as read too, when given, so they are not
+  // read again.
+  async function openFrom(
+    orgId: string,
+    ref: string,
+    list: Connection[],
+    models?: ModelList,
+  ): Promise<OpenModel> {
+    const { connectionId: prefix, modelId: model } = parseModelRef(ref);
+    if (!prefix || !model) throw new ModelError("model", `${ref} is not a model ref.`);
+    const connection = namedBy(list, prefix);
+    if (!connection) {
+      const needs = isHost(prefix)
+        ? `a ${HOSTS[prefix].label} connection`
+        : "a connection that was removed";
+      throw new ModelError("auth", `${ref} needs ${needs}. Add one in Model providers.`);
+    }
+    const listed = models
+      ? listedIn(models, ref)
+      : await (async () => {
+          // A list that cannot be read leaves the model's reasoning unknown.
+          const catalog = await listOf(orgId, connection, false).catch(() => []);
+          const slug = connectionSlugs(list).get(connection.id) ?? connection.id;
+          const [shown] = await withChoices([{ connection, models: catalog, slug }]);
+          return shown!.find((m) => m.id === model);
+        })();
+    if (listed && !listed.enabled) throw new ModelTurnedOff(listed.name);
+    const gateway = gateways[connection.host];
+    const images = imagesOf(connection.host, model, listed);
+    const load = options.files ?? (async () => null);
+    return {
+      ...(listed?.contextWindow && { contextWindow: listed.contextWindow }),
+      ...(images && { images }),
+      stream: async function* ({ effort, ...asked }, signal) {
+        // Every request, from runs, compactions, titles, side questions and subagents alike, has
+        // its files made ready for this model here.
+        const request = await withFiles(asked, images, load);
+        const pricing =
+          connection.authKind === "oauth"
+            ? undefined
+            : (listed?.pricing ?? pricingOf(connection.host, model));
+        for await (const event of streamFrom(
+          gateway,
+          orgId,
+          connection.id,
+          { ...request, model, ...(listed?.reasoning && { effort: effort ?? "medium" }) },
+          signal,
+        )) {
+          yield event.type === "step-end"
+            ? { ...event, usage: pricedUsage(event.usage, pricing) }
+            : event;
+        }
+      },
+    };
+  }
+
+  // The model as the org's lists read say, when on; refused when turned off.
+  function listedIn({ models, turnedOff }: ModelList, ref: string) {
+    const off = turnedOff.find((one) => one.ref === ref);
+    if (off) throw new ModelTurnedOff(off.name);
+    const on = models.find((one) => one.ref === ref);
+    return on && { ...on, enabled: true };
+  }
+
   // Throws unless the ref names a model the org can use right now.
   async function requireModel(orgId: string, ref: string) {
     const { models, errors } = await resolveModels(orgId);
@@ -580,54 +647,26 @@ export function createModels(options: ModelsOptions) {
       return connection;
     },
 
-    // The model a ref names, through the org's connection it names. Rejects with a model error
-    // when the ref names no model or the org has no such connection. A model its live list says
-    // can think is asked for the effort requested, or medium; others are asked for none.
     async open(orgId: string, ref: string): Promise<OpenModel> {
-      const { connectionId: prefix, modelId: model } = parseModelRef(ref);
-      if (!prefix || !model) throw new ModelError("model", `${ref} is not a model ref.`);
       // Its connection, and the slug that connection goes by, from one read of the org's.
-      const list = await connections.list(orgId);
-      const connection = namedBy(list, prefix);
-      if (!connection) {
-        const needs = isHost(prefix)
-          ? `a ${HOSTS[prefix].label} connection`
-          : "a connection that was removed";
-        throw new ModelError("auth", `${ref} needs ${needs}. Add one in Model providers.`);
-      }
-      // A list that cannot be read leaves the model's reasoning unknown.
-      const catalog = await listOf(orgId, connection, false).catch(() => []);
-      const slug = connectionSlugs(list).get(connection.id) ?? connection.id;
-      const [shown] = await withChoices([{ connection, models: catalog, slug }]);
-      const listed = shown!.find((m) => m.id === model);
-      if (listed && !listed.enabled) throw new ModelTurnedOff(listed.name);
-      const gateway = gateways[connection.host];
-      const images = imagesOf(connection.host, model, listed);
-      const load = options.files ?? (async () => null);
-      return {
-        ...(listed?.contextWindow && { contextWindow: listed.contextWindow }),
-        ...(images && { images }),
-        stream: async function* ({ effort, ...asked }, signal) {
-          // Every request, from runs, compactions, titles, side questions and subagents alike, has
-          // its files made ready for this model here.
-          const request = await withFiles(asked, images, load);
-          const pricing =
-            connection.authKind === "oauth"
-              ? undefined
-              : (listed?.pricing ?? pricingOf(connection.host, model));
-          for await (const event of streamFrom(
-            gateway,
-            orgId,
-            connection.id,
-            { ...request, model, ...(listed?.reasoning && { effort: effort ?? "medium" }) },
-            signal,
-          )) {
-            yield event.type === "step-end"
-              ? { ...event, usage: pricedUsage(event.usage, pricing) }
-              : event;
-          }
-        },
-      };
+      return openFrom(orgId, ref, await connections.list(orgId));
+    },
+
+    // The model a thread with `own` replies with, as `replyModel` picks it, and a way to open it:
+    // from one read of the org's connections and their lists for both.
+    async pickReply(
+      space: Pick<Space, "orgId" | "defaultModel" | "defaultEffort">,
+      own: ModelPair,
+    ): Promise<{ picked: ReplyModel; open(): Promise<OpenModel> } | null> {
+      const list = await connections.list(space.orgId);
+      const models = await resolveFrom(space.orgId, list, false);
+      const picked = await replyIn(space, own, await settings.get(space.orgId), {
+        availability: async (ref) => availabilityIn(models, list, ref),
+        models: async () => models,
+      });
+      if (!picked) return null;
+      const ref = picked.used?.ref ?? picked.chosen.ref;
+      return { picked, open: () => openFrom(space.orgId, ref, list, models) };
     },
 
     connectionModels,

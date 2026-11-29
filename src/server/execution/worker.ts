@@ -230,7 +230,7 @@ export interface RunWorkerOptions {
   instanceId: string;
   // The worker's periodic pass and the keeper of its leases.
   sync: Pick<Sync, "ticker" | "keeper" | "inTransaction" | "holds">;
-  models: Pick<Models, "open" | "replyModel">;
+  models: Pick<Models, "open" | "pickReply">;
   tools: Pick<
     Tools,
     | "toolsIn"
@@ -913,15 +913,16 @@ export function createRunWorker(options: RunWorkerOptions) {
     // can reply. A run asked to reply with a model of its own does so in place of the thread's.
     const own = { model: thread.model, effort: thread.effort };
     const { askedModel, askedEffort } = execution.run;
-    const picked = await models.replyModel(
+    const opened = await models.pickReply(
       space,
       askedModel ? { model: askedModel, effort: askedEffort } : own,
     );
-    if (!picked) throw new RunFailure({ error: "", kind: "no_model" });
+    if (!opened) throw new RunFailure({ error: "", kind: "no_model" });
+    const { picked } = opened;
     const ref = picked.used?.ref ?? picked.chosen.ref;
     execution.ref = ref;
     execution.effort = picked.effort;
-    const model = await models.open(space.orgId, ref);
+    const model = await opened.open();
     execution.window = model.contextWindow;
     await runs.setModel(execution.lease, ref);
     return { model, effort: picked.effort, own };
@@ -1564,10 +1565,11 @@ export function createRunWorker(options: RunWorkerOptions) {
       const thread = await threads.find(threadId);
       const space = thread && (await spaceStore.find(thread.spaceId));
       if (!thread || !space) throw new RunFailure({ error: "", kind: "gone" });
-      const picked = await models.replyModel(space, { model: thread.model, effort: thread.effort });
-      if (!picked) throw new RunFailure({ error: "", kind: "no_model" });
+      const opened = await models.pickReply(space, { model: thread.model, effort: thread.effort });
+      if (!opened) throw new RunFailure({ error: "", kind: "no_model" });
+      const { picked } = opened;
       const ref = picked.used?.ref ?? picked.chosen.ref;
-      const model = await models.open(space.orgId, ref);
+      const model = await opened.open();
       const { rows } = await transcript({ threadId, branchId });
       const index = rowId === undefined ? -1 : rows.findIndex((row) => row.id === rowId);
       const read = await whole(rows.slice(0, index === -1 ? rows.length : index + 1));

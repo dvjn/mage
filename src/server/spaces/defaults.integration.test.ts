@@ -243,9 +243,12 @@ describe("a thread whose model is turned off", () => {
     const thread = await createThread(ada.cookie, space.id);
     const worker = makeWorker({
       models: {
-        replyModel: () => {
+        pickReply: () => {
           const off = { ref: "codex/gpt-big", name: "GPT Big", status: "off" as const };
-          return Promise.resolve({ chosen: off, used: null, effort: null });
+          return Promise.resolve({
+            picked: { chosen: off, used: null, effort: null },
+            open: () => Promise.reject(new ModelTurnedOff("GPT Big")),
+          });
         },
         open: () => Promise.reject(new ModelTurnedOff("GPT Big")),
       },

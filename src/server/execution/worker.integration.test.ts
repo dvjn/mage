@@ -339,9 +339,13 @@ describe("failures", () => {
     const { ada, post, events, start, makeWorker } = await agentThread();
     const noConnection = makeWorker({
       models: {
-        replyModel: (_space, own) => {
-          const ok = { ref: own.model ?? "codex/gpt-big", name: "", status: "ok" as const };
-          return Promise.resolve({ chosen: ok, used: ok, effort: null });
+        pickReply: () => {
+          const ok = { ref: "codex/gpt-big", name: "", status: "ok" as const };
+          return Promise.resolve({
+            picked: { chosen: ok, used: ok, effort: null },
+            open: () =>
+              Promise.reject(new ModelError("auth", "codex/gpt-big needs a Codex connection.")),
+          });
         },
         open: () =>
           Promise.reject(new ModelError("auth", "codex/gpt-big needs a Codex connection.")),
