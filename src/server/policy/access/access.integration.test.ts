@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;
 type Person = { userId: string; orgId: string; cookie: string; role?: "owner" | "member" };

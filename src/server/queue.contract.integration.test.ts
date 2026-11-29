@@ -4,7 +4,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, world } from "@/server/testing/contract.ts";
+import { eventually, expect, world } from "@/server/app/testing/contract.ts";
 
 describe("a message to an idle agent", () => {
   it.each(["steer", "queue", "interrupt"])(

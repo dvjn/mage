@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { NOTICES_HEADING } from "@/server/capabilities/agent/context.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { setup } from "@/server/testing/workspace.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import { describeCron } from "@/shared/schedules.ts";
 import type { ToolRow } from "@/shared/transcript.ts";

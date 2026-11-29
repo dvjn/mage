@@ -7,8 +7,14 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { answered, busyThread } from "@/server/testing/busy-thread.ts";
-import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
+import { answered, busyThread } from "@/server/app/testing/busy-thread.ts";
+import {
+  eventually,
+  expect,
+  type Person,
+  type World,
+  world,
+} from "@/server/app/testing/contract.ts";
 
 // Ids as they first appear, numbered, so what is read compares whatever ids the run made.
 function stable(value: unknown) {

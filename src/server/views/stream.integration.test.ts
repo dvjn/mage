@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 
 // What the followers' bursts for one post read of what is alike for all of them, each counted by
 // what read it.

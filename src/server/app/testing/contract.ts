@@ -9,7 +9,7 @@ import { expect, onTestFinished } from "vite-plus/test";
 import * as z from "zod";
 
 import type { LiveReporter } from "@/server/capabilities/tools/index.ts";
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import type { ToolSpec } from "@/server/capabilities/tools/index.ts";
 import type { ActivityItem } from "@/shared/jobs.ts";
 import { STREAMS } from "@/shared/streams.ts";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { setup } from "@/server/testing/workspace.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 import { filterAsync } from "@/server/platform/kernel/async.ts";
 
 async function sharedSpace() {

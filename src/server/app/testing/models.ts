@@ -7,7 +7,7 @@
 
 import { inArray } from "drizzle-orm";
 
-import type { Systems } from "@/server/compose.ts";
+import type { Systems } from "@/server/app/compose.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import {
@@ -20,7 +20,7 @@ import {
   type Models,
 } from "@/server/capabilities/models/index.ts";
 import { orgSetting } from "@/server/tenancy/orgs/schema.ts";
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import { HOST_IDS, type HostId } from "@/shared/hosts.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
 import { createMemoryStore } from "@/server/capabilities/memory/store.ts";
-import * as schema from "@/server/schema.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { withoutHandles } from "@/server/testing/scripted-model.ts";
-import { MCP_ORIGIN } from "@/server/testing/workspace.ts";
+import * as schema from "@/server/app/schema.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { withoutHandles } from "@/server/app/testing/scripted-model.ts";
+import { MCP_ORIGIN } from "@/server/app/testing/workspace.ts";
 import { MCP_BEARER_TOKEN } from "../../../../mock/mcp.ts";
 import type { AnyToolSpec, Toolset } from "@/server/capabilities/tools/registry.ts";
 import { transcriptOf } from "@/shared/transcript.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { openStoreDatabase } from "@/server/testing/database.ts";
-import * as schema from "@/server/schema.ts";
+import { openStoreDatabase } from "@/server/app/testing/database.ts";
+import * as schema from "@/server/app/schema.ts";
 
 import { createConnectionStore } from "./connection-store.ts";
 

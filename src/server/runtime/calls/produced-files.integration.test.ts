@@ -6,9 +6,9 @@ import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
 import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { PNG } from "@/server/testing/files.ts";
-import { queries } from "@/server/testing/tracing.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { PNG } from "@/server/app/testing/files.ts";
+import { queries } from "@/server/app/testing/tracing.ts";
 import type { ModelMessage } from "@/server/capabilities/models/gateway.ts";
 import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";

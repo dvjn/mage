@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
-import { eventually, world, type World } from "@/server/testing/contract.ts";
+import { eventually, world, type World } from "@/server/app/testing/contract.ts";
 import {
   addHost as added,
   fakeHosts,
@@ -10,17 +10,17 @@ import {
   host,
   keypairs,
   seedHost,
-} from "@/server/testing/hosts.ts";
+} from "@/server/app/testing/hosts.ts";
 import {
   TEST_SSH_PRIVATE_KEY,
   TEST_SSH_PUBLIC_KEY,
   inDefaultFolder,
   testHost,
   testSshAdapter,
-} from "@/server/testing/ssh.ts";
+} from "@/server/app/testing/ssh.ts";
 import { organization } from "@/server/tenancy/orgs/schema.ts";
 import { space } from "@/server/tenancy/spaces/schema.ts";
-import { queries } from "@/server/testing/tracing.ts";
+import { queries } from "@/server/app/testing/tracing.ts";
 import type { EnvironmentHost, EnvironmentHostList } from "@/shared/environments.ts";
 
 import type { ToolContext } from "@/server/capabilities/tools/registry.ts";

@@ -6,8 +6,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { ToolPolicies } from "@/server/policy/rules/index.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/registry.ts";
-import { createApp } from "@/server/app.ts";
-import { openStoreDatabase } from "@/server/testing/database.ts";
+import { createApp } from "@/server/app/app.ts";
+import { openStoreDatabase } from "@/server/app/testing/database.ts";
 import type { Guests } from "@/server/tenancy/guests/service.ts";
 import type { Instructions } from "@/server/capabilities/instructions/service.ts";
 import { createLogger } from "@/server/platform/kernel/logger.ts";
@@ -15,7 +15,7 @@ import type { Environments } from "@/server/capabilities/environments/service.ts
 import type { McpServers } from "@/server/capabilities/mcp/service.ts";
 import type { Connections } from "@/server/capabilities/models/connections.ts";
 import type { Models } from "@/server/capabilities/models/service.ts";
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import type { Memory } from "@/server/capabilities/memory/memory.ts";
 import type { Skills } from "@/server/capabilities/skills/service.ts";
 import type { Artifacts } from "@/server/views/artifacts/service.ts";

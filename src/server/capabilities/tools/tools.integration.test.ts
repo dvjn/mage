@@ -2,13 +2,13 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as z from "zod";
 
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import type { ToolRisk } from "@/shared/threads/events.ts";
 import { EDITORS, TOOL_OFF, WIRE_NAME_MAX, wireToolName } from "@/shared/tools.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
 import type { ThreadFollowItem } from "@/server/views/thread.ts";
 
 import {

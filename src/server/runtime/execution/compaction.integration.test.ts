@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import { EDITORS } from "@/shared/tools.ts";
 import {
   type AgentRow,

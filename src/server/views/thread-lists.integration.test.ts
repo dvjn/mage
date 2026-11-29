@@ -3,8 +3,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 // Ada's space with threads made straight in the store, titled as given, each newer than the last
 // unless `at` gives them the same time; Ada and Grace follow each.

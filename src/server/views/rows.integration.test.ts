@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { openStream } from "@/server/testing/sse.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { openStream } from "@/server/app/testing/sse.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import type { RowsPage, ShownRow } from "@/shared/threads/rows.ts";
 

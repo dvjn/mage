@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ModelTurnedOff } from "@/server/capabilities/models/gateway.ts";
-import { setup, type SpaceBody } from "@/server/testing/workspace.ts";
+import { setup, type SpaceBody } from "@/server/app/testing/workspace.ts";
 
 type Detail = { thread: { model: string | null; effort: string | null }; defaults: object };
 

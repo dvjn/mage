@@ -73,6 +73,6 @@ export const subsystems: Subsystem[] = [
     name: "app",
     rank: 8,
     job: "wiring",
-    paths: ["app.ts", "main.ts", "compose.ts", "schema.ts", "subsystems.ts", "testing"],
+    paths: ["app"],
   },
 ];

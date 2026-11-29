@@ -3,9 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createFiles } from "@/server/capabilities/files/service.ts";
 import { createFileStore } from "@/server/capabilities/files/store.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { PNG, upload, uploaded } from "@/server/testing/files.ts";
-import { setup, type Workspace } from "@/server/testing/workspace.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { PNG, upload, uploaded } from "@/server/app/testing/files.ts";
+import { setup, type Workspace } from "@/server/app/testing/workspace.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import { waitingIn } from "@/shared/transcript.ts";
 

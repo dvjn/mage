@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { artifactIdsIn, LAYOUT_COMPONENTS, messageOf, outcomeOf } from "@/web/replies/reply-layout";
 import { splitReply } from "@/web/replies/reply-blocks";
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 
 import { RICH_REPLIES_GUIDANCE, RICH_REPLIES_TOOLSET } from "./rich-replies.ts";
 

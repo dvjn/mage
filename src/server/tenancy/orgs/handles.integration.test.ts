@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
-import { openStoreDatabase } from "@/server/testing/database.ts";
+import * as schema from "@/server/app/schema.ts";
+import { openStoreDatabase } from "@/server/app/testing/database.ts";
 
 async function setup() {
   const db = openStoreDatabase();

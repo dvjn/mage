@@ -8,8 +8,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import exceptions from "./subsystems.exceptions.json" with { type: "json" };
-import { type Subsystem, subsystems } from "./subsystems.ts";
+import exceptions from "./app/subsystems.exceptions.json" with { type: "json" };
+import { type Subsystem, subsystems } from "./app/subsystems.ts";
 
 // Imports grouped as the exceptions list them: "from → to", then the importing file, then what it
 // imports.

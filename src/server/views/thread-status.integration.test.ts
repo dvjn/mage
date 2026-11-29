@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ModelError } from "@/server/capabilities/models/gateway.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { openFeed } from "@/server/testing/sse.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { openFeed } from "@/server/app/testing/sse.ts";
 import { sharedThreadListSchema } from "@/shared/guests.ts";
 import { statusOf } from "@/shared/thread-status.ts";
 import { threadListSchema } from "@/shared/threads/list.ts";

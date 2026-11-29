@@ -5,7 +5,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import { threadFixtures } from "@/shared/fixtures/threads.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import type { RowsPage } from "@/shared/threads/rows.ts";

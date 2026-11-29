@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import type { ToolContext } from "@/server/capabilities/tools/registry.ts";
 import { SAVE_MEMORY } from "@/shared/memory.ts";
 

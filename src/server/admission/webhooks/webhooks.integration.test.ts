@@ -4,9 +4,9 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { setup } from "@/server/testing/workspace.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import { HISTORY_PAGE, type FiredHistory } from "@/shared/schedules-and-webhooks.ts";
 import type { ToolRow } from "@/shared/transcript.ts";

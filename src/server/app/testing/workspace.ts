@@ -16,18 +16,18 @@ import type { Bytes, ObjectStorage } from "@/server/capabilities/files/index.ts"
 import type { RunWorkerOptions } from "@/server/runtime/execution/index.ts";
 import type { AfterCommit } from "@/server/platform/sync/sync.ts";
 import type { Toolset } from "@/server/capabilities/tools/index.ts";
-import { compose, type Systems } from "@/server/compose.ts";
+import { compose, type Systems } from "@/server/app/compose.ts";
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
 import { createLogger } from "@/server/platform/kernel/logger.ts";
 import type { OrgRole } from "@/server/platform/identity.ts";
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import { transcriptOf, waitingIn } from "@/shared/transcript.ts";
 
-import { createFixtures, gitStandIn } from "../../../mock/git.ts";
-import { mcpStandIn } from "../../../mock/mcp.ts";
-import { scimClient } from "../../../mock/directory.ts";
+import { createFixtures, gitStandIn } from "../../../../mock/git.ts";
+import { mcpStandIn } from "../../../../mock/mcp.ts";
+import { scimClient } from "../../../../mock/directory.ts";
 import { openTestDatabase, type TestDatabase } from "./database.ts";
 import type { SpaceRole } from "@/server/tenancy/spaces/index.ts";
 import { invariants } from "./invariants.ts";

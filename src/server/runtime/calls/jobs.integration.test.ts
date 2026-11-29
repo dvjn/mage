@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { expireLeases } from "@/server/testing/database.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { expireLeases } from "@/server/app/testing/database.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
 import { BACKGROUND_LIMIT } from "@/shared/jobs.ts";
 import type { ThreadFollowItem } from "@/server/views/thread.ts";
 import type { LiveChunk } from "@/shared/threads/events.ts";

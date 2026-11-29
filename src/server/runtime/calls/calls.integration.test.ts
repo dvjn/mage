@@ -7,9 +7,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import * as z from "zod";
 
 import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { expireLeases } from "@/server/testing/database.ts";
-import { deadlockOnce, setup } from "@/server/testing/workspace.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { expireLeases } from "@/server/app/testing/database.ts";
+import { deadlockOnce, setup } from "@/server/app/testing/workspace.ts";
 import { influenceIn, influenceOf } from "@/server/policy/influence/index.ts";
 import { latestAuthor } from "@/server/policy/rules/index.ts";
 import { lastWriter } from "@/server/capabilities/tools/registry.ts";

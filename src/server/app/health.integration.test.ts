@@ -6,7 +6,7 @@ import type { Webhooks } from "@/server/admission/webhooks/index.ts";
 import type { ToolPolicies } from "@/server/policy/rules/index.ts";
 import type { ToolDecisions } from "@/server/capabilities/tools/registry.ts";
 import { pingDatabase } from "@/server/platform/db/db.ts";
-import { openStoreDatabase } from "@/server/testing/database.ts";
+import { openStoreDatabase } from "@/server/app/testing/database.ts";
 import type { Guests } from "@/server/tenancy/guests/service.ts";
 import type { Instructions } from "@/server/capabilities/instructions/service.ts";
 import { createLogger } from "@/server/platform/kernel/logger.ts";

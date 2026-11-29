@@ -5,13 +5,19 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { namedOtherwise } from "@/server/testing/named-tools.ts";
+import { namedOtherwise } from "@/server/app/testing/named-tools.ts";
 import { LOAD_SKILL } from "@/shared/skills.ts";
 import { SAVE_MEMORY, SEARCH_MEMORY, type SpaceMemory } from "@/shared/memory.ts";
-import type { ThreadBody } from "@/server/testing/workspace.ts";
+import type { ThreadBody } from "@/server/app/testing/workspace.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 
-import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
+import {
+  eventually,
+  expect,
+  type Person,
+  type World,
+  world,
+} from "@/server/app/testing/contract.ts";
 
 const DEPLOYS = { type: "decision", topic: "Deploys", text: "Deploys go out on Tuesdays." };
 

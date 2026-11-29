@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 
 import { loadChromiumPreviewer, CONTENT_PREFIX } from "@/server/views/artifacts/index.ts";
-import type { ComposeDeps, Systems } from "@/server/compose.ts";
+import type { ComposeDeps, Systems } from "@/server/app/compose.ts";
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { loadConfig } from "@/server/platform/kernel/config.ts";
 import { createLogger, createPrettyDestination } from "@/server/platform/kernel/logger.ts";
@@ -25,11 +25,11 @@ const tracing = config.tracing
 
 // Loaded once tracing has started, so the database driver they load is traced.
 const { openDatabase } = await import("@/server/platform/db/db.ts");
-const { compose } = await import("@/server/compose.ts");
+const { compose } = await import("@/server/app/compose.ts");
 
 const database = await openDatabase(config.databaseUrl);
 const testRoutes: ComposeDeps["options"] = config.testing
-  ? await import("@/server/testing/seed.ts").then(({ createSeed, seedRoutes }) => ({
+  ? await import("@/server/app/testing/seed.ts").then(({ createSeed, seedRoutes }) => ({
       testRoutes: (deps) => seedRoutes(createSeed(deps)),
     }))
   : {};

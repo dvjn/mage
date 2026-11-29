@@ -7,10 +7,10 @@ import * as z from "zod";
 
 import { SIGNATURE_CHARS } from "@/server/runtime/calls/scripts.ts";
 import { conversationText } from "@/server/runtime/execution/compaction.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { probe } from "@/server/testing/contract.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { probe } from "@/server/app/testing/contract.ts";
 import type { AnyToolSpec } from "@/server/capabilities/tools/registry.ts";
-import { MCP_ORIGIN } from "@/server/testing/workspace.ts";
+import { MCP_ORIGIN } from "@/server/app/testing/workspace.ts";
 import { EDITORS, TOOL_OFF, wireToolName } from "@/shared/tools.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 

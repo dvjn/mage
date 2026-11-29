@@ -15,8 +15,8 @@ import {
   type SkillRefresh,
   type SpaceSkillList,
 } from "@/shared/skills.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { GIT_ORIGIN, gitFixtures, setup } from "@/server/testing/workspace.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { GIT_ORIGIN, gitFixtures, setup } from "@/server/app/testing/workspace.ts";
 
 import { createZipReader, type ArchiveError } from "./zip.ts";
 import { type Skill, type SkillSource, effectiveSkills, type SpaceSkills } from "./service.ts";

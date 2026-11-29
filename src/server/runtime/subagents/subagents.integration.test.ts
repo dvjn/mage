@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { namedOtherwise } from "@/server/testing/named-tools.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { namedOtherwise } from "@/server/app/testing/named-tools.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import type { ActivityItem } from "@/shared/jobs.ts";
 import type { ThreadListItem } from "@/shared/threads/list.ts";

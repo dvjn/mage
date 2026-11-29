@@ -4,7 +4,7 @@ import type { Page } from "@/shared/paging.ts";
 import { type OrgSpace, TRASH_DAYS, type TrashedSpaceSummary } from "@/shared/spaces.ts";
 
 import { ARCHIVE_DAYS } from "@/server/tenancy/spaces/service.ts";
-import { type SpaceBody, type ThreadBody, setup } from "@/server/testing/workspace.ts";
+import { type SpaceBody, type ThreadBody, setup } from "@/server/app/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;
 type Person = { userId: string; orgId: string; cookie: string };

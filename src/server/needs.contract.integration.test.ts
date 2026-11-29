@@ -5,7 +5,13 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
+import {
+  eventually,
+  expect,
+  type Person,
+  type World,
+  world,
+} from "@/server/app/testing/contract.ts";
 
 // The thread, followed by each of its readers, without which nothing in it needs them.
 async function followed() {

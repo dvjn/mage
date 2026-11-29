@@ -5,7 +5,7 @@
 
 import { hc } from "hono/client";
 
-import type { Api } from "@/server/app.ts";
+import type { Api } from "@/server/app/app.ts";
 import type { FileSummary } from "@/shared/files.ts";
 import { errorOf } from "@/web/api/api-errors";
 import { followServer, writesSayOffline } from "@/web/lib/online";

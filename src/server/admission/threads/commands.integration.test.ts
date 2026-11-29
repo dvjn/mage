@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { promptArguments, promptHint, promptText } from "@/server/capabilities/mcp/prompts.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { MCP_ORIGIN } from "@/server/testing/workspace.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { MCP_ORIGIN } from "@/server/app/testing/workspace.ts";
 import { commandOf, type ThreadCommand } from "@/shared/threads/commands.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 

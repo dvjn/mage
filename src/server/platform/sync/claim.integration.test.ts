@@ -3,7 +3,7 @@ import { integer, pgTable, text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createLogger } from "@/server/platform/kernel/logger.ts";
-import { openTestDatabase } from "@/server/testing/database.ts";
+import { openTestDatabase } from "@/server/app/testing/database.ts";
 
 import { createClaims } from "./claim.ts";
 import { createSync } from "./sync.ts";

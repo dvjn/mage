@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 import type { OrgPerson } from "@/shared/orgs.ts";
 import type { Page } from "@/shared/paging.ts";
-import { SCIM_TOKEN, setup } from "@/server/testing/workspace.ts";
+import { SCIM_TOKEN, setup } from "@/server/app/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;
 

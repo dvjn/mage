@@ -4,7 +4,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 
 import { setup } from "./workspace.ts";
 

@@ -8,8 +8,8 @@ import { user } from "@/server/tenancy/orgs/schema.ts";
 import { thread as threadTable } from "@/server/journal/thread/schema.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { setup } from "@/server/testing/workspace.ts";
-import { queries } from "@/server/testing/tracing.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
+import { queries } from "@/server/app/testing/tracing.ts";
 import type { SkillDetail, SpaceSkillList } from "@/shared/skills.ts";
 import type { ThreadCommand } from "@/shared/threads/commands.ts";
 

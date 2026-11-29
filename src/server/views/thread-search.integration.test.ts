@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import * as schema from "@/server/app/schema.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 import { SEARCH_LIMIT } from "./lists.ts";
 

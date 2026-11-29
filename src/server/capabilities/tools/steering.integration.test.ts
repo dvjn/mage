@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 
 describe("steering", () => {
   it("puts a steer between the reply it arrived during and one more step of the same run", async () => {

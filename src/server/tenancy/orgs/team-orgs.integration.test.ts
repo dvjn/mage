@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
-import { type SpaceBody, setup } from "@/server/testing/workspace.ts";
+import * as schema from "@/server/app/schema.ts";
+import { type SpaceBody, setup } from "@/server/app/testing/workspace.ts";
 import type { OrgMember, OrgPerson } from "@/shared/orgs.ts";
 import type { Page } from "@/shared/paging.ts";
 import { FIRST_SPACE_NAME, type SpaceMembers, spaceNameFor } from "@/shared/spaces.ts";

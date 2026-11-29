@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
 import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
-import * as schema from "@/server/schema.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import * as schema from "@/server/app/schema.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 import { LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
 import type { ToolRow } from "@/shared/threads/rows.ts";

@@ -7,7 +7,7 @@ import {
   inDefaultFolder,
   testHost,
   testSshAdapter,
-} from "@/server/testing/ssh.ts";
+} from "@/server/app/testing/ssh.ts";
 
 import type { WorkspaceAt } from "./adapter.ts";
 import { WORKSPACE_MARK, workspacePath } from "./command.ts";

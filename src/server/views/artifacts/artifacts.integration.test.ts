@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { ulid } from "ulid";
 
-import * as schema from "@/server/schema.ts";
+import * as schema from "@/server/app/schema.ts";
 
 import type { AnyToolSpec, ToolContext } from "@/server/capabilities/tools/registry.ts";
 import { wireToolName } from "@/shared/tools.ts";
-import { openTestDatabase, type TestDatabase } from "@/server/testing/database.ts";
-import { ARTIFACT_ORIGIN, setup } from "@/server/testing/workspace.ts";
+import { openTestDatabase, type TestDatabase } from "@/server/app/testing/database.ts";
+import { ARTIFACT_ORIGIN, setup } from "@/server/app/testing/workspace.ts";
 import {
   ARTIFACT_TOOLS,
   type Artifact,

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
 import { replyFrom } from "@/server/capabilities/models/service.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { queries } from "@/server/testing/tracing.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { queries } from "@/server/app/testing/tracing.ts";
 import { canUse } from "@/server/policy/rules/index.ts";
 import { toolsShown } from "./registry.ts";
 

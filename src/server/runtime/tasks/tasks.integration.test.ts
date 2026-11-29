@@ -1,8 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
 import type { ThreadFollowItem } from "@/server/views/thread.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import type { TaskList } from "@/shared/tasks.ts";

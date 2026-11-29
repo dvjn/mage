@@ -4,10 +4,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { ModelError } from "@/server/capabilities/models/gateway.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 import { threadDetailSchema } from "@/shared/threads/detail.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { namedOtherwise } from "@/server/testing/named-tools.ts";
-import { expireLeases } from "@/server/testing/database.ts";
-import { eventually } from "@/server/testing/contract.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { namedOtherwise } from "@/server/app/testing/named-tools.ts";
+import { expireLeases } from "@/server/app/testing/database.ts";
+import { eventually } from "@/server/app/testing/contract.ts";
 
 import { LeaseLost } from "./worker.ts";
 

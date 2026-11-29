@@ -36,10 +36,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("counting queries", () => {
       });
     });
     expect(grouped(statements)).toEqual([
-      "<anonymous> (testing/tracing.integration.test.ts) × 1",
-      "again (testing/tracing.integration.test.ts) × 2",
-      expect.stringMatching(/^begin .*\(testing\/tracing\.integration\.test\.ts\) × 1$/),
-      expect.stringMatching(/^commit .*\(testing\/tracing\.integration\.test\.ts\) × 1$/),
+      "<anonymous> (app/testing/tracing.integration.test.ts) × 1",
+      "again (app/testing/tracing.integration.test.ts) × 2",
+      expect.stringMatching(/^begin .*\(app\/testing\/tracing\.integration\.test\.ts\) × 1$/),
+      expect.stringMatching(/^commit .*\(app\/testing\/tracing\.integration\.test\.ts\) × 1$/),
     ]);
   });
 

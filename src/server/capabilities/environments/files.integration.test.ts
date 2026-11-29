@@ -1,7 +1,7 @@
 import { ulid } from "ulid";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 
-import { inDefaultFolder, testHost, testSshAdapter } from "@/server/testing/ssh.ts";
+import { inDefaultFolder, testHost, testSshAdapter } from "@/server/app/testing/ssh.ts";
 
 import type { WorkspaceAt } from "./adapter.ts";
 import {

@@ -3,7 +3,7 @@ import { pgTable, text } from "drizzle-orm/pg-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createLogger } from "@/server/platform/kernel/logger.ts";
-import { expireLeases, openTestDatabase } from "@/server/testing/database.ts";
+import { expireLeases, openTestDatabase } from "@/server/app/testing/database.ts";
 
 import { leaseColumns, leasesOn } from "./lease.ts";
 import { createSync } from "./sync.ts";

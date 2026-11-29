@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import * as schema from "@/server/schema.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import * as schema from "@/server/app/schema.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import { EDITORS, TOOL_OFF } from "@/shared/tools.ts";
 
 describe("tool settings", () => {

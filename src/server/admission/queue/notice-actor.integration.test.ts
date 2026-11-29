@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import { eventSummary } from "@/server/journal/log/index.ts";
 import type { NoticeActor, NoticeKind } from "@/shared/threads/events.ts";
 import { transcriptOf } from "@/shared/transcript.ts";

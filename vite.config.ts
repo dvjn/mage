@@ -7,8 +7,8 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vite-plus";
 
-import exceptions from "./src/server/subsystems.exceptions.json" with { type: "json" };
-import { type Subsystem, subsystems } from "./src/server/subsystems.ts";
+import exceptions from "./src/server/app/subsystems.exceptions.json" with { type: "json" };
+import { type Subsystem, subsystems } from "./src/server/app/subsystems.ts";
 
 const here = import.meta.dirname;
 
@@ -34,12 +34,12 @@ const webCode = { regex: "^@/web/", message: "Only the web client imports web co
 // The client reaches the server only through the API, typed by its routes. Every rule on web code
 // repeats this, since an override's rule replaces an earlier one's.
 const serverApiType = {
-  name: "@/server/app.ts",
+  name: "@/server/app/app.ts",
   allowTypeImports: true,
   message: "The web client takes only the Api type from the server.",
 };
 const serverCode = {
-  regex: "^@/server/[^/]+/|^@/server/(main|schema)\\.ts$",
+  group: ["@/server/**", "!@/server/app/app.ts"],
   message: "The web client imports only web code and shared/.",
 };
 // One shared component per job: a feature uses it, and only it may use the parts it is made of.
@@ -211,7 +211,7 @@ function rankPattern(subsystem: Subsystem, folder: string, allowed: string[], ta
   ];
   return {
     group: [...barred, ...through.map((glob) => `!${glob}`)],
-    message: `The ${subsystem.name} subsystem imports only its own and lower ranks (src/server/subsystems.ts).`,
+    message: `The ${subsystem.name} subsystem imports only its own and lower ranks (src/server/app/subsystems.ts).`,
   };
 }
 // The folder whose own boundaries hold for the file: the longest one named that holds it.
@@ -290,7 +290,7 @@ export default defineConfig({
         outDir: path.join(here, "dist/server"),
         emptyOutDir: true,
         sourcemap: true,
-        rolldownOptions: { input: path.join(here, "src/server/main.ts") },
+        rolldownOptions: { input: path.join(here, "src/server/app/main.ts") },
       },
     },
   },
@@ -331,7 +331,7 @@ export default defineConfig({
       },
     },
     devServer({
-      entry: path.join(here, "src/server/main.ts"),
+      entry: path.join(here, "src/server/app/main.ts"),
       // Hono answers /api and artifact pages; everything else falls through to Vite.
       exclude: [/^(?!\/(api|_a)(\/|$|\?))/, ...defaultOptions.exclude],
       injectClientScript: false,
@@ -442,18 +442,12 @@ export default defineConfig({
         // A feature reaches another through its service: only the entry point wires stores, and
         // only the app mounts routes.
         files: ["src/server/**"],
-        excludeFiles: [
-          "src/server/main.ts",
-          "src/server/compose.ts",
-          "src/server/app.ts",
-          "src/server/testing/**",
-          "**/*.test.ts",
-        ],
+        excludeFiles: ["src/server/app/**", "**/*.test.ts"],
         rules: { "no-restricted-imports": ["error", { patterns: serverPatterns }] },
       },
       {
         // Systems are made in the order they depend on one another: nothing reads one made later.
-        files: ["src/server/compose.ts"],
+        files: ["src/server/app/compose.ts"],
         rules: { "no-use-before-define": ["error", { variables: true, functions: false }] },
       },
       // Each folder's own boundaries and its subsystem's rank, for every file below the app.
@@ -481,9 +475,9 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["src/**/*.integration.test.ts", "mock/**/*.integration.test.ts"],
-          globalSetup: [path.join(here, "src/server/testing/global-setup.ts")],
+          globalSetup: [path.join(here, "src/server/app/testing/global-setup.ts")],
           // Query counting hooks the Postgres driver before anything loads it.
-          setupFiles: [path.join(here, "src/server/testing/tracing.ts")],
+          setupFiles: [path.join(here, "src/server/app/testing/tracing.ts")],
         },
       },
     ],

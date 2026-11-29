@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { createLogger } from "@/server/platform/kernel/logger.ts";
 import { createSync } from "@/server/platform/sync/sync.ts";
-import { openTestDatabase } from "@/server/testing/database.ts";
+import { openTestDatabase } from "@/server/app/testing/database.ts";
 import type { ThreadHint } from "@/server/platform/sync/signals.ts";
 import type { LiveChunk } from "@/shared/threads/events.ts";
 

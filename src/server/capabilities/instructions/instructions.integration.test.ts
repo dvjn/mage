@@ -3,8 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { skillsGuidance } from "@/server/capabilities/skills/service.ts";
 import { instructionsFor } from "@/server/capabilities/agent/context.ts";
 import type { Instructions, SpaceInstructions } from "@/shared/instructions.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 async function json<T>(res: Response, status = 200) {
   expect(res.status, await res.clone().text()).toBe(status);

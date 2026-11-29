@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { transcriptOf } from "@/shared/transcript.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 import { eventSummary } from "@/server/journal/log/log.ts";
 import { cleanTitle } from "./titles.ts";

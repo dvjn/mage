@@ -4,7 +4,7 @@
 import { describe, it } from "vite-plus/test";
 
 import type { AfterCommit } from "@/server/platform/sync/sync.ts";
-import { eventually, expect, world } from "@/server/testing/contract.ts";
+import { eventually, expect, world } from "@/server/app/testing/contract.ts";
 
 describe("a running call moved to the background", () => {
   it("keeps a piece printed while the move's commit is held back, under the call's id", async () => {

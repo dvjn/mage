@@ -5,10 +5,10 @@ import type { ThreadPeople } from "@/shared/guests.ts";
 
 import { ulid } from "ulid";
 
-import * as schema from "@/server/schema.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { openFeed, openStream } from "@/server/testing/sse.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import * as schema from "@/server/app/schema.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { openFeed, openStream } from "@/server/app/testing/sse.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 type Workspace = ReturnType<typeof setup>;
 type Person = { userId: string; orgId: string; cookie: string };

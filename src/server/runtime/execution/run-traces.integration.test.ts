@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { createRunTraces, tracer } from "@/server/platform/kernel/tracing.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { finishedSpans } from "@/server/testing/tracing.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { finishedSpans } from "@/server/app/testing/tracing.ts";
 
 // Spans as an exporter would get them, from the provider the tests share.
 const exporter = { getFinishedSpans: finishedSpans };

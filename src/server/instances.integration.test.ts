@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { createCredentialStore } from "@/server/capabilities/models/credential-store.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { probe } from "@/server/testing/contract.ts";
-import { expireLeases } from "@/server/testing/database.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { probe } from "@/server/app/testing/contract.ts";
+import { expireLeases } from "@/server/app/testing/database.ts";
 import {
   type AgentInstance,
   type Instance,
@@ -19,9 +19,9 @@ import {
   restore,
   stall,
   thaw,
-} from "@/server/testing/instances.ts";
-import { openFeed, openStream } from "@/server/testing/sse.ts";
-import { MCP_ORIGIN, setup } from "@/server/testing/workspace.ts";
+} from "@/server/app/testing/instances.ts";
+import { openFeed, openStream } from "@/server/app/testing/sse.ts";
+import { MCP_ORIGIN, setup } from "@/server/app/testing/workspace.ts";
 import { LIVE_LIMIT, RUNNING_LIMIT } from "@/server/runtime/subagents/subagents.ts";
 import { BACKGROUND_LIMIT } from "@/shared/jobs.ts";
 import { LARGE_RESULT_CHARS, type LiveChunk } from "@/shared/threads/events.ts";

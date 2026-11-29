@@ -8,10 +8,10 @@ import { sql } from "drizzle-orm";
 import * as z from "zod";
 
 import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { uploaded } from "@/server/testing/files.ts";
-import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/testing/busy-thread.ts";
-import { finishedSpans, grouped, queries, type Statement } from "@/server/testing/tracing.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { uploaded } from "@/server/app/testing/files.ts";
+import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/app/testing/busy-thread.ts";
+import { finishedSpans, grouped, queries, type Statement } from "@/server/app/testing/tracing.ts";
 import { createMemoryStore } from "@/server/capabilities/memory/store.ts";
 import type { ToolSpec } from "@/server/capabilities/tools/registry.ts";
 import { SAVE_MEMORY, SEARCH_MEMORY } from "@/shared/memory.ts";

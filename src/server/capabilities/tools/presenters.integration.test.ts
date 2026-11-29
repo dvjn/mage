@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as z from "zod";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import type { ActivityItem } from "@/shared/jobs.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
 

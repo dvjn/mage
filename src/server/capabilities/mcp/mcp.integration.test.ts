@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { modelToolNames } from "@/server/capabilities/tools/registry.ts";
 import { createCipher } from "@/server/platform/kernel/cipher.ts";
-import * as schema from "@/server/schema.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { namedOtherwise } from "@/server/testing/named-tools.ts";
+import * as schema from "@/server/app/schema.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { namedOtherwise } from "@/server/app/testing/named-tools.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";
 import type { ToolRow } from "@/shared/transcript.ts";
-import type { Call } from "@/server/testing/scripted-model.ts";
-import { expireLeases } from "@/server/testing/database.ts";
-import { MCP_ORIGIN, setup } from "@/server/testing/workspace.ts";
+import type { Call } from "@/server/app/testing/scripted-model.ts";
+import { expireLeases } from "@/server/app/testing/database.ts";
+import { MCP_ORIGIN, setup } from "@/server/app/testing/workspace.ts";
 import {
   MCP_INSTRUCTIONS_MAX,
   mcpHeadersInputSchema,

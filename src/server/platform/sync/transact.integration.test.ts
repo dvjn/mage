@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createLogger } from "@/server/platform/kernel/logger.ts";
-import { openTestDatabase } from "@/server/testing/database.ts";
+import { openTestDatabase } from "@/server/app/testing/database.ts";
 
 import { createThreadLog } from "@/server/journal/log/index.ts";
 

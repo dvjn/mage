@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { APICallError } from "ai";
 
 import { modelErrorOf } from "@/server/capabilities/models/hosts/ai-sdk-stream.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import { threadDetailSchema } from "@/shared/threads/detail.ts";
 
 import type { ThreadFollowItem } from "@/server/views/thread.ts";
