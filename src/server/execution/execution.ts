@@ -87,6 +87,9 @@ export interface ExecutionOptions extends Omit<
   calls: Pick<Calls, "request" | "next" | "run" | "closeFor" | "onSettled" | "waits">;
   threads: Pick<ThreadStore, "find" | "eventAt" | "children">;
   spaceStore: Pick<SpaceStore, "find">;
+  // Whether the agent may run in the space; where it may not, runs under way stop when access
+  // changes.
+  runsIn?: (space: Space) => Promise<boolean>;
   log: ThreadLog;
   signals: Signals;
   afterCommit: AfterCommit;

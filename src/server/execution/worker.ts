@@ -49,6 +49,7 @@ import {
   type ModelToolCall,
   type ModelUsage,
 } from "@/server/models/gateway.ts";
+import type { AgentScope, ThreadAccess } from "@/server/access/access.ts";
 import type { Models, OpenModel } from "@/server/models/service.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
 import type { Append, ThreadLog } from "@/server/threads/log.ts";
@@ -271,8 +272,9 @@ export interface RunWorkerOptions {
   logger: Logger;
   // What ties each run's span to the work that woke its thread; runs are not traced without it.
   traces?: RunTraces;
-  // Whether the agent may run in the space; a run claimed where it may not is stopped unstarted.
-  runsIn?: (space: Space) => Promise<boolean>;
+  // What a run stands on in its thread: the space, its org and settings, and whether it is
+  // archived, read once each step.
+  access: Pick<ThreadAccess, "agentScope">;
   now?: () => Date;
   // How long reply pieces gather before they are stored and announced together.
   flushMs?: number;
@@ -485,7 +487,7 @@ export function createRunWorker(options: RunWorkerOptions) {
   const { models, tools, logger } = options;
   const now = options.now ?? (() => new Date());
   const guidance = options.guidance ?? (() => NO_GUIDANCE);
-  const runsIn = options.runsIn ?? (async () => Promise.resolve(true));
+  const { access } = options;
   const before = options.before ?? (() => []);
   const reopens = options.reopens ?? (async () => []);
   const { views } = options;
@@ -907,15 +909,20 @@ export function createRunWorker(options: RunWorkerOptions) {
   }
 
   // The model the thread replies with now, opened.
-  async function replying(execution: Running, space: Space, thread: Thread): Promise<Replying> {
+  async function replying(
+    execution: Running,
+    scope: AgentScope,
+    thread: Thread,
+  ): Promise<Replying> {
     // A model turned off, or gone with its provider, gives way to the space's default, then the
     // org's, each with its own effort; opening the one named fails the run saying why when none
     // can reply. A run asked to reply with a model of its own does so in place of the thread's.
     const own = { model: thread.model, effort: thread.effort };
     const { askedModel, askedEffort } = execution.run;
     const opened = await models.pickReply(
-      space,
+      scope.space,
       askedModel ? { model: askedModel, effort: askedEffort } : own,
+      scope.settings,
     );
     if (!opened) throw new RunFailure({ error: "", kind: "no_model" });
     const { picked } = opened;
@@ -1209,13 +1216,15 @@ export function createRunWorker(options: RunWorkerOptions) {
   ): Promise<boolean> {
     const { run, controller } = execution;
     const thread = await threads.find(run.threadId);
-    const space = thread && (await spaceStore.find(thread.spaceId));
-    if (!thread || !space) throw new LeaseLost(run.id);
-    if (!(await runsIn(space))) {
+    const scope = thread && (await access.agentScope(thread));
+    if (!thread || !scope) throw new LeaseLost(run.id);
+    const { space } = scope;
+    // A run claimed where the agent may not run, in a space in trash or archived, stops unstarted.
+    if (space.trashedAt || scope.archived) {
       controller.abort({ kind: "cancel" } satisfies Abort);
       throw controller.signal.reason;
     }
-    let model = await replying(execution, space, thread);
+    let model = await replying(execution, scope, thread);
     const asked = await compactionAsked(run);
     if (asked) {
       await compactFor(execution, space, thread, model, asked);
@@ -1248,10 +1257,11 @@ export function createRunWorker(options: RunWorkerOptions) {
       const ran = await settle(execution, ctx, nextRequest);
       if (call > 0 && admitted.length === 0 && !answer) break;
       answer = false;
-      // A tool that changed the thread's model or effort changes what replies from here.
-      const current = (await threads.find(thread.id)) ?? thread;
+      // A tool that changed the thread's model or effort changes what replies from here, so the
+      // thread is read again once any have run; before then it is as this step read it.
+      const current = call === 0 && !ran ? thread : ((await threads.find(thread.id)) ?? thread);
       if (current.model !== model.own.model || current.effort !== model.own.effort) {
-        model = await replying(execution, space, current);
+        model = await replying(execution, scope, current);
       }
       if (!fresh || ran) ctx = await contextNow(current);
       const { names } = ctx;
@@ -1563,9 +1573,14 @@ export function createRunWorker(options: RunWorkerOptions) {
     // cache holds of the thread.
     async requestAt(threadId: string, branchId: string, rowId?: string) {
       const thread = await threads.find(threadId);
-      const space = thread && (await spaceStore.find(thread.spaceId));
-      if (!thread || !space) throw new RunFailure({ error: "", kind: "gone" });
-      const opened = await models.pickReply(space, { model: thread.model, effort: thread.effort });
+      const scope = thread && (await access.agentScope(thread));
+      if (!thread || !scope) throw new RunFailure({ error: "", kind: "gone" });
+      const { space } = scope;
+      const opened = await models.pickReply(
+        space,
+        { model: thread.model, effort: thread.effort },
+        scope.settings,
+      );
       if (!opened) throw new RunFailure({ error: "", kind: "no_model" });
       const { picked } = opened;
       const ref = picked.used?.ref ?? picked.chosen.ref;

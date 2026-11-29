@@ -91,6 +91,20 @@ export interface ThreadScope {
 // The name callers knew a scope by.
 export type Reader = ThreadScope;
 
+// What the agent's run in a thread stands on, read once: the thread, its space, the space's org
+// and the org's settings, and whether the space is archived. The run acts for the thread, not for
+// a person, so there is no principal and nothing about anyone's role. Built only here, like a
+// thread scope.
+export interface AgentScope {
+  readonly [scoped]: true;
+  thread: Thread;
+  space: Space;
+  // Read only for a personal space, whose standing turns on it; null for a shared one.
+  org: Org | null;
+  settings: OrgSettings;
+  archived: boolean;
+}
+
 // Whether two threads are read alike: those of one tree in one space, a subagent's as its starter's.
 export function readAlike(one: Thread, other: Thread) {
   return (
@@ -297,11 +311,25 @@ export function createAccess(options: AccessOptions) {
     return allowed;
   }
 
+  // What the agent's run in the thread stands on; null once its space is gone.
+  async function agentScope(thread: Thread): Promise<AgentScope | null> {
+    const space = await spaceStore.find(thread.spaceId);
+    if (!space) return null;
+    // Only a personal space's standing turns on its org, as the spaces' own rule reads it.
+    const org = space.kind === "personal" ? await directory.org(space.orgId) : null;
+    const orgSettings = await settings.get(space.orgId);
+    const archived = await archivedFrom(space, org, orgSettings, async () =>
+      space.createdBy ? !!(await directory.roleIn(space.orgId, space.createdBy)) : false,
+    );
+    return { thread, space, org, settings: orgSettings, archived } as AgentScope;
+  }
+
   return {
     reader,
     scopes,
     require,
     allowedAmong,
+    agentScope,
 
     // The reader before the thread, when they may come to it at all.
     async of(who: Who, thread: Thread): Promise<ThreadScope | null> {

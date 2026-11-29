@@ -543,6 +543,7 @@ export function compose(deps: ComposeDeps) {
     logger,
     traces: deps.traces,
     runsIn: async (space) => spaces.runsIn(space),
+    access,
     hooks,
     ...(files.enabled && { files }),
     ...(options.worker && { overrides: options.worker }),

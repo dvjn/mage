@@ -655,13 +655,15 @@ export function createModels(options: ModelsOptions) {
     },
 
     // The model a thread with `own` replies with, as `replyModel` picks it, and a way to open it:
-    // from one read of the org's connections and their lists for both.
+    // from one read of the org's connections and their lists for both. The org's settings are
+    // read unless given.
     async pickReply(
       space: Pick<Space, "orgId" | "defaultModel" | "defaultEffort">,
       own: ModelPair,
+      given?: Pick<OrgSettings, "defaultModel" | "defaultEffort">,
     ): Promise<{ picked: ReplyModel; open(): Promise<OpenModel> } | null> {
       const models = await modelsOf(space.orgId);
-      const picked = replyFrom(space, own, await settings.get(space.orgId), models);
+      const picked = replyFrom(space, own, given ?? (await settings.get(space.orgId)), models);
       if (!picked) return null;
       const ref = picked.used?.ref ?? picked.chosen.ref;
       return { picked, open: () => openFrom(space.orgId, ref, models.connections, models.list) };

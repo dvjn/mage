@@ -368,3 +368,47 @@ describe("those allowed among people", () => {
     expect((await among(t, owner, await stored(), people)).read).toEqual([]);
   });
 });
+
+describe("what the agent's run stands on", () => {
+  it("is the thread's space, org and settings, archived as the space's standing says, and nothing once the space is gone", async () => {
+    const t = await arranged();
+    const team = await t.api("POST", "/orgs", t.ada.cookie, { name: "Analytical Engines" });
+    const { orgId } = (await team.json()) as { orgId: string };
+    const owner = { ...t.ada, orgId, role: "owner" as const };
+    const as = (method: string, path: string, body?: object) =>
+      t.api(method, path, owner.cookie, body, orgId);
+    const allow = async (memberSpaces: boolean) =>
+      expect((await as("PATCH", "/org/settings", { memberSpaces })).status).toBe(200);
+    await allow(true);
+    const mine = (await (await as("POST", "/spaces/mine")).json()) as { id: string };
+    const made = (await (await as("POST", `/spaces/${mine.id}/threads`, {})).json()) as {
+      id: string;
+    };
+    const thread = (await t.threadStore.find(made.id))!;
+    const scope = async () => (await t.access.agentScope(thread))!;
+    // Where the agent may run, as the spaces' own rule has it.
+    const runs = async () => {
+      const read = await scope();
+      const ruled = await t.spaces.runsIn((await t.spaceStore.find(mine.id))!);
+      expect(!read.space.trashedAt && !read.archived).toBe(ruled);
+      return ruled;
+    };
+
+    expect(await scope()).toMatchObject({
+      thread: { id: thread.id },
+      space: { id: mine.id, orgId },
+      org: { id: orgId },
+      settings: { memberSpaces: true },
+      archived: false,
+    });
+    expect(await runs()).toBe(true);
+    await allow(false);
+    expect((await scope()).archived).toBe(true);
+    expect(await runs()).toBe(false);
+    await allow(true);
+    await t.spaceStore.trash(mine.id, owner.userId, new Date());
+    expect(await runs()).toBe(false);
+    await t.spaceStore.delete(mine.id);
+    expect(await t.access.agentScope(thread)).toBeNull();
+  });
+});
