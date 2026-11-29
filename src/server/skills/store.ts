@@ -5,11 +5,16 @@ import { ulid } from "ulid";
 import type { Cipher } from "@/server/kernel/cipher.ts";
 import type { Db } from "@/server/db/db.ts";
 import { user } from "@/server/orgs/schema.ts";
-import { type SettingScope, scopedOn } from "@/server/spaces/scope.ts";
+import {
+  type SettingScope,
+  type SpaceScope,
+  scopedOn,
+  splitScoped,
+} from "@/server/spaces/scope.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { thread } from "@/server/threads/schema.ts";
 
-import type { Scope, Skill, SkillSource, SkillStore } from "./service.ts";
+import type { Scope, Skill, SkillSource, SkillStore, WithinSpace } from "./service.ts";
 import {
   builtinSkillSetting,
   learnedSkill,
@@ -116,18 +121,45 @@ function scoped(table: typeof skill | typeof skillSource, scope: Scope) {
     : and(eq(table.organizationId, scope.orgId), isNull(table.spaceId));
 }
 
+// Rows read within a space, the org's apart from the space's, with the space's switch on each of
+// the org's it set.
+function withinOf<
+  Row extends { id: string; spaceId: string | null; spaceSwitch: boolean | null },
+  T,
+>(rows: readonly Row[], of: (row: Omit<Row, "spaceSwitch">) => T): WithinSpace<T> {
+  const { org, space } = splitScoped(rows);
+  const switches = new Map<string, boolean>();
+  for (const row of org) {
+    if (row.spaceSwitch !== null) switches.set(row.id, row.spaceSwitch);
+  }
+  const strip = (row: Row) => {
+    const { spaceSwitch: _spaceSwitch, ...rest } = row;
+    return of(rest);
+  };
+  return { org: org.map(strip), space: space.map(strip), switches };
+}
+
 // What a sealed token is bound to: its source.
 function tokenContext(sourceId: string) {
   return `skill-source:${sourceId}`;
 }
 
 const builtins = scopedOn(builtinSkillSetting);
+const sourcesScoped = scopedOn(skillSource);
+const skillsScoped = scopedOn(skill);
+
+function switchMapOf(rows: readonly { key: string; enabled: boolean }[]) {
+  return new Map(rows.map((row) => [row.key, row.enabled]));
+}
 
 export function createSkillStore(db: Db, cipher: Cipher): SkillStore {
   // The learned skills in use that match, in the shape of the others.
-  function learnedWhere(where: SQL | undefined) {
+  function learnedWhere<Extra extends Record<string, SQL.Aliased> = {}>(
+    where: SQL | undefined,
+    extra = {} as Extra,
+  ) {
     return db
-      .select(learnedColumns)
+      .select({ ...learnedColumns, ...extra })
       .from(learnedSkill)
       .innerJoin(space, eq(space.id, learnedSkill.spaceId))
       .leftJoin(
@@ -149,7 +181,7 @@ export function createSkillStore(db: Db, cipher: Cipher): SkillStore {
 
   async function builtinSwitches(scope: SettingScope) {
     const rows = await db.select().from(builtinSkillSetting).where(builtins.at(scope));
-    return new Map(rows.map((row) => [row.key, row.enabled]));
+    return switchMapOf(rows);
   }
 
   async function setBuiltin(scope: SettingScope, key: string, enabled: boolean) {
@@ -189,6 +221,22 @@ export function createSkillStore(db: Db, cipher: Cipher): SkillStore {
           .where(scoped(skillSource, scope))
           .orderBy(asc(skillSource.id))
       ).map(sourceOf);
+    },
+
+    async sourcesAt(scope: SpaceScope) {
+      const rows = await db
+        .select({ ...sourceColumns, spaceSwitch: spaceSkillSourceSetting.enabled })
+        .from(skillSource)
+        .leftJoin(
+          spaceSkillSourceSetting,
+          and(
+            eq(spaceSkillSourceSetting.sourceId, skillSource.id),
+            eq(spaceSkillSourceSetting.spaceId, scope.spaceId),
+          ),
+        )
+        .where(sourcesScoped.within(scope))
+        .orderBy(asc(skillSource.id));
+      return withinOf(rows, sourceOf);
     },
 
     async updateSource(id, changes) {
@@ -237,6 +285,30 @@ export function createSkillStore(db: Db, cipher: Cipher): SkillStore {
     async inScope(scope) {
       const learned = scope.spaceId ? eq(learnedSkill.spaceId, scope.spaceId) : false;
       return (await skillsWhere(scoped(skill, scope), learned)).sort(byName);
+    },
+
+    async skillsAt(scope: SpaceScope) {
+      const own = db
+        .select({
+          ...skillColumns,
+          spaceSwitch: sql<boolean | null>`${spaceSkillSetting.enabled}`.as("space_switch"),
+        })
+        .from(skill)
+        .leftJoin(
+          spaceSkillSetting,
+          and(
+            eq(spaceSkillSetting.skillId, skill.id),
+            eq(spaceSkillSetting.spaceId, scope.spaceId),
+          ),
+        )
+        .where(skillsScoped.within(scope));
+      const learned = learnedWhere(
+        and(eq(learnedSkill.spaceId, scope.spaceId), eq(space.organizationId, scope.orgId)),
+        { spaceSwitch: sql<boolean | null>`null::boolean`.as("space_switch") },
+      );
+      const rows = (await unionAll(own, learned)) as (SkillRow & { spaceSwitch: boolean | null })[];
+      const found = withinOf(rows, skillOf);
+      return { ...found, org: found.org.sort(byName), space: found.space.sort(byName) };
     },
 
     async learnedOfCall(threadId, callId) {
@@ -298,14 +370,6 @@ export function createSkillStore(db: Db, cipher: Cipher): SkillStore {
       await db.delete(skill).where(eq(skill.id, id));
     },
 
-    async spaceSourceSettings(spaceId) {
-      const rows = await db
-        .select({ id: spaceSkillSourceSetting.sourceId, enabled: spaceSkillSourceSetting.enabled })
-        .from(spaceSkillSourceSetting)
-        .where(eq(spaceSkillSourceSetting.spaceId, spaceId));
-      return new Map(rows.map((row) => [row.id, row.enabled]));
-    },
-
     async setSpaceSource(spaceId, sourceId, enabled) {
       await db
         .insert(spaceSkillSourceSetting)
@@ -316,17 +380,13 @@ export function createSkillStore(db: Db, cipher: Cipher): SkillStore {
         });
     },
 
-    async spaceSkillSettings(spaceId) {
-      const rows = await db
-        .select({ id: spaceSkillSetting.skillId, enabled: spaceSkillSetting.enabled })
-        .from(spaceSkillSetting)
-        .where(eq(spaceSkillSetting.spaceId, spaceId));
-      return new Map(rows.map((row) => [row.id, row.enabled]));
-    },
-
     orgBuiltinSwitches: async (orgId) => builtinSwitches({ orgId }),
     setOrgBuiltin: async (orgId, key, enabled) => setBuiltin({ orgId }, key, enabled),
-    spaceBuiltinSwitches: async (spaceId) => builtinSwitches({ spaceId }),
+    async builtinSwitchesAt(scope: SpaceScope) {
+      const rows = await db.select().from(builtinSkillSetting).where(builtins.within(scope));
+      const { org, space } = splitScoped(rows);
+      return { org: switchMapOf(org), space: switchMapOf(space) };
+    },
     setSpaceBuiltin: async (spaceId, key, enabled) => setBuiltin({ spaceId }, key, enabled),
 
     async setSpaceSkill(spaceId, skillId, enabled) {

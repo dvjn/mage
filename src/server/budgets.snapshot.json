@@ -1,8 +1,8 @@
 {
   "background script": {
     "counts": {
-      "1": 367,
-      "2": 383
+      "1": 352,
+      "2": 368
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 3",
@@ -12,7 +12,7 @@
       "begin write (threads/log.ts) < held (calls/calls.ts) × 4",
       "begin write (threads/log.ts) < write (calls/jobs.ts) × 7",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 15",
-      "builtinSwitches (skills/store.ts) × 6",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 3",
       "byKey (queue/store.ts) < <anonymous> (queue/queue.ts) × 1",
       "commit write (threads/log.ts) < end (calls/jobs.ts) × 1",
       "commit write (threads/log.ts) < held (calls/calls.ts) × 4",
@@ -83,10 +83,8 @@
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 4",
       "runningJobs (calls/store.ts) < room (calls/jobs.ts) × 1",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 2",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 6",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 6",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 3",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 3",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 3",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 3",
       "spoke (queue/store.ts) < <anonymous> (queue/queue.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 4",
       "takePause (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
@@ -254,13 +252,13 @@
   },
   "decision beside waiting calls": {
     "counts": {
-      "2": 62,
-      "6": 62
+      "2": 57,
+      "6": 57
     },
     "statements at 6": [
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 1",
       "begin write (threads/log.ts) < decide (calls/calls.ts) × 1",
-      "builtinSwitches (skills/store.ts) × 2",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "commit write (threads/log.ts) < decide (calls/calls.ts) × 1",
       "eventsWhere (threads/store.ts) < callRecords (calls/views.ts) × 2",
       "find (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
@@ -290,10 +288,8 @@
       "resume (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 3",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 2",
       "toolsetsAt (tools/setting-store.ts) < usedIn (tools/registry.ts) × 1",
       "vouches (calls/store.ts) × 1",
@@ -302,12 +298,12 @@
     ]
   },
   "first run": {
-    "count": 80,
+    "count": 75,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 4",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 5",
-      "builtinSwitches (skills/store.ts) × 2",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "commit write (threads/log.ts) < write (execution/worker.ts) × 5",
       "end (execution/store.ts) < end (execution/worker.ts) × 1",
       "eventsWhere (threads/store.ts) × 3",
@@ -341,10 +337,8 @@
       "readyIn (environments/workspaces.ts) × 1",
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "toolsetsAt (tools/setting-store.ts) < usedIn (tools/registry.ts) × 1",
@@ -511,11 +505,11 @@
   },
   "memory notice": {
     "counts": {
-      "2": 18,
-      "10": 18
+      "2": 13,
+      "10": 13
     },
     "statements at 10": [
-      "builtinSwitches (skills/store.ts) × 2",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "find (spaces/store.ts) < opening (memory/memory.ts) × 1",
       "get (orgs/setting-store.ts) × 1",
       "inOrg (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
@@ -524,10 +518,8 @@
       "inSpaceSettings (mcp/store.ts) < serversOf (mcp/service.ts) × 1",
       "opening (memory/memory.ts) < counted (budgets.integration.test.ts) × 1",
       "readyIn (environments/workspaces.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "toolsetsAt (tools/setting-store.ts) < usedIn (tools/registry.ts) × 1"
     ]
@@ -617,14 +609,14 @@
   },
   "script pause": {
     "counts": {
-      "1": 189,
-      "2": 205
+      "1": 179,
+      "2": 195
     },
     "statements at 2": [
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 9",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 9",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 7",
-      "builtinSwitches (skills/store.ts) × 4",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
       "commit write (threads/log.ts) < held (calls/calls.ts) × 9",
       "commit write (threads/log.ts) < write (execution/worker.ts) × 7",
       "eventsWhere (threads/store.ts) × 3",
@@ -669,10 +661,8 @@
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 4",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 4",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 4",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "takePause (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 5",
@@ -684,13 +674,13 @@
     ]
   },
   "script resume": {
-    "count": 160,
+    "count": 150,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 5",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 5",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 5",
-      "builtinSwitches (skills/store.ts) × 4",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
       "commit write (threads/log.ts) < held (calls/calls.ts) × 5",
       "commit write (threads/log.ts) < write (execution/worker.ts) × 5",
       "end (execution/store.ts) < end (execution/worker.ts) × 1",
@@ -738,10 +728,8 @@
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 3",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 4",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 4",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "takePause (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 3",
@@ -753,15 +741,15 @@
   },
   "script run": {
     "counts": {
-      "1": 216,
-      "2": 232
+      "1": 206,
+      "2": 222
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
       "append (threads/store.ts) < <anonymous> (threads/log.ts) × 12",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 8",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 11",
-      "builtinSwitches (skills/store.ts) × 4",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
       "commit write (threads/log.ts) < held (calls/calls.ts) × 8",
       "commit write (threads/log.ts) < write (execution/worker.ts) × 11",
       "end (execution/store.ts) < end (execution/worker.ts) × 1",
@@ -811,10 +799,8 @@
       "remove (threads/delta-store.ts) < close (execution/worker.ts) × 2",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 3",
       "setModel (execution/store.ts) < replying (execution/worker.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 4",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 4",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "takePause (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 4",
@@ -826,12 +812,12 @@
   },
   "script thread page": {
     "counts": {
-      "1": 40,
-      "10": 40
+      "1": 35,
+      "10": 35
     },
     "statements at 10": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
-      "builtinSwitches (skills/store.ts) × 2",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "eventsWhere (threads/store.ts) × 1",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < detail (views/thread.ts) × 1",
@@ -855,10 +841,8 @@
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "seen (views/read-store.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "toolsetsAt (tools/setting-store.ts) < usedIn (tools/registry.ts) × 1",
@@ -950,10 +934,10 @@
     ]
   },
   "thread detail": {
-    "count": 34,
+    "count": 29,
     "statements": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
-      "builtinSwitches (skills/store.ts) × 2",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "eventsWhere (threads/store.ts) × 1",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < detail (views/thread.ts) × 1",
@@ -973,10 +957,8 @@
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "seen (views/read-store.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "toolsetsAt (tools/setting-store.ts) < usedIn (tools/registry.ts) × 1",
@@ -1011,12 +993,12 @@
   },
   "thread page with nested jobs": {
     "counts": {
-      "1": 41,
-      "4": 41
+      "1": 36,
+      "4": 36
     },
     "statements at 4": [
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 1",
-      "builtinSwitches (skills/store.ts) × 2",
+      "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "eventsWhere (threads/store.ts) × 1",
       "find (spaces/store.ts) < scopes (access/access.ts) × 1",
       "find (threads/store.ts) < detail (views/thread.ts) × 1",
@@ -1041,10 +1023,8 @@
       "roleIn (orgs/auth.ts) < <anonymous> (app.ts) × 1",
       "roleRows (spaces/store.ts) < scopes (access/access.ts) × 1",
       "seen (views/read-store.ts) × 1",
-      "skillsWhere (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "sources (skills/store.ts) < spaceSkills (skills/service.ts) × 2",
-      "spaceSkillSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
-      "spaceSourceSettings (skills/store.ts) < spaceSkills (skills/service.ts) × 1",
+      "skillsAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
+      "sourcesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "sync (models/choice-store.ts) < withChoices (models/service.ts) × 2",
       "toolsAt (tools/setting-store.ts) < rulesIn (tools/registry.ts) × 1",
       "toolsetsAt (tools/setting-store.ts) < usedIn (tools/registry.ts) × 1",

@@ -96,12 +96,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("loading a scope's capabilities"
     expect(asked.filter((at) => at.includes("orgs/setting-store.ts"))).toEqual([]);
     expect(asked.filter((at) => at.includes("models/connection-store.ts"))).toHaveLength(1);
     expect(asked.filter((at) => at.startsWith("groupIdsOf "))).toHaveLength(1);
-    // In no fixed order, as the three kinds are read at once; the skills' reads twice, for the org
-    // and the space, with different values.
+    // In no fixed order, as the three kinds are read at once.
     expect([...asked].sort()).toMatchInlineSnapshot(`
       [
-        "builtinSwitches (skills/store.ts)",
-        "builtinSwitches (skills/store.ts)",
+        "builtinSwitchesAt (skills/store.ts)",
         "groupIdsOf (orgs/directory-store.ts)",
         "inOrg (mcp/store.ts)",
         "inOrg (tools/policy-store.ts)",
@@ -109,12 +107,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("loading a scope's capabilities"
         "inSpaceSettings (mcp/store.ts)",
         "list (models/connection-store.ts)",
         "readyIn (environments/workspaces.ts)",
-        "skillsWhere (skills/store.ts)",
-        "skillsWhere (skills/store.ts)",
-        "sources (skills/store.ts)",
-        "sources (skills/store.ts)",
-        "spaceSkillSettings (skills/store.ts)",
-        "spaceSourceSettings (skills/store.ts)",
+        "skillsAt (skills/store.ts)",
+        "sourcesAt (skills/store.ts)",
         "sync (models/choice-store.ts)",
         "sync (models/choice-store.ts)",
         "toolsAt (tools/setting-store.ts)",

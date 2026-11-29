@@ -17,6 +17,7 @@ import type { Principal } from "@/server/orgs/identity.ts";
 import type { Logger } from "@/server/kernel/logger.ts";
 import type { OrgSettingStore } from "@/server/orgs/service.ts";
 import type { OrgRead } from "@/server/tools/registry.ts";
+import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
 import type { AnyToolSpec, SpaceTools, Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import type { Guidance, SkillLine } from "@/server/execution/context.ts";
@@ -64,6 +65,12 @@ import { ArchiveError, type ArchiveReader } from "./zip.ts";
 export interface Scope {
   orgId: string;
   spaceId: string | null;
+}
+
+// A space's sources or skills read with its org's: the org's apart from the space's own, and the
+// space's switch on each of the org's it set.
+export interface WithinSpace<T> extends OrgAndSpace<T[]> {
+  switches: Map<string, boolean>;
 }
 
 export interface SkillSource {
@@ -151,6 +158,8 @@ export interface SkillStore {
   findSource(id: string): Promise<SkillSource | null>;
   // The sources of the scope: the org's own when no space is given.
   sources(scope: Scope): Promise<SkillSource[]>;
+  // A space's sources and its org's, in one read.
+  sourcesAt(scope: SpaceScope): Promise<WithinSpace<SkillSource>>;
   updateSource(
     id: string,
     changes: Partial<Pick<SkillSource, "enabled" | "commit" | "resolvedRef" | "fetchedAt">>,
@@ -166,6 +175,8 @@ export interface SkillStore {
   // Every skill of the scope, from its sources, written there and, for a space, learned there, in
   // one read.
   inScope(scope: Scope): Promise<Skill[]>;
+  // A space's skills, learned ones included, and its org's, in one read.
+  skillsAt(scope: SpaceScope): Promise<WithinSpace<Skill>>;
   update(id: string, changes: SkillChanges): Promise<void>;
   delete(id: string): Promise<void>;
   setLearnedEnabled(id: string, enabled: boolean): Promise<void>;
@@ -189,16 +200,16 @@ export interface SkillStore {
   // there run one at a time.
   holdName(scope: Scope, name: string): Promise<void>;
 
-  // What a space set for the org's sources and skills, for those it set.
-  spaceSourceSettings(spaceId: string): Promise<Map<string, boolean>>;
+  // What a space sets for the org's sources and skills, read with them by `sourcesAt` and
+  // `skillsAt`.
   setSpaceSource(spaceId: string, sourceId: string, enabled: boolean): Promise<void>;
-  spaceSkillSettings(spaceId: string): Promise<Map<string, boolean>>;
   setSpaceSkill(spaceId: string, skillId: string, enabled: boolean): Promise<void>;
 
-  // The switches on the built-in skills, by the ids they are listed under: the org's and a space's.
+  // The switches on the built-in skills, by the ids they are listed under: the org's, and a space's
+  // with its org's in one read.
   orgBuiltinSwitches(orgId: string): Promise<Map<string, boolean>>;
   setOrgBuiltin(orgId: string, key: string, enabled: boolean): Promise<void>;
-  spaceBuiltinSwitches(spaceId: string): Promise<Map<string, boolean>>;
+  builtinSwitchesAt(scope: SpaceScope): Promise<OrgAndSpace<Map<string, boolean>>>;
   setSpaceBuiltin(spaceId: string, key: string, enabled: boolean): Promise<void>;
 }
 
@@ -292,6 +303,14 @@ export function effectiveSkills(set: SpaceSkills): Skill[] {
     }
   }
   return [...named.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The built-in source and skills of the org, as its switches leave them.
+function builtinFrom(orgId: string, switches: ReadonlyMap<string, boolean>) {
+  return {
+    source: builtinSource(orgId, switches.get(BUILTIN_SOURCE_ID) !== false),
+    skills: builtinSkills(orgId, switches),
+  };
 }
 
 // The ServiceError for a repository that could not be read; one that wants a token says so.
@@ -479,20 +498,35 @@ export function createSkills(options: SkillsOptions) {
   }
 
   // The scope's sources with their skills, and the skills written or learned there.
-  async function listed(scope: Scope, threads = false) {
-    const all = await skills.inScope(scope);
+  function listedOf(sources: readonly SkillSource[], all: readonly Skill[], threads = false) {
     return {
-      sources: (await skills.sources(scope)).map((source) => sourceSummary(source, all)),
+      sources: sources.map((source) => sourceSummary(source, all)),
       written: all.filter((skill) => !skill.sourceId).map((skill) => skillSummary(skill, threads)),
     };
   }
 
+  async function listed(scope: Scope, threads = false) {
+    return listedOf(await skills.sources(scope), await skills.inScope(scope), threads);
+  }
+
   // The org's built-in source and skills, as its switches leave them.
   async function builtinOf(orgId: string) {
-    const switches = await skills.orgBuiltinSwitches(orgId);
+    return builtinFrom(orgId, await skills.orgBuiltinSwitches(orgId));
+  }
+
+  // A space's sources and skills with its org's, built-in ones included, each with the switches
+  // the space set on the org's: three reads.
+  async function withinSpace(space: Pick<Space, "id" | "orgId">) {
+    const at = { orgId: space.orgId, spaceId: space.id };
+    const switches = await skills.builtinSwitchesAt(at);
+    const sources = await skills.sourcesAt(at);
+    const found = await skills.skillsAt(at);
     return {
-      source: builtinSource(orgId, switches.get(BUILTIN_SOURCE_ID) !== false),
-      skills: builtinSkills(orgId, switches),
+      builtin: builtinFrom(space.orgId, switches.org),
+      sources,
+      skills: found,
+      sourceSwitches: new Map([...sources.switches, ...switches.space]),
+      skillSwitches: new Map([...found.switches, ...switches.space]),
     };
   }
 
@@ -500,20 +534,14 @@ export function createSkills(options: SkillsOptions) {
     space: Pick<Space, "id" | "orgId">,
     given?: OrgRead,
   ): Promise<SpaceSkills> {
-    const org = { orgId: space.orgId, spaceId: null };
-    const own = { orgId: space.orgId, spaceId: space.id };
-    const builtin = await builtinOf(space.orgId);
-    const builtinSwitches = await skills.spaceBuiltinSwitches(space.id);
+    const read = await withinSpace(space);
     return {
-      orgSources: [builtin.source, ...(await skills.sources(org))],
-      orgSkills: [...builtin.skills, ...(await skills.inScope(org))],
-      ownSources: await skills.sources(own),
-      ownSkills: await skills.inScope(own),
-      sourceSwitches: new Map([
-        ...(await skills.spaceSourceSettings(space.id)),
-        ...builtinSwitches,
-      ]),
-      skillSwitches: new Map([...(await skills.spaceSkillSettings(space.id)), ...builtinSwitches]),
+      orgSources: [read.builtin.source, ...read.sources.org],
+      orgSkills: [...read.builtin.skills, ...read.skills.org],
+      ownSources: read.sources.space,
+      ownSkills: read.skills.space,
+      sourceSwitches: read.sourceSwitches,
+      skillSwitches: read.skillSwitches,
       allowed: await spacesMayAdd(space.orgId, given),
     };
   }
@@ -717,23 +745,18 @@ export function createSkills(options: SkillsOptions) {
     // A space's: the org's skills, each with the space's switch, and its own.
     async spaceSkills(principal: Principal, spaceId: string): Promise<SpaceSkillList> {
       const space = await spaces.require(principal, spaceId);
-      const org = { orgId: space.orgId, spaceId: null };
-      const own = { orgId: space.orgId, spaceId: space.id };
-      const builtinSwitches = await skills.spaceBuiltinSwitches(space.id);
-      const sourceSwitches = new Map([
-        ...(await skills.spaceSourceSettings(space.id)),
-        ...builtinSwitches,
-      ]);
-      const skillSwitches = new Map([
-        ...(await skills.spaceSkillSettings(space.id)),
-        ...builtinSwitches,
-      ]);
-      const builtin = await builtinOf(space.orgId);
+      const {
+        builtin,
+        sources,
+        skills: found,
+        sourceSwitches,
+        skillSwitches,
+      } = await withinSpace(space);
       const inSpace = (skill: SkillSummary) => ({
         ...skill,
         inSpace: skillSwitches.get(skill.id) !== false,
       });
-      const orgListed = await listed(org);
+      const orgListed = listedOf(sources.org, found.org);
       return {
         org: {
           sources: [sourceSummary(builtin.source, builtin.skills), ...orgListed.sources].map(
@@ -745,7 +768,7 @@ export function createSkills(options: SkillsOptions) {
           ),
           written: orgListed.written.map(inSpace),
         },
-        own: await listed(own, !!space.role),
+        own: listedOf(sources.space, found.space, !!space.role),
         allowed: await spacesMayAdd(space.orgId),
       };
     },
