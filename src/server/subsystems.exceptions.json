@@ -1,0 +1,78 @@
+{
+  "upward": {
+    "platform → tenancy": {
+      "orgs/identity.ts": ["orgs/directory.ts"]
+    },
+    "journal → tenancy": {
+      "threads/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
+    },
+    "journal → capabilities": {
+      "threads/titles.ts": ["models/gateway.ts", "models/service.ts"],
+      "threads/types.ts": ["models/service.ts"]
+    },
+    "journal → runtime": {
+      "threads/parent.ts": ["subagents/schema.ts"],
+      "threads/types.ts": ["execution/compaction.ts"]
+    },
+    "tenancy → capabilities": {
+      "orgs/directory-store.ts": ["environments/schema.ts"],
+      "spaces/store.ts": ["environments/schema.ts"]
+    },
+    "tenancy → policy": {
+      "guests/service.ts": ["access/access.ts"]
+    },
+    "capabilities → policy": {
+      "files/service.ts": ["access/access.ts"],
+      "tools/registry.ts": ["access/access.ts", "tools/authority.ts"],
+      "tools/routes.ts": ["access/access.ts", "tools/policies.ts"],
+      "tools/scope.ts": ["access/access.ts", "tools/authority.ts"]
+    },
+    "capabilities → admission": {
+      "environments/service.ts": ["queue/notices.ts", "queue/queue.ts"],
+      "memory/memory.ts": ["queue/notices.ts"],
+      "tools/registry.ts": ["queue/queue.ts"]
+    },
+    "capabilities → runtime": {
+      "execution/context.ts": ["execution/compaction.ts"],
+      "tools/registry.ts": ["calls/live.ts", "execution/compaction.ts"],
+      "tools/routes.ts": ["calls/calls.ts"]
+    },
+    "policy → admission": {
+      "calls/lifecycle.ts": ["queue/queue.ts"]
+    },
+    "admission → runtime": {
+      "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"],
+      "threads/asides.ts": ["execution/compaction.ts"],
+      "threads/branches.ts": ["execution/execution.ts"],
+      "threads/routes.ts": ["execution/execution.ts", "subagents/subagents.ts"],
+      "threads/threads.ts": ["calls/calls.ts", "execution/compaction.ts", "execution/execution.ts"]
+    }
+  },
+  "cycles": {
+    "journal → tenancy": {
+      "threads/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
+    },
+    "journal → runtime": {
+      "threads/parent.ts": ["subagents/schema.ts"]
+    },
+    "tenancy → capabilities": {
+      "orgs/directory-store.ts": ["environments/schema.ts"],
+      "spaces/store.ts": ["environments/schema.ts"]
+    },
+    "capabilities → policy": {
+      "tools/registry.ts": ["tools/authority.ts"],
+      "tools/scope.ts": ["tools/authority.ts"]
+    },
+    "capabilities → admission": {
+      "environments/service.ts": ["queue/notices.ts"]
+    },
+    "capabilities → runtime": {
+      "execution/context.ts": ["execution/compaction.ts"]
+    },
+    "admission → runtime": {
+      "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"],
+      "threads/asides.ts": ["execution/compaction.ts"],
+      "threads/threads.ts": ["execution/compaction.ts"]
+    }
+  }
+}
