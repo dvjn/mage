@@ -5,10 +5,10 @@ import { ulid } from "ulid";
 import { FIRST_SPACE_NAME, spaceNameFor } from "@/shared/spaces.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
-import { environmentHost, threadWorkspace } from "@/server/capabilities/environments/schema.ts";
 import { organization, scimGroup, user } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 
+import type { ClearHosts } from "./ports.ts";
 import { space, spaceMember } from "./schema.ts";
 import type { Grant, Space, SpaceRole, SpaceStore, Subject, TrashedSpace } from "./service.ts";
 
@@ -46,7 +46,7 @@ function subjectIs(subject: Subject) {
   return and(eq(spaceMember.subjectKind, subject.kind), eq(spaceMember.subjectId, subject.id));
 }
 
-export function createSpaceStore(db: Db): SpaceStore {
+export function createSpaceStore(db: Db, clearHosts: ClearHosts): SpaceStore {
   // Every role the user has in the org's spaces, or in the one space: given to them, to their
   // groups, and to everyone in the org while they are a member of it.
   async function roleRows(userId: string, where: { orgId: string } | { spaceId: string }) {
@@ -389,11 +389,7 @@ export function createSpaceStore(db: Db): SpaceStore {
           .where(eq(thread.spaceId, id))
           .orderBy(asc(thread.id))
           .for("update");
-        const hosts = tx
-          .select({ id: environmentHost.id })
-          .from(environmentHost)
-          .where(eq(environmentHost.spaceId, id));
-        await tx.delete(threadWorkspace).where(inArray(threadWorkspace.hostId, hosts));
+        await clearHosts(tx, { spaceId: id });
         await tx.delete(space).where(eq(space.id, id));
       });
     },

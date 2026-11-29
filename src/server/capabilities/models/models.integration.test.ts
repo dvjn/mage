@@ -49,6 +49,7 @@ import {
   type ModelUsage,
 } from "./gateway.ts";
 import type { DeviceOAuth } from "./oauth.ts";
+import { clearHosts } from "@/server/capabilities/environments/store.ts";
 import { createConnections } from "./connections.ts";
 import { createModels } from "./service.ts";
 
@@ -154,7 +155,7 @@ function setup(usage?: ModelUsage, shared?: ReturnType<typeof openStoreDatabase>
   // Sign-up starts the person's org with its first space, as the app wires it.
   const hooks = createHooks();
   hooks.on("person.signedUp", async ({ orgId, userId }) => {
-    await createSpaceStore(db).create({
+    await createSpaceStore(db, clearHosts).create({
       orgId,
       kind: "personal",
       name: FIRST_SPACE_NAME,
@@ -279,7 +280,7 @@ function setup(usage?: ModelUsage, shared?: ReturnType<typeof openStoreDatabase>
   const models = createModels({
     connections: connectionStore,
     choices: createModelChoiceStore(db),
-    spaces: createSpaceStore(db),
+    spaces: createSpaceStore(db, clearHosts),
     tokens: connections,
     catalogs: {
       ...createHostAdapters(fakeFetch as typeof fetch).catalogs,

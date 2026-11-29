@@ -7,6 +7,7 @@ import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import { type Db, errorCodeOf } from "@/server/platform/db/db.ts";
 import { user, userHandle } from "@/server/tenancy/orgs/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
+import type { SettingScope } from "@/server/tenancy/spaces/index.ts";
 
 import type { HostTarget } from "./adapter.ts";
 import {
@@ -154,6 +155,20 @@ const targetColumns = {
   keyVersion: environmentHost.keyVersion,
   sealedKey: environmentHost.sealedKey,
 };
+
+// Deletes the workspaces on the org's hosts, or on the space's, in the write that deletes the org or
+// the space, as tenancy's stores ask: their rows would keep the hosts from going.
+export async function clearHosts(tx: Pick<Db, "select" | "delete">, at: SettingScope) {
+  const hosts = tx
+    .select({ id: environmentHost.id })
+    .from(environmentHost)
+    .where(
+      "orgId" in at
+        ? eq(environmentHost.organizationId, at.orgId)
+        : eq(environmentHost.spaceId, at.spaceId),
+    );
+  await tx.delete(threadWorkspace).where(inArray(threadWorkspace.hostId, hosts));
+}
 
 export type EnvironmentStore = ReturnType<typeof createEnvironmentStore>;
 

@@ -32,6 +32,7 @@ import type { Threads } from "@/server/threads/threads.ts";
 
 import { createConnectionStore } from "./connection-store.ts";
 import { createCredentialStore } from "./credential-store.ts";
+import { clearHosts } from "@/server/capabilities/environments/store.ts";
 import { createConnections } from "./connections.ts";
 import type { Models } from "./service.ts";
 
@@ -87,7 +88,7 @@ function setup() {
     }),
     instanceId: "test",
     transact: async (work) => work(),
-    orgs: createDirectory(db, auth),
+    orgs: createDirectory(db, auth, clearHosts),
   });
   const app = createApp({
     handleAuth: auth.handler,

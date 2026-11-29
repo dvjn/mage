@@ -31,6 +31,7 @@ import type { Threads } from "@/server/threads/threads.ts";
 import { createConnectionStore } from "./connection-store.ts";
 import { createOAuthAttempts } from "@/server/tenancy/oauth/attempts.ts";
 import { createCredentialStore } from "./credential-store.ts";
+import { clearHosts } from "@/server/capabilities/environments/store.ts";
 import { createConnections } from "./connections.ts";
 import type { Models } from "./service.ts";
 
@@ -133,7 +134,7 @@ function setup() {
     attempts: createOAuthAttempts({ db, cipher }),
     instanceId: "test",
     transact: async (work) => work(),
-    orgs: createDirectory(db, auth),
+    orgs: createDirectory(db, auth, clearHosts),
   });
   const app = createApp({
     handleAuth: auth.handler,
@@ -256,7 +257,7 @@ function setup() {
       attempts: createOAuthAttempts({ db, cipher }),
       instanceId: "elsewhere",
       transact: async (work) => work(),
-      orgs: createDirectory(db, auth),
+      orgs: createDirectory(db, auth, clearHosts),
     }),
     signUp,
     api,

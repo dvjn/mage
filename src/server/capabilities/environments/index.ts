@@ -13,5 +13,5 @@ export { workspacePath } from "./command.ts";
 export { createEnvironments } from "./service.ts";
 export type { Environments } from "./service.ts";
 export { createSshAdapter, generateKeypair } from "./ssh.ts";
-export { createEnvironmentStore } from "./store.ts";
+export { clearHosts, createEnvironmentStore } from "./store.ts";
 export type { EnvironmentStore } from "./store.ts";

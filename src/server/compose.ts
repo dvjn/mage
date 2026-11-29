@@ -68,6 +68,7 @@ import {
   createEnvironments,
   createSshAdapter,
   generateKeypair,
+  clearHosts,
   createEnvironmentStore,
   type EnvironmentStore,
 } from "@/server/capabilities/environments/index.ts";
@@ -268,7 +269,7 @@ export function compose(deps: ComposeDeps) {
   const connectionStore = createConnectionStore(db);
   // Sign-ins under way, for MCP servers and model providers alike.
   const attempts = createOAuthAttempts({ db, cipher });
-  const directory = createDirectory(db, auth);
+  const directory = createDirectory(db, auth, clearHosts);
   const connections = createConnections({
     attempts,
     orgs: directory,
@@ -283,7 +284,7 @@ export function compose(deps: ComposeDeps) {
     },
     logger,
   });
-  const spaceStore = createSpaceStore(db);
+  const spaceStore = createSpaceStore(db, clearHosts);
   const threadStore = createThreadStore(db, { parentOf, people: createPeople(db) });
   const settingStore = createOrgSettingStore(db);
   // Where files people attach are kept, when there is storage for them.

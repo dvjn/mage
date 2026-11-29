@@ -1,9 +1,5 @@
 {
   "upward": {
-    "tenancy → capabilities": {
-      "tenancy/orgs/directory-store.ts": ["capabilities/environments/schema.ts"],
-      "tenancy/spaces/store.ts": ["capabilities/environments/schema.ts"]
-    },
     "capabilities → admission": {
       "capabilities/environments/service.ts": ["queue/queue.ts"]
     },
@@ -20,10 +16,5 @@
       "threads/threads.ts": ["calls/calls.ts", "execution/compaction.ts", "execution/execution.ts"]
     }
   },
-  "cycles": {
-    "tenancy → capabilities": {
-      "tenancy/orgs/directory-store.ts": ["capabilities/environments/schema.ts"],
-      "tenancy/spaces/store.ts": ["capabilities/environments/schema.ts"]
-    }
-  }
+  "cycles": {}
 }

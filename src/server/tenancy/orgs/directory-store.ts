@@ -9,7 +9,7 @@ import { ulid } from "ulid";
 
 import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
 import type { Db } from "@/server/platform/db/db.ts";
-import { environmentHost, threadWorkspace } from "@/server/capabilities/environments/schema.ts";
+import type { ClearHosts } from "@/server/tenancy/spaces/index.ts";
 import { space, spaceMember } from "@/server/tenancy/spaces/schema.ts";
 import { thread } from "@/server/journal/thread/schema.ts";
 
@@ -70,7 +70,7 @@ type MemberContext = {
   source: RecordSource;
 };
 
-export function createDirectory(db: Db, auth: Auth): Directory {
+export function createDirectory(db: Db, auth: Auth, clearHosts: ClearHosts): Directory {
   async function userOf(id: string) {
     return (
       (
@@ -539,11 +539,7 @@ export function createDirectory(db: Db, auth: Auth): Directory {
           .where(eq(space.organizationId, orgId))
           .orderBy(asc(thread.id))
           .for("update", { of: thread });
-        const hosts = tx
-          .select({ id: environmentHost.id })
-          .from(environmentHost)
-          .where(eq(environmentHost.organizationId, orgId));
-        await tx.delete(threadWorkspace).where(inArray(threadWorkspace.hostId, hosts));
+        await clearHosts(tx, { orgId });
         await tx
           .update(session)
           .set({ activeOrganizationId: null })
