@@ -4,13 +4,9 @@
       "tenancy/orgs/directory-store.ts": ["capabilities/environments/schema.ts"],
       "tenancy/spaces/store.ts": ["capabilities/environments/schema.ts"]
     },
-    "tenancy → policy": {
-      "tenancy/guests/service.ts": ["access/access.ts"]
-    },
     "capabilities → policy": {
-      "capabilities/files/service.ts": ["access/access.ts"],
-      "capabilities/tools/registry.ts": ["access/access.ts", "tools/authority.ts"],
-      "capabilities/tools/scope.ts": ["access/access.ts", "tools/authority.ts"]
+      "capabilities/tools/registry.ts": ["tools/authority.ts"],
+      "capabilities/tools/scope.ts": ["tools/authority.ts"]
     },
     "capabilities → admission": {
       "capabilities/environments/service.ts": ["queue/queue.ts"]

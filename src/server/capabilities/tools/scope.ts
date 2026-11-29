@@ -2,7 +2,7 @@
 // models, and the reader as tools' rules judge them. Loaded once for an authorized scope, so the
 // views of one request decide from what was read once rather than reading it again.
 
-import type { AgentScope, ThreadAccess, ThreadScope } from "@/server/access/access.ts";
+import type { AgentScope, ThreadGate, ThreadScope } from "@/server/tenancy/scopes/index.ts";
 import type { Models } from "@/server/capabilities/models/service.ts";
 import type { Directory } from "@/server/tenancy/orgs/index.ts";
 import type { Thread } from "@/server/journal/thread/index.ts";
@@ -27,7 +27,7 @@ export interface CapabilitiesOptions {
   models: Pick<Models, "modelsOf">;
   directory: Pick<Directory, "groupIdsOf">;
   // How a reader from another org comes to the thread in its space's org.
-  access: Pick<ThreadAccess, "of">;
+  access: Pick<ThreadGate, "of">;
 }
 
 export type CapabilitiesLoader = ReturnType<typeof createCapabilities>;

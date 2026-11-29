@@ -16,7 +16,7 @@ import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ModelTool, ThreadRequest } from "@/server/capabilities/models/gateway.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgAndSpace, SpaceScope, Space, Spaces } from "@/server/tenancy/spaces/index.ts";
-import type { Access, Reader, ThreadAccess } from "@/server/access/access.ts";
+import type { Access, Reader, ThreadGate } from "@/server/tenancy/scopes/index.ts";
 import type { NewEvent, Thread, Word } from "@/server/journal/thread/index.ts";
 import type { AskAnswers } from "@/shared/ask.ts";
 import { mcpToolOf } from "@/shared/mcp.ts";
@@ -524,7 +524,7 @@ export interface ToolsOptions {
   settings: ToolSettingStore;
   policies: Pick<ToolPolicyStore, "inOrg">;
   directory: Pick<Directory, "groupIdsOf">;
-  access: Pick<ThreadAccess, "of">;
+  access: Pick<ThreadGate, "of">;
   // The tools each thread turned on by searching for them.
   threadTools: ThreadToolStore;
   // Told of an id that text for the model names but no tool has.

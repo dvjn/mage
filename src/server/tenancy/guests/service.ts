@@ -22,7 +22,7 @@ import type { Directory } from "@/server/tenancy/orgs/directory.ts";
 import type { PageParams, Page } from "@/shared/paging.ts";
 import type { Transact } from "@/server/platform/sync/sync.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Access, ThreadAccess } from "@/server/access/access.ts";
+import type { Access, ThreadGate } from "@/server/tenancy/scopes/index.ts";
 import {
   ACCESS_FOR_MS,
   type AccessFor,
@@ -193,7 +193,7 @@ export interface GuestStore {
 }
 
 export interface GuestsOptions {
-  access: Pick<ThreadAccess, "of" | "require">;
+  access: Pick<ThreadGate, "of" | "require">;
   guests: GuestStore;
   directory: Pick<Directory, "memberPage" | "roleIn" | "user" | "groupPage" | "linkedRole">;
   threads: Pick<ThreadStore, "eventsOfType">;

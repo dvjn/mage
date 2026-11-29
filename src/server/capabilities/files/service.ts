@@ -8,7 +8,7 @@
 
 import { ulid } from "ulid";
 
-import type { ThreadAccess } from "@/server/access/access.ts";
+import type { ThreadGate } from "@/server/tenancy/scopes/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { Principal } from "@/server/platform/identity.ts";
@@ -49,7 +49,7 @@ export interface FilesOptions {
   store: FileStore;
   // Null turns files off.
   storage: ObjectStorage | null;
-  access: Pick<ThreadAccess, "require">;
+  access: Pick<ThreadGate, "require">;
   logger: Pick<Logger, "warn">;
   now?: () => Date;
 }

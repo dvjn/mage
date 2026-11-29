@@ -12,17 +12,23 @@
 
 import type { GuestStanding, GuestStore } from "@/server/tenancy/guests/index.ts";
 import { ServiceError } from "@/server/platform/kernel/errors.ts";
-import type { Directory, Org, OrgSettings, OrgSettingStore } from "@/server/tenancy/orgs/index.ts";
+import type { Directory, OrgSettingStore } from "@/server/tenancy/orgs/index.ts";
 import type { Principal } from "@/server/platform/identity.ts";
 import {
   archivedFrom,
-  type Space,
   type SpaceAction,
   type SpaceRole,
   type SpaceStore,
   type Spaces,
 } from "@/server/tenancy/spaces/index.ts";
 import type { Thread, ThreadStore } from "@/server/journal/thread/index.ts";
+import type {
+  Access,
+  AgentScope,
+  ThreadAction,
+  ThreadScope,
+  Who,
+} from "@/server/tenancy/scopes/index.ts";
 import type { ThreadRole } from "@/shared/guests.ts";
 
 export interface AccessOptions {
@@ -37,10 +43,14 @@ export interface AccessOptions {
 
 export type ThreadAccess = ReturnType<typeof createAccess>;
 
-// Reading the thread; posting, changing one's waiting messages, stopping and retrying the agent;
-// renaming it and changing its model; inviting and revoking guests; leaving other people's
-// messages out of its current branch; deleting it or moving it to another space.
-export type ThreadAction = "read" | "post" | "arrange" | "share" | "rewrite" | "delete" | "move";
+// The shapes it builds, as the callers above it take them.
+export type {
+  Access,
+  AgentScope,
+  Reader,
+  ThreadAction,
+  ThreadScope,
+} from "@/server/tenancy/scopes/index.ts";
 
 // What each action needs of a member's role in the space.
 const SPACE_ACTION: Record<ThreadAction, SpaceAction> = {
@@ -54,55 +64,6 @@ const SPACE_ACTION: Record<ThreadAction, SpaceAction> = {
 };
 
 const GUEST_ALLOWED: readonly ThreadAction[] = ["read", "post"];
-
-// A guest sees the space's name and nothing else of it. `viaOrg` is set when the thread's general
-// access for the org is all they have.
-export type Access =
-  | { via: "space"; role: SpaceRole }
-  | { via: "guest"; spaceName: string; role: ThreadRole; viaOrg: boolean };
-
-type Who = Pick<Principal, "userId" | "orgId"> & Partial<Pick<Principal, "role">>;
-
-// Only access builds a scope: the brand keeps any other code from making one up, so a function
-// taking a scope can trust it was read and checked here.
-declare const scoped: unique symbol;
-
-// A person before one thread, with everything the rule asks about read once. The space, the org
-// and its settings are the thread's own, whoever reads it.
-export interface ThreadScope {
-  readonly [scoped]: true;
-  principal: Who;
-  thread: Thread;
-  // Null once the space is gone.
-  space: (Space & { role: SpaceRole | null; archived: boolean }) | null;
-  org: Org | null;
-  settings: OrgSettings | null;
-  // How they come to the thread; null when they may not.
-  via: Access | null;
-  // Set when they were its guest and that access has ended.
-  ended: boolean;
-  // Whether they may take the action in the thread.
-  can(action: ThreadAction): boolean;
-  // Whether their standing in the thread's space allows the action there.
-  canInSpace(action: SpaceAction): boolean;
-}
-
-// The name callers knew a scope by.
-export type Reader = ThreadScope;
-
-// What the agent's run in a thread stands on, read once: the thread, its space, the space's org
-// and the org's settings, and whether the space is archived. The run acts for the thread, not for
-// a person, so there is no principal and nothing about anyone's role. Built only here, like a
-// thread scope.
-export interface AgentScope {
-  readonly [scoped]: true;
-  thread: Thread;
-  space: Space;
-  // Read only for a personal space, whose standing turns on it; null for a shared one.
-  org: Org | null;
-  settings: OrgSettings;
-  archived: boolean;
-}
 
 // Whether two threads are read alike: those of one tree in one space, a subagent's as its starter's.
 export function readAlike(one: Thread, other: Thread) {
