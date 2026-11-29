@@ -8,8 +8,8 @@
 
 import type { Reader, ThreadAccess } from "@/server/access/access.ts";
 import type { Files } from "@/server/files/service.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Space } from "@/server/spaces/service.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import { type Titles, titleFrom } from "@/server/threads/titles.ts";

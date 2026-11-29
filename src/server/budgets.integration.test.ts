@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { sql } from "drizzle-orm";
 import * as z from "zod";
 
-import { createRunTraces } from "@/server/kernel/tracing.ts";
+import { createRunTraces } from "@/server/platform/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { uploaded } from "@/server/testing/files.ts";
 import { busyThread, subagentsIdle, subagentsWaiting } from "@/server/testing/busy-thread.ts";

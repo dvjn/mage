@@ -3,7 +3,7 @@
 // between spaces of the org with their subagents', deleting them, and starting new ones from a row
 // of a branch, copied or summarised. What a call gave back that its row left out is read here too.
 
-import { someAsync } from "@/server/kernel/async.ts";
+import { someAsync } from "@/server/platform/kernel/async.ts";
 import { summarise, tokensOf } from "@/server/execution/compaction.ts";
 import type { RunReads } from "@/server/execution/execution.ts";
 import { silentChange } from "@/server/queue/notices.ts";
@@ -11,10 +11,10 @@ import type { Posts } from "@/server/queue/posts.ts";
 import type { Files } from "@/server/files/service.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Signals } from "@/server/sync/signals.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Models } from "@/server/models/service.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import { type Spaces } from "@/server/spaces/service.ts";
 import type { ThreadAccess, ThreadAction } from "@/server/access/access.ts";
 import type { CommandInput } from "@/shared/threads/commands.ts";

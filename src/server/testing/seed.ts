@@ -8,7 +8,7 @@ import { Hono } from "hono";
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import type { GuestStore } from "@/server/guests/service.ts";
 import { member, session, user } from "@/server/orgs/schema.ts";
 import { space, spaceMember } from "@/server/spaces/schema.ts";

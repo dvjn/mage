@@ -11,9 +11,9 @@ import {
   boolean,
 } from "drizzle-orm/pg-core";
 
-import { at, NOW } from "@/server/db/columns.ts";
-import { leaseColumns } from "@/server/sync/lease.ts";
-import { machine } from "@/server/sync/machine.ts";
+import { at, NOW } from "@/server/platform/db/columns.ts";
+import { leaseColumns } from "@/server/platform/sync/lease.ts";
+import { machine } from "@/server/platform/sync/machine.ts";
 import { user } from "@/server/orgs/schema.ts";
 import { thread, threadBranch } from "@/server/threads/schema.ts";
 

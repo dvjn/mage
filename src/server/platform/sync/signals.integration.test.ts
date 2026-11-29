@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createLogger } from "@/server/kernel/logger.ts";
+import { createLogger } from "@/server/platform/kernel/logger.ts";
 import { openTestDatabase } from "@/server/testing/database.ts";
 
 import type { Listen } from "./signals.ts";

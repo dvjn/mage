@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 
-import { type ApiEnv, signedIn, checkedBody } from "@/server/http.ts";
+import { type ApiEnv, signedIn, checkedBody } from "@/server/platform/http.ts";
 import { instructionsInputSchema } from "@/shared/instructions.ts";
 
 import type { Instructions } from "./service.ts";

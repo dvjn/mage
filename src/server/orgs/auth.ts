@@ -16,13 +16,13 @@ import { genericOAuth, organization } from "better-auth/plugins";
 import { scim } from "@better-auth/scim";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
-import type { Hooks } from "@/server/kernel/hooks.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
-import type { Db } from "@/server/db/db.ts";
+import type { Hooks } from "@/server/platform/kernel/hooks.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 
 import { keepGroupEmails } from "./group-email.ts";
-import type { OrgRole } from "./directory.ts";
-import type { Identity, Principal } from "./identity.ts";
+import type { OrgRole } from "@/server/platform/identity.ts";
+import type { Identity, Principal } from "@/server/platform/identity.ts";
 import * as schema from "./schema.ts";
 
 export interface AuthOptions {
@@ -38,7 +38,7 @@ export interface AuthOptions {
   hooks?: Hooks;
 }
 
-declare module "@/server/kernel/hooks.ts" {
+declare module "@/server/platform/kernel/hooks.ts" {
   interface HookEvents {
     // Someone new has an account and their personal org; their session acts in it once this ends.
     "person.signedUp": { userId: string; orgId: string };

@@ -2,12 +2,12 @@
 // their members. Spaces give roles to groups as to people. Groups come from the directory; Mage
 // keeps no way to make or change them by hand.
 
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { GroupMember, GroupSummary } from "@/shared/orgs.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
 
 import type { Directory, LinkedGroupRow } from "./directory.ts";
-import type { Principal } from "./identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 
 export interface GroupsOptions {
   directory: Directory;

@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { pgTable, text } from "drizzle-orm/pg-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createLogger } from "@/server/kernel/logger.ts";
+import { createLogger } from "@/server/platform/kernel/logger.ts";
 import { expireLeases, openTestDatabase } from "@/server/testing/database.ts";
 
 import { leaseColumns, leasesOn } from "./lease.ts";

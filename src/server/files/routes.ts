@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
-import { type ApiEnv, signedIn } from "@/server/http.ts";
+import { type ApiEnv, signedIn } from "@/server/platform/http.ts";
 import { MAX_FILE_BYTES } from "@/shared/files.ts";
 
 import type { Files } from "./service.ts";

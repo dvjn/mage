@@ -3,7 +3,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import type { AfterCommit } from "@/server/sync/sync.ts";
+import type { AfterCommit } from "@/server/platform/sync/sync.ts";
 import { eventually, expect, world } from "@/server/testing/contract.ts";
 
 describe("a running call moved to the background", () => {

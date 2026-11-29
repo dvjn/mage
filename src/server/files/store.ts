@@ -1,6 +1,6 @@
 import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 
-import { type Db, errorCodeOf } from "@/server/db/db.ts";
+import { type Db, errorCodeOf } from "@/server/platform/db/db.ts";
 
 import { file, threadFile } from "./schema.ts";
 import type { FileRecord, FileStore } from "./service.ts";

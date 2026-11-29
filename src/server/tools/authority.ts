@@ -15,7 +15,7 @@
 import type { Access } from "@/server/access/access.ts";
 import type { ToolRisk } from "@/shared/threads/events.ts";
 import { EDITORS, type PolicyUse } from "@/shared/tools.ts";
-import { filterAsync } from "@/server/kernel/async.ts";
+import { filterAsync } from "@/server/platform/kernel/async.ts";
 
 // Anyone who can message in the thread may use its tools and approve calls: its space's owners
 // and messagers, and its guests whose role is to message. Viewers, guests who only view, and anyone

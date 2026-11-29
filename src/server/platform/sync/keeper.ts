@@ -2,7 +2,7 @@
 // then takes over or ends what other instances left behind. A renewal that throws keeps the lease
 // for the next beat.
 
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 
 import { createTicker } from "./ticker.ts";
 

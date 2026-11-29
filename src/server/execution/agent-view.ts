@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import type { ModelTool } from "@/server/models/gateway.ts";
 import type { DeferredTool, ModelNames } from "@/server/tools/registry.ts";
 

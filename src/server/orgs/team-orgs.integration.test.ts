@@ -7,7 +7,7 @@ import type { OrgMember, OrgPerson } from "@/shared/orgs.ts";
 import type { Page } from "@/shared/paging.ts";
 import { FIRST_SPACE_NAME, type SpaceMembers, spaceNameFor } from "@/shared/spaces.ts";
 import type { ThreadDetail } from "@/shared/threads/detail.ts";
-import { filterAsync } from "@/server/kernel/async.ts";
+import { filterAsync } from "@/server/platform/kernel/async.ts";
 
 type Workspace = ReturnType<typeof setup>;
 type Person = { userId: string; orgId: string; cookie: string };

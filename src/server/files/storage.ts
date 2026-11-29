@@ -4,7 +4,7 @@
 
 import { AwsClient } from "aws4fetch";
 
-import type { StorageConfig } from "@/server/kernel/config.ts";
+import type { StorageConfig } from "@/server/platform/kernel/config.ts";
 
 // Bytes over their own buffer, as requests and responses take them.
 export type Bytes = Uint8Array<ArrayBuffer>;

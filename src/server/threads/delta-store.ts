@@ -1,6 +1,6 @@
 import { and, asc, eq, gte } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import type { DeltaBatch } from "@/shared/threads/events.ts";
 
 import { messageDelta } from "./schema.ts";

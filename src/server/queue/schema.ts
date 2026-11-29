@@ -16,9 +16,9 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-import { at, NOW } from "@/server/db/columns.ts";
+import { at, NOW } from "@/server/platform/db/columns.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
-import { machine } from "@/server/sync/machine.ts";
+import { machine } from "@/server/platform/sync/machine.ts";
 import { thread, threadBranch } from "@/server/threads/schema.ts";
 
 export const INPUT_STATES = ["waiting", "admitted", "withdrawn", "dropped"] as const;

@@ -1,8 +1,5 @@
 {
   "upward": {
-    "platform → tenancy": {
-      "orgs/identity.ts": ["orgs/directory.ts"]
-    },
     "journal → tenancy": {
       "threads/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
     },

@@ -10,13 +10,13 @@
 // those it lists for the first time are turned on or not as the connection says; a model turned off
 // is in no picker and does not reply.
 
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import { withFiles } from "./attachments.ts";
 import { pricingOf, takesImages } from "./model-data.ts";
 import { pricedUsage } from "./usage.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
-import type { Signals } from "@/server/sync/signals.ts";
+import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
 import { connectionLabel, connectionName } from "@/shared/connections.ts";
 import { type HostId, HOSTS, hostOf, isHost } from "@/shared/hosts.ts";
@@ -44,7 +44,7 @@ import {
   type ProviderProxy,
 } from "./gateway.ts";
 import { parseModelRef } from "@/shared/model-ref.ts";
-import { filterAsync, findAsync } from "@/server/kernel/async.ts";
+import { filterAsync, findAsync } from "@/server/platform/kernel/async.ts";
 
 export interface ModelChoice {
   enabled: boolean;

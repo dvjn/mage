@@ -15,9 +15,9 @@ import {
   text,
 } from "drizzle-orm/pg-core";
 
-import { at, bytes, NOW } from "@/server/db/columns.ts";
-import { leaseColumns } from "@/server/sync/lease.ts";
-import { machine } from "@/server/sync/machine.ts";
+import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
+import { leaseColumns } from "@/server/platform/sync/lease.ts";
+import { machine } from "@/server/platform/sync/machine.ts";
 import { thread } from "@/server/threads/schema.ts";
 import type { LiveProgress } from "@/shared/threads/events.ts";
 

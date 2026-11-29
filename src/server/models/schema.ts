@@ -9,8 +9,8 @@ import {
   json,
 } from "drizzle-orm/pg-core";
 
-import { at, bytes, NOW } from "@/server/db/columns.ts";
-import { leaseColumns } from "@/server/sync/lease.ts";
+import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
+import { leaseColumns } from "@/server/platform/sync/lease.ts";
 
 import { AUTH_KINDS } from "@/shared/hosts.ts";
 import { user, organization } from "@/server/orgs/schema.ts";

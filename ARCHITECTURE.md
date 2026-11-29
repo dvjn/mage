@@ -17,7 +17,7 @@ The server is grouped into ranked subsystems, each with one job. `src/server/sub
 
 | Rank | Subsystem      | Job                                  | Takes in `src/server` today                                                                                                                                   |
 | ---- | -------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | `platform`     | Storage, transactions, signals, HTTP | `db`, `kernel`, `sync`, `http.ts`, the principal (`orgs/identity.ts`)                                                                                         |
+| 0    | `platform`     | Storage, transactions, signals, HTTP | `platform/`: `db`, `kernel`, `sync`, `http.ts`, the principal (`identity.ts`)                                                                                 |
 | 1    | `journal`      | Records what happened in a thread    | `threads`' log, store, types, transcripts, deltas, parent, titles, history and lists; `execution/failure-text.ts`                                             |
 | 2    | `tenancy`      | Who and where                        | `orgs`, `spaces`, `guests`, `oauth`                                                                                                                           |
 | 3    | `capabilities` | What the agent can reach             | `models`, `tools` (registry, scope, search, settings, signatures), `mcp`, `skills`, `environments`, `files`, `instructions`, `memory`, `execution/context.ts` |

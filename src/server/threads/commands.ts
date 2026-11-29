@@ -7,7 +7,7 @@
 import type { ThreadAccess } from "@/server/access/access.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
 import { promptHint } from "@/server/mcp/prompts.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Skill, Skills } from "@/server/skills/service.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/spaces/service.ts";
 import {

@@ -6,8 +6,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import type { Db } from "@/server/db/db.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 
 import { createClaims } from "./claim.ts";
 import { createKeeper, type Keeper, type KeeperOptions } from "./keeper.ts";

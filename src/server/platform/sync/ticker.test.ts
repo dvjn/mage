@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createLogger } from "@/server/kernel/logger.ts";
+import { createLogger } from "@/server/platform/kernel/logger.ts";
 
 import { createSync } from "./sync.ts";
 import { createTicker } from "./ticker.ts";

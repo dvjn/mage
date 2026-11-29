@@ -19,7 +19,13 @@ export const subsystems: Subsystem[] = [
     name: "platform",
     rank: 0,
     job: "storage, transactions, signals, HTTP plumbing",
-    paths: ["db", "kernel", "sync", "http.ts", "orgs/identity.ts"],
+    paths: [
+      "platform/db",
+      "platform/kernel",
+      "platform/sync",
+      "platform/http.ts",
+      "platform/identity.ts",
+    ],
   },
   {
     name: "journal",

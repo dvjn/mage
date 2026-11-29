@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRunTraces, tracer } from "@/server/kernel/tracing.ts";
+import { createRunTraces, tracer } from "@/server/platform/kernel/tracing.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { finishedSpans } from "@/server/testing/tracing.ts";
 

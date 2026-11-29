@@ -5,7 +5,7 @@
 
 import { context, ROOT_CONTEXT } from "@opentelemetry/api";
 
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 
 export interface Ticker {
   // A pass now, then one every period if it has one.

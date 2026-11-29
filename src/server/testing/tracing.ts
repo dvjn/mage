@@ -149,7 +149,7 @@ function framesOf(at: Error | undefined) {
 // Statements the platform makes for whoever called it: transactions, locks and notices.
 const FRAMING = /^\s*(begin|commit|rollback|savepoint|release)\b|\bpg_notify\(/i;
 // The layers below the features, which ask for statements on a feature's behalf.
-const PLATFORM = /\((db|kernel|sync)\//;
+const PLATFORM = /\(platform\/(db|kernel|sync)\//;
 
 // The statements of the work, one line for each place that asked, as `name (feature/file.ts) <
 // caller (feature/file.ts) × n`, sorted. The place is the nearest feature function, mostly a

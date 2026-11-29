@@ -30,7 +30,7 @@ import {
   type ToolSet,
 } from "ai";
 
-import { modelTelemetry } from "@/server/kernel/tracing.ts";
+import { modelTelemetry } from "@/server/platform/kernel/tracing.ts";
 import { providerUsage } from "@/server/models/usage.ts";
 import { wireToolName } from "@/shared/tools.ts";
 import {

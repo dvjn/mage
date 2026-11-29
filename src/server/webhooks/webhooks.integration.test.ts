@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createCipher } from "@/server/kernel/cipher.ts";
+import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { setup } from "@/server/testing/workspace.ts";
 import type { Call } from "@/server/testing/scripted-model.ts";

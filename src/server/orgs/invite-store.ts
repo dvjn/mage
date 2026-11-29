@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 
 import type { OrgInvite, OrgInviteStore } from "./service.ts";
 import { orgInvite, user } from "./schema.ts";

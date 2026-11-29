@@ -2,7 +2,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { integer, pgTable, text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createLogger } from "@/server/kernel/logger.ts";
+import { createLogger } from "@/server/platform/kernel/logger.ts";
 import { openTestDatabase } from "@/server/testing/database.ts";
 
 import { createClaims } from "./claim.ts";

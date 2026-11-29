@@ -2,9 +2,9 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import type { Cipher } from "@/server/kernel/cipher.ts";
-import type { Db } from "@/server/db/db.ts";
-import { leasesOn } from "@/server/sync/lease.ts";
+import type { Cipher } from "@/server/platform/kernel/cipher.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import { leasesOn } from "@/server/platform/sync/lease.ts";
 
 import type { Credential, CredentialStore } from "./connections.ts";
 import { credential } from "./schema.ts";

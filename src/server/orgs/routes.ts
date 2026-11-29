@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 
-import { type ApiEnv, signedIn, jsonBody, queryOf } from "@/server/http.ts";
+import { type ApiEnv, signedIn, jsonBody, queryOf } from "@/server/platform/http.ts";
 import type { Me } from "@/shared/me.ts";
 import {
   acceptOrgInviteSchema,
@@ -17,7 +17,7 @@ import {
 } from "@/shared/orgs.ts";
 import { pageParams, pageQuerySchema } from "@/shared/paging.ts";
 
-import type { Identity, SignedIn } from "./identity.ts";
+import type { Identity, SignedIn } from "@/server/platform/identity.ts";
 import type { Groups } from "./groups.ts";
 import type { Orgs } from "./service.ts";
 

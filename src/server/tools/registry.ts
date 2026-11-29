@@ -7,15 +7,15 @@
 // its own toolsets' tools as it likes.
 
 import type { OrgSettings } from "@/server/orgs/service.ts";
-import { filterAsync } from "@/server/kernel/async.ts";
+import { filterAsync } from "@/server/platform/kernel/async.ts";
 import { createHash } from "node:crypto";
 
 import * as z from "zod";
 
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ModelTool } from "@/server/models/gateway.ts";
 import type { Directory } from "@/server/orgs/directory.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
 import type { Access, Reader, ThreadAccess } from "@/server/access/access.ts";

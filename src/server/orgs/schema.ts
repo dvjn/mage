@@ -9,7 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-import { at, NOW } from "@/server/db/columns.ts";
+import { at, NOW } from "@/server/platform/db/columns.ts";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),

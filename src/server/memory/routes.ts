@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 
-import { type ApiEnv, signedIn } from "@/server/http.ts";
+import { type ApiEnv, signedIn } from "@/server/platform/http.ts";
 
 import type { Memory } from "./memory.ts";
 

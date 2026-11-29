@@ -8,8 +8,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Hooks } from "@/server/kernel/hooks.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Hooks } from "@/server/platform/kernel/hooks.ts";
 import type { SpaceStore, Spaces } from "@/server/spaces/service.ts";
 import type { ThreadStore } from "@/server/threads/types.ts";
 import {
@@ -25,8 +25,9 @@ import {
 import type { Page, PageParams } from "@/shared/paging.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
 
-import type { Directory, MemberRow, OrgRole } from "./directory.ts";
-import type { Principal } from "./identity.ts";
+import type { OrgRole } from "@/server/platform/identity.ts";
+import type { Directory, MemberRow } from "./directory.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 
 export interface OrgInvite {
   id: string;
@@ -110,7 +111,7 @@ export interface OrgsOptions {
   now?: () => Date;
 }
 
-declare module "@/server/kernel/hooks.ts" {
+declare module "@/server/platform/kernel/hooks.ts" {
   interface HookEvents {
     // A team org was made, with its creator as owner.
     "org.created": { orgId: string; userId: string };

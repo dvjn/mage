@@ -4,11 +4,11 @@
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
-import { at, bytes, NOW } from "@/server/db/columns.ts";
+import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 import { organization, user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { DEFAULT_WORKSPACE_FOLDER } from "@/shared/environments.ts";
-import { machine } from "@/server/sync/machine.ts";
+import { machine } from "@/server/platform/sync/machine.ts";
 import { thread } from "@/server/threads/schema.ts";
 
 // A host an org's owners added for all its spaces, or a space's managers for that space alone,

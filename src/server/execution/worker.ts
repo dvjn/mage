@@ -36,13 +36,13 @@ import type { FilePart } from "@/shared/files.ts";
 import { START_SUBAGENT } from "@/shared/subagents.ts";
 import { ulid } from "ulid";
 
-import type { AfterCommit, Sync, Transact } from "@/server/sync/sync.ts";
-import { type Lease as RowLease, LeaseLost } from "@/server/sync/lease.ts";
-import type { Signals } from "@/server/sync/signals.ts";
+import type { AfterCommit, Sync, Transact } from "@/server/platform/sync/sync.ts";
+import { type Lease as RowLease, LeaseLost } from "@/server/platform/sync/lease.ts";
+import type { Signals } from "@/server/platform/sync/signals.ts";
 import { connectionOf, failureSentence } from "./failure-text.ts";
 import type { Files } from "@/server/files/service.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
-import type { RunTraces } from "@/server/kernel/tracing.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
 import {
   type Effort,
   ModelError,

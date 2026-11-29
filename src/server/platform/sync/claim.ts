@@ -10,8 +10,8 @@
 import { and, eq, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
-import type { Db } from "@/server/db/db.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 
 import type { Keeper, KeeperOptions } from "./keeper.ts";
 import { type Lease, leasesOn } from "./lease.ts";

@@ -13,16 +13,16 @@
 
 import * as z from "zod";
 
-import type { Principal } from "@/server/orgs/identity.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Principal } from "@/server/platform/identity.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { OrgSettingStore } from "@/server/orgs/service.ts";
 import type { OrgRead } from "@/server/tools/registry.ts";
 import type { OrgAndSpace, SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
 import type { AnyToolSpec, SpaceTools, Toolset, ToolSpec } from "@/server/tools/registry.ts";
 import type { Guidance, SkillLine } from "@/server/execution/context.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Transact } from "@/server/sync/transact.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Transact } from "@/server/platform/sync/transact.ts";
 import type { ToolContext } from "@/server/tools/registry.ts";
 import { BTW, COMPACT, RELOAD } from "@/shared/threads/commands.ts";
 import type { Influencer } from "@/shared/threads/events.ts";

@@ -25,9 +25,9 @@ import { guestRoutes } from "@/server/guests/routes.ts";
 import type { Guests } from "@/server/guests/service.ts";
 import { instructionRoutes } from "@/server/instructions/routes.ts";
 import type { Instructions } from "@/server/instructions/service.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
-import type { TraceRelay } from "@/server/kernel/trace-relay.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { TraceRelay } from "@/server/platform/kernel/trace-relay.ts";
 import { environmentRoutes } from "@/server/environments/routes.ts";
 import type { Environments } from "@/server/environments/service.ts";
 import { mcpRoutes } from "@/server/mcp/routes.ts";
@@ -36,7 +36,7 @@ import type { Connections } from "@/server/models/connections.ts";
 import { modelRoutes } from "@/server/models/routes.ts";
 import type { Models } from "@/server/models/service.ts";
 import type { Groups } from "@/server/orgs/groups.ts";
-import type { Identity } from "@/server/orgs/identity.ts";
+import type { Identity } from "@/server/platform/identity.ts";
 import { orgRoutes } from "@/server/orgs/routes.ts";
 import type { Orgs } from "@/server/orgs/service.ts";
 import { memoryRoutes } from "@/server/memory/routes.ts";
@@ -61,7 +61,7 @@ import type { Asides } from "@/server/threads/asides.ts";
 import type { Branches } from "@/server/threads/branches.ts";
 import type { Commands } from "@/server/threads/commands.ts";
 
-import type { ApiEnv } from "./http.ts";
+import type { ApiEnv } from "@/server/platform/http.ts";
 
 export interface AppOptions {
   // Answers every request under /api/auth.

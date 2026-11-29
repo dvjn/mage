@@ -9,7 +9,7 @@ import type { Tools } from "@/server/tools/registry.ts";
 
 import type { ThreadScope } from "@/server/access/access.ts";
 import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Tasks } from "@/server/tasks/tasks.ts";
 import { type ActivityList, type TrayKind, trayKindOf } from "@/shared/jobs.ts";
 import type { Task, TaskList } from "@/shared/tasks.ts";

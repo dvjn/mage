@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { modelToolNames } from "@/server/tools/registry.ts";
-import { createCipher } from "@/server/kernel/cipher.ts";
+import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import * as schema from "@/server/schema.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { namedOtherwise } from "@/server/testing/named-tools.ts";

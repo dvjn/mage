@@ -25,9 +25,9 @@ import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
 import * as z from "zod";
 
 import { failureSentence } from "@/server/execution/failure-text.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Signals } from "@/server/sync/signals.ts";
-import type { Sync } from "@/server/sync/sync.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { Sync } from "@/server/platform/sync/sync.ts";
 import type { ModelMessage } from "@/server/models/gateway.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import type { Thread, ThreadStore } from "@/server/threads/types.ts";
@@ -69,7 +69,7 @@ import type {
   ToolSpec,
 } from "@/server/tools/registry.ts";
 import { AGENT_NAME, influenceIn } from "@/server/calls/influence.ts";
-import { filterAsync, mapAsync } from "@/server/kernel/async.ts";
+import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 
 export interface SubagentRecord {
   threadId: string;

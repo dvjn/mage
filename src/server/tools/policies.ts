@@ -4,9 +4,9 @@
 // own. A policy still in use can't be deleted.
 
 import type { Directory } from "@/server/orgs/directory.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Space, SpaceStore, Spaces } from "@/server/spaces/service.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import {
   EDITORS,
   identityKind,

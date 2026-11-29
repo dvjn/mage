@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createCipher } from "@/server/kernel/cipher.ts";
+import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { openStoreDatabase } from "@/server/testing/database.ts";
 import * as schema from "@/server/schema.ts";
 

@@ -6,7 +6,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { customType, index, json, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
-import { at, NOW } from "@/server/db/columns.ts";
+import { at, NOW } from "@/server/platform/db/columns.ts";
 import { user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { thread } from "@/server/threads/schema.ts";

@@ -2,8 +2,8 @@ import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 
-import type { Cipher } from "@/server/kernel/cipher.ts";
-import type { Db } from "@/server/db/db.ts";
+import type { Cipher } from "@/server/platform/kernel/cipher.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import { user } from "@/server/orgs/schema.ts";
 import {
   type SettingScope,

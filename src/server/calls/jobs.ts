@@ -10,11 +10,11 @@ import { ulid } from "ulid";
 import * as z from "zod";
 
 import type { Files } from "@/server/files/service.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
-import { LeaseLost } from "@/server/sync/lease.ts";
-import type { AfterCommit, Sync } from "@/server/sync/sync.ts";
+import { LeaseLost } from "@/server/platform/sync/lease.ts";
+import type { AfterCommit, Sync } from "@/server/platform/sync/sync.ts";
 import type { Append, ThreadLog } from "@/server/threads/log.ts";
 import type { NewEvent, Thread, ThreadStore } from "@/server/threads/types.ts";
 import type { Live } from "@/server/calls/live.ts";

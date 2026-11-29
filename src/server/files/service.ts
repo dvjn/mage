@@ -9,9 +9,9 @@
 import { ulid } from "ulid";
 
 import type { ThreadAccess } from "@/server/access/access.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import {
   type FilePart,
   type FileSummary,

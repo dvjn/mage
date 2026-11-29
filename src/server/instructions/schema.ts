@@ -1,6 +1,6 @@
 import { pgTable, text } from "drizzle-orm/pg-core";
 
-import { at, NOW } from "@/server/db/columns.ts";
+import { at, NOW } from "@/server/platform/db/columns.ts";
 
 import { space } from "@/server/spaces/schema.ts";
 import { user, organization } from "@/server/orgs/schema.ts";

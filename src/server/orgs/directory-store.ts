@@ -7,13 +7,14 @@
 import { and, asc, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
-import { after, containing, pageLimit, pageOf } from "@/server/db/paging.ts";
-import type { Db } from "@/server/db/db.ts";
+import { after, containing, pageLimit, pageOf } from "@/server/platform/db/paging.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import { environmentHost, threadWorkspace } from "@/server/environments/schema.ts";
 import { space, spaceMember } from "@/server/spaces/schema.ts";
 import { thread } from "@/server/threads/schema.ts";
 
-import type { Directory, OrgRole, RecordSource, Settled } from "./directory.ts";
+import type { OrgRole } from "@/server/platform/identity.ts";
+import type { Directory, RecordSource, Settled } from "./directory.ts";
 import type { Auth } from "./auth.ts";
 import { member, orgGroup, organization, orgFormerMember, session, user } from "./schema.ts";
 

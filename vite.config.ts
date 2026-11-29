@@ -39,7 +39,7 @@ const serverApiType = {
   message: "The web client takes only the Api type from the server.",
 };
 const serverCode = {
-  regex: "^@/server/[^/]+/|^@/server/(main|http|schema)\\.ts$",
+  regex: "^@/server/[^/]+/|^@/server/(main|schema)\\.ts$",
   message: "The web client imports only web code and shared/.",
 };
 // One shared component per job: a feature uses it, and only it may use the parts it is made of.
@@ -153,24 +153,24 @@ const folderPatterns: Record<string, Pattern[]> = {
     {
       group: [
         "@/server/**",
-        "!@/server/db/**",
-        "!@/server/kernel/**",
-        "!@/server/sync/**",
+        "!@/server/platform/db/**",
+        "!@/server/platform/kernel/**",
+        "!@/server/platform/sync/**",
         "!@/server/oauth/**",
       ],
       message: "Sign-ins import the database, the kernel and sync alone.",
     },
   ],
   // What instances agree through stands on the database and the kernel alone.
-  sync: [
+  "platform/sync": [
     ...nearby,
     {
-      group: ["@/server/**", "!@/server/db/**", "!@/server/kernel/**"],
+      group: ["@/server/**", "!@/server/platform/db/**", "!@/server/platform/kernel/**"],
       message: "Sync imports only the database and the kernel.",
     },
   ],
-  kernel: platformPatterns,
-  db: platformPatterns,
+  "platform/kernel": platformPatterns,
+  "platform/db": platformPatterns,
 };
 
 // The server's subsystems by rank: a file imports no higher rank but the imports listed in
@@ -212,10 +212,16 @@ function rankPattern(subsystem: Subsystem, folder: string, allowed: string[], ta
     message: `The ${subsystem.name} subsystem imports only its own and lower ranks (src/server/subsystems.ts).`,
   };
 }
+// The folder whose own boundaries hold for the file: the longest one named that holds it.
+function folderKeyOf(file: string) {
+  return Object.keys(folderPatterns)
+    .filter((key) => file === key || file.startsWith(`${key}/`))
+    .sort((a, b) => b.length - a.length)[0];
+}
 function serverImports(file: string, allowed: string[], table: boolean) {
   const subsystem = subsystemOf(file);
   const patterns = [
-    ...(folderPatterns[file.split("/")[0]!] ?? serverPatterns),
+    ...(folderPatterns[folderKeyOf(file) ?? ""] ?? serverPatterns),
     rankPattern(subsystem, folderOf(file), allowed, table),
   ];
   return { "no-restricted-imports": ["error", { patterns }] as ["error", { patterns: Pattern[] }] };
@@ -301,12 +307,12 @@ export default defineConfig({
       name: "copy-migrations",
       applyToEnvironment: (environment) => environment.name === "ssr",
       writeBundle(output, bundle) {
-        const opener = path.join(here, "src/server/db/db.ts");
+        const opener = path.join(here, "src/server/platform/db/db.ts");
         const chunk = Object.values(bundle).find(
           (file) => file.type === "chunk" && file.moduleIds.includes(opener),
         );
         if (!chunk) throw new Error("No chunk of the server bundle opens the database.");
-        const from = path.join(here, "src/server/db/migrations");
+        const from = path.join(here, "src/server/platform/db/migrations");
         const to = path.join(output.dir!, path.dirname(chunk.fileName), "migrations");
         cpSync(from, to, { recursive: true });
       },
@@ -322,7 +328,7 @@ export default defineConfig({
   // are written by tools, as they write them.
   fmt: {
     ignorePatterns: [
-      "src/server/db/migrations/**",
+      "src/server/platform/db/migrations/**",
       "src/web/icons/marks.ts",
       "src/shared/contract.snapshot.json",
       "src/shared/fixtures/golden/**",

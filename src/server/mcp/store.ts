@@ -2,10 +2,10 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
 import type { ToolDefinition } from "@/shared/tools.ts";
-import type { Cipher } from "@/server/kernel/cipher.ts";
-import type { Db } from "@/server/db/db.ts";
+import type { Cipher } from "@/server/platform/kernel/cipher.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import { scopedOn, splitScoped } from "@/server/spaces/scope.ts";
-import { leasesOn } from "@/server/sync/lease.ts";
+import { leasesOn } from "@/server/platform/sync/lease.ts";
 
 import type { McpPrompt } from "./client.ts";
 import type {

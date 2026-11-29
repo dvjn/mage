@@ -3,7 +3,7 @@
 
 import { sql } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import { thread } from "@/server/threads/schema.ts";
 
 import { spaceLevel, threadFollow } from "./schema.ts";

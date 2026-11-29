@@ -37,16 +37,16 @@ import type {
   Toolset,
   ToolSpec,
 } from "@/server/tools/registry.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Hooks } from "@/server/kernel/hooks.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Hooks } from "@/server/platform/kernel/hooks.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { OAuthAttempts } from "@/server/oauth/attempts.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgSettingStore } from "@/server/orgs/service.ts";
 import type { OrgRead } from "@/server/tools/registry.ts";
 import type { SpaceScope } from "@/server/spaces/scope.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
-import type { Lease } from "@/server/sync/lease.ts";
+import type { Lease } from "@/server/platform/sync/lease.ts";
 import {
   contentText,
   type McpContentPart,
@@ -87,7 +87,7 @@ import {
 } from "./client.ts";
 import { promptArguments, promptText } from "./prompts.ts";
 import { contentsOf, listed, RESOURCE_LIST_MAX } from "./resources.ts";
-import { filterAsync, mapAsync } from "@/server/kernel/async.ts";
+import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 
 // Whether each tool is on in a space: not turned off by the org or the space.
 export type ToolsOn = (space: Pick<Space, "id" | "orgId">) => Promise<(toolId: string) => boolean>;

@@ -7,9 +7,9 @@
 
 import { and, eq, lte, type SQL, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
-import type { Cipher } from "@/server/kernel/cipher.ts";
-import { type Lease, leasesOn } from "@/server/sync/lease.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import type { Cipher } from "@/server/platform/kernel/cipher.ts";
+import { type Lease, leasesOn } from "@/server/platform/sync/lease.ts";
 
 import { attemptMachine, oauthAttempt } from "./schema.ts";
 

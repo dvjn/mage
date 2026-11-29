@@ -1,7 +1,7 @@
 import { validator } from "hono/validator";
 import type * as z from "zod";
 
-import type { Principal, SignedIn } from "@/server/orgs/identity.ts";
+import type { Principal, SignedIn } from "./identity.ts";
 
 export type ApiEnv = { Variables: { principal: Principal | null; account: SignedIn | null } };
 

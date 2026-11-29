@@ -2,7 +2,7 @@ import { and, asc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-or
 import { alias } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import { organization, scimGroup, user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import {

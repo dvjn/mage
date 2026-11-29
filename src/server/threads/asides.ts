@@ -9,9 +9,9 @@ import { ulid } from "ulid";
 
 import type { ThreadAccess } from "@/server/access/access.ts";
 import { modelPart, type ThreadRequest } from "@/server/execution/compaction.ts";
-import type { Db } from "@/server/db/db.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import { user, userHandle } from "@/server/orgs/schema.ts";
 import type { ModelMessage, ModelRequest } from "@/server/models/gateway.ts";
 import { personLabel } from "@/shared/people.ts";

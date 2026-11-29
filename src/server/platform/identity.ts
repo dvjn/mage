@@ -1,6 +1,7 @@
 // Who is making a request: the signed-in user, the org they act in and their role there.
 
-import type { OrgRole } from "./directory.ts";
+// An org member's role there.
+export type OrgRole = "owner" | "member";
 
 export interface Principal {
   userId: string;

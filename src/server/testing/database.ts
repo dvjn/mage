@@ -14,10 +14,10 @@ import { drizzle } from "drizzle-orm/pglite";
 import pg from "pg";
 import { afterEach, inject } from "vite-plus/test";
 
-import type { Db } from "@/server/db/db.ts";
-import { listenAt } from "@/server/db/listen.ts";
-import { createLogger } from "@/server/kernel/logger.ts";
-import { createSync, type Listen } from "@/server/sync/sync.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import { listenAt } from "@/server/platform/db/listen.ts";
+import { createLogger } from "@/server/platform/kernel/logger.ts";
+import { createSync, type Listen } from "@/server/platform/sync/sync.ts";
 
 declare module "vite-plus/test" {
   export interface ProvidedContext {

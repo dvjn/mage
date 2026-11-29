@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createCipher } from "@/server/kernel/cipher.ts";
+import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import * as schema from "@/server/schema.ts";
 import { addHost, fakeHosts, HOST_KEY, host, keypairs, seedHost } from "@/server/testing/hosts.ts";
 import { TEST_SSH_PRIVATE_KEY, TEST_SSH_PUBLIC_KEY, testHost } from "@/server/testing/ssh.ts";

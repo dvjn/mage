@@ -20,9 +20,9 @@ import {
 } from "@/server/tools/registry.ts";
 import type { CapabilitiesLoader, Scope } from "@/server/tools/scope.ts";
 
-import type { Signals, ThreadHint } from "@/server/sync/signals.ts";
+import type { Signals, ThreadHint } from "@/server/platform/sync/signals.ts";
 import { defaultsOf, type Models, replyFrom, replyTakesImages } from "@/server/models/service.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import { agentNameFrom, type Space } from "@/server/spaces/service.ts";
 import type {
   Access,
@@ -31,7 +31,7 @@ import type {
   ThreadScope,
 } from "@/server/access/access.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { ThreadCan, ThreadDetail, ThreadHead } from "@/shared/threads/detail.ts";
 import type { SubagentSummary } from "@/shared/subagents.ts";
 import type { WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";

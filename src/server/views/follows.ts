@@ -2,8 +2,8 @@
 // to them. They follow or stop following it themselves, and sending a message there follows it. A
 // subagent's thread goes by the thread whose agent started it.
 
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Signals } from "@/server/sync/signals.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Signals } from "@/server/platform/sync/signals.ts";
 import type { Reader as AccessReader } from "@/server/access/access.ts";
 
 import type { ThreadFollowStore } from "./follow-store.ts";

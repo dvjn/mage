@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { UnsecuredJWT } from "jose";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { createCipher } from "@/server/kernel/cipher.ts";
+import { createCipher } from "@/server/platform/kernel/cipher.ts";
 import { createCredentialStore } from "@/server/models/credential-store.ts";
 import { agentThread } from "@/server/testing/agent-thread.ts";
 import { probe } from "@/server/testing/contract.ts";

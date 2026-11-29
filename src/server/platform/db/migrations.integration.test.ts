@@ -7,7 +7,7 @@ import path from "node:path";
 import pg from "pg";
 import { describe, expect, it } from "vite-plus/test";
 
-import { MIGRATIONS } from "@/server/db/db.ts";
+import { MIGRATIONS } from "./db.ts";
 
 // The statements of the migration files whose names start with these numbers, in order.
 function statements(...numbers: string[]) {

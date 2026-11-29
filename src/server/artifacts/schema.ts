@@ -11,7 +11,7 @@ import {
   foreignKey,
 } from "drizzle-orm/pg-core";
 
-import { at, bytes, NOW } from "@/server/db/columns.ts";
+import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
 
 import { call } from "@/server/calls/schema.ts";
 import { scimGroup, user } from "@/server/orgs/schema.ts";

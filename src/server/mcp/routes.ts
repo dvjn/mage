@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 
-import { type ApiEnv, signedIn, jsonBody, checkedBody } from "@/server/http.ts";
-import type { Identity } from "@/server/orgs/identity.ts";
+import { type ApiEnv, signedIn, jsonBody, checkedBody } from "@/server/platform/http.ts";
+import type { Identity } from "@/server/platform/identity.ts";
 import {
   mcpConnectAuthorizeSchema,
   mcpConnectHeadersSchema,

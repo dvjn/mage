@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { validator } from "hono/validator";
 
-import { type ApiEnv, signedIn, jsonBody } from "@/server/http.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { type ApiEnv, signedIn, jsonBody } from "@/server/platform/http.ts";
+import type { Principal } from "@/server/platform/identity.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import {
   type AttemptSummary,
   type ConnectionSummary,

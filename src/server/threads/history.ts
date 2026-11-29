@@ -8,7 +8,7 @@ import { FORMER_TOOL_IDS } from "@/shared/tools.ts";
 import type { TranscriptFold, TranscriptRow } from "@/shared/transcript.ts";
 
 import type { Branch } from "./types.ts";
-import { findAsync } from "@/server/kernel/async.ts";
+import { findAsync } from "@/server/platform/kernel/async.ts";
 
 // What a branch takes of another: its events up to `untilSeq`, all of them when null.
 export interface Source {

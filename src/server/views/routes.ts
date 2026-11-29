@@ -9,9 +9,9 @@ import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 
 import type { ThreadAccess } from "@/server/access/access.ts";
-import { type ApiEnv, jsonBody, queryOf, signedIn } from "@/server/http.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import { type ApiEnv, jsonBody, queryOf, signedIn } from "@/server/platform/http.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import { activitySeenSchema } from "@/shared/jobs.ts";
 import { pageParams } from "@/shared/paging.ts";
 import { spaceLevelBodySchema } from "@/shared/space-level.ts";

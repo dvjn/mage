@@ -3,7 +3,7 @@
 // that, they may follow every thread started in it while they choose to. Everyone in a space that
 // is not archived chooses their own.
 
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
 import type { SpaceLevel } from "@/shared/space-level.ts";
 

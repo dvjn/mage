@@ -3,9 +3,9 @@
 // managers write the space's, which follow the org's in its threads. They shape what the agent
 // does but never what it may do: tool policies still decide every call.
 
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Space, Spaces } from "@/server/spaces/service.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Instructions as InstructionsBody, SpaceInstructions } from "@/shared/instructions.ts";
 
 export interface InstructionRecord {

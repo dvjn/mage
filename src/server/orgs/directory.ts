@@ -4,9 +4,8 @@
 // an org brings its members in line with that. Every record says where it comes from: Mage itself,
 // or the SCIM directory the server is connected to.
 
+import type { OrgRole } from "@/server/platform/identity.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
-
-export type OrgRole = "owner" | "member";
 
 export type OrgKind = "personal" | "team";
 

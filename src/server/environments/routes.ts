@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 
-import { type ApiEnv, checkedBody, signedIn } from "@/server/http.ts";
+import { type ApiEnv, checkedBody, signedIn } from "@/server/platform/http.ts";
 import {
   draftPasswordSchema,
   hostChangesSchema,

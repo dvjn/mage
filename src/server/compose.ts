@@ -39,7 +39,7 @@ import {
   type Toolset,
   type UseTest,
 } from "@/server/tools/registry.ts";
-import { type Db, pingDatabase } from "@/server/db/db.ts";
+import { type Db, pingDatabase } from "@/server/platform/db/db.ts";
 import { createFiles, fileBytes } from "@/server/files/service.ts";
 import { createS3Storage, type ObjectStorage } from "@/server/files/storage.ts";
 import { createFileStore } from "@/server/files/store.ts";
@@ -47,13 +47,13 @@ import { createGuests } from "@/server/guests/service.ts";
 import { createGuestStore } from "@/server/guests/store.ts";
 import { createInstructions } from "@/server/instructions/service.ts";
 import { createInstructionStore } from "@/server/instructions/store.ts";
-import type { Cipher } from "@/server/kernel/cipher.ts";
-import type { Config } from "@/server/kernel/config.ts";
-import { createHooks } from "@/server/kernel/hooks.ts";
-import { type AfterCommit, createSync, type Listen } from "@/server/sync/sync.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
-import type { TraceRelay } from "@/server/kernel/trace-relay.ts";
-import type { RunTraces } from "@/server/kernel/tracing.ts";
+import type { Cipher } from "@/server/platform/kernel/cipher.ts";
+import type { Config } from "@/server/platform/kernel/config.ts";
+import { createHooks } from "@/server/platform/kernel/hooks.ts";
+import { type AfterCommit, createSync, type Listen } from "@/server/platform/sync/sync.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
+import type { TraceRelay } from "@/server/platform/kernel/trace-relay.ts";
+import type { RunTraces } from "@/server/platform/kernel/tracing.ts";
 import type { EnvironmentAdapter } from "@/server/environments/adapter.ts";
 import { createEnvironments } from "@/server/environments/service.ts";
 import { createSshAdapter, generateKeypair } from "@/server/environments/ssh.ts";

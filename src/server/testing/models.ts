@@ -8,8 +8,8 @@
 import { inArray } from "drizzle-orm";
 
 import type { Systems } from "@/server/compose.ts";
-import type { Db } from "@/server/db/db.ts";
-import type { Cipher } from "@/server/kernel/cipher.ts";
+import type { Db } from "@/server/platform/db/db.ts";
+import type { Cipher } from "@/server/platform/kernel/cipher.ts";
 import type { Catalog, CatalogModel } from "@/server/models/catalog.ts";
 import { createModelChoiceStore } from "@/server/models/choice-store.ts";
 import { createConnectionStore } from "@/server/models/connection-store.ts";

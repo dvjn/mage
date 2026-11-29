@@ -11,7 +11,7 @@ import type { ToolPolicies } from "@/server/tools/policies.ts";
 import type { ToolDecisions } from "@/server/tools/registry.ts";
 import type { Guests } from "@/server/guests/service.ts";
 import type { Instructions } from "@/server/instructions/service.ts";
-import { createLogger } from "@/server/kernel/logger.ts";
+import { createLogger } from "@/server/platform/kernel/logger.ts";
 import type { Environments } from "@/server/environments/service.ts";
 import type { McpServers } from "@/server/mcp/service.ts";
 import type { Connections } from "@/server/models/connections.ts";

@@ -4,7 +4,7 @@
 
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/db.ts";
 import { run } from "@/server/execution/schema.ts";
 import { subagent } from "@/server/subagents/schema.ts";
 import { user } from "@/server/orgs/schema.ts";

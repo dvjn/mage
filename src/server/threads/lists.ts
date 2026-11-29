@@ -12,7 +12,7 @@
 
 import { type SQL, sql } from "drizzle-orm";
 
-import { containing } from "@/server/db/paging.ts";
+import { containing } from "@/server/platform/db/paging.ts";
 
 import type { ListedThread, ListWindow, Thread, ThreadListFilter } from "./types.ts";
 

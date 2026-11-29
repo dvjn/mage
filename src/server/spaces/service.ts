@@ -12,10 +12,11 @@
 // allowing them again, or rejoining, restores it; only since when it is archived is kept, and a
 // space archived for long enough is deleted.
 
-import { ServiceError } from "@/server/kernel/errors.ts";
-import type { Hooks } from "@/server/kernel/hooks.ts";
-import type { Directory, Org, OrgRole } from "@/server/orgs/directory.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
+import type { Hooks } from "@/server/platform/kernel/hooks.ts";
+import type { Directory, Org } from "@/server/orgs/directory.ts";
+import type { OrgRole } from "@/server/platform/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
 import type { ThreadStore } from "@/server/threads/types.ts";
 import { DEFAULT_AGENT_NAME } from "@/shared/orgs.ts";
@@ -29,7 +30,7 @@ import {
   spaceNameFor,
 } from "@/shared/spaces.ts";
 import type { Effort } from "@/shared/threads/thread.ts";
-import { filterAsync, mapAsync } from "@/server/kernel/async.ts";
+import { filterAsync, mapAsync } from "@/server/platform/kernel/async.ts";
 
 // Owners manage the space; messagers and owners post; viewers only read.
 export type SpaceRole = "owner" | "messager" | "viewer";
@@ -256,7 +257,7 @@ export interface SpacesOptions {
   attaching?: boolean;
 }
 
-declare module "@/server/kernel/hooks.ts" {
+declare module "@/server/platform/kernel/hooks.ts" {
   interface HookEvents {
     // People may have lost a role in the org's spaces, or one of them went to trash.
     "space.accessChanged": { orgId: string };

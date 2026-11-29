@@ -8,8 +8,8 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { type Db, errorCodeOf } from "@/server/db/db.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import { type Db, errorCodeOf } from "@/server/platform/db/db.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 
 export type Transact = <T>(work: () => Promise<T>) => Promise<T>;
 

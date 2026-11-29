@@ -30,15 +30,15 @@ import type {
   Vouch,
 } from "@/server/tools/registry.ts";
 import { type CallStates, lastWriter, offIn } from "@/server/tools/registry.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Files } from "@/server/files/service.ts";
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { ModelToolCall } from "@/server/models/gateway.ts";
 import type { Queue, Word } from "@/server/queue/queue.ts";
 import type { Space, SpaceStore } from "@/server/spaces/service.ts";
-import { LeaseLost } from "@/server/sync/lease.ts";
-import type { Signals } from "@/server/sync/signals.ts";
-import type { AfterCommit, Sync } from "@/server/sync/sync.ts";
+import { LeaseLost } from "@/server/platform/sync/lease.ts";
+import type { Signals } from "@/server/platform/sync/signals.ts";
+import type { AfterCommit, Sync } from "@/server/platform/sync/sync.ts";
 import type { Append, ThreadLog } from "@/server/threads/log.ts";
 import type { NewEvent, Thread, ThreadStore } from "@/server/threads/types.ts";
 import { influenceOf } from "./influence.ts";

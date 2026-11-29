@@ -7,8 +7,8 @@ import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
 
 import type { ThreadAccess } from "@/server/access/access.ts";
-import { type ApiEnv, jsonBody, queryOf, signedIn } from "@/server/http.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import { type ApiEnv, jsonBody, queryOf, signedIn } from "@/server/platform/http.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import {
   HOOK_BODY_LIMIT,
   HOOK_SIGNATURE_HEADER,

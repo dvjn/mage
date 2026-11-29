@@ -1,13 +1,13 @@
 import { type Context, Hono } from "hono";
 import { stream } from "hono/streaming";
 
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { ThreadAccess } from "@/server/access/access.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Posts } from "@/server/queue/posts.ts";
 import type { Execution } from "@/server/execution/execution.ts";
 import type { Subagents } from "@/server/subagents/subagents.ts";
-import { type ApiEnv, signedIn, jsonBody } from "@/server/http.ts";
+import { type ApiEnv, signedIn, jsonBody } from "@/server/platform/http.ts";
 import {
   messageInputSchema,
   newThreadSchema,

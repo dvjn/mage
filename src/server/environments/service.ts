@@ -18,13 +18,13 @@ import { createHash } from "node:crypto";
 
 import { ulid } from "ulid";
 
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import { silentChange } from "@/server/queue/notices.ts";
 import type { Queue } from "@/server/queue/queue.ts";
-import type { Transact } from "@/server/sync/sync.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Transact } from "@/server/platform/sync/sync.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { Spaces } from "@/server/spaces/service.ts";
-import { serialByKey } from "@/server/kernel/async.ts";
+import { serialByKey } from "@/server/platform/kernel/async.ts";
 import type { ThreadLog } from "@/server/threads/log.ts";
 import type { Toolset } from "@/server/tools/registry.ts";
 import {

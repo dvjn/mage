@@ -2,7 +2,7 @@
 
 import { pgTable, text, integer, index, primaryKey, boolean } from "drizzle-orm/pg-core";
 
-import { at, NOW } from "@/server/db/columns.ts";
+import { at, NOW } from "@/server/platform/db/columns.ts";
 import { POLICY_COLORS } from "@/shared/tools.ts";
 import { organization } from "@/server/orgs/schema.ts";
 import { thread } from "@/server/threads/schema.ts";

@@ -7,7 +7,7 @@
 import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { integer, type PgColumn, text } from "drizzle-orm/pg-core";
 
-import { at } from "@/server/db/columns.ts";
+import { at } from "@/server/platform/db/columns.ts";
 
 // The right to write for a row, held by one instance until it lets it go or it expires.
 export interface Lease {

@@ -4,9 +4,9 @@
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text } from "drizzle-orm/pg-core";
 
-import { at, bytes, NOW } from "@/server/db/columns.ts";
-import { leaseColumns } from "@/server/sync/lease.ts";
-import { machine } from "@/server/sync/machine.ts";
+import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
+import { leaseColumns } from "@/server/platform/sync/lease.ts";
+import { machine } from "@/server/platform/sync/machine.ts";
 
 export const ATTEMPT_STATES = ["pending", "completed", "failed", "expired"] as const;
 

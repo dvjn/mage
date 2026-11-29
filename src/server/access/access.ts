@@ -11,9 +11,9 @@
 // without reading again.
 
 import type { GuestStanding, GuestStore } from "@/server/guests/service.ts";
-import { ServiceError } from "@/server/kernel/errors.ts";
+import { ServiceError } from "@/server/platform/kernel/errors.ts";
 import type { Directory, Org } from "@/server/orgs/directory.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
+import type { Principal } from "@/server/platform/identity.ts";
 import type { OrgSettings, OrgSettingStore } from "@/server/orgs/service.ts";
 import {
   archivedFrom,

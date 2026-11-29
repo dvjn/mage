@@ -21,5 +21,5 @@ export * from "@/server/schedules/schema.ts";
 export * from "@/server/webhooks/schema.ts";
 export * from "@/server/memory/schema.ts";
 export * from "@/server/oauth/schema.ts";
-export * from "@/server/sync/schema.ts";
+export * from "@/server/platform/sync/schema.ts";
 export * from "@/server/files/schema.ts";

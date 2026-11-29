@@ -10,7 +10,7 @@
 import { ulid } from "ulid";
 import * as z from "zod";
 
-import type { Serial } from "@/server/kernel/async.ts";
+import type { Serial } from "@/server/platform/kernel/async.ts";
 import type { ToolContext, Toolset, ToolSpec, UseTest } from "@/server/tools/registry.ts";
 
 import {

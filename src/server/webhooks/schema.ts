@@ -4,8 +4,8 @@
 import { sql } from "drizzle-orm";
 import { index, integer, json, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 
-import { at, bytes, NOW } from "@/server/db/columns.ts";
-import { machine } from "@/server/sync/machine.ts";
+import { at, bytes, NOW } from "@/server/platform/db/columns.ts";
+import { machine } from "@/server/platform/sync/machine.ts";
 import { thread } from "@/server/threads/schema.ts";
 import type { Influencer } from "@/shared/threads/events.ts";
 

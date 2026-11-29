@@ -10,7 +10,7 @@ import { EventEmitter } from "node:events";
 
 import { type SQL, sql } from "drizzle-orm";
 
-import type { Logger } from "@/server/kernel/logger.ts";
+import type { Logger } from "@/server/platform/kernel/logger.ts";
 
 // A thread whose list entry may read differently now; with `read`, only that someone saw it up to
 // a seq; with `follow`, only whether that person follows it; with `gone`, it was deleted from the

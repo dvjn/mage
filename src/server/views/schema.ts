@@ -3,7 +3,7 @@
 
 import { boolean, pgTable, text, integer, primaryKey } from "drizzle-orm/pg-core";
 
-import { at } from "@/server/db/columns.ts";
+import { at } from "@/server/platform/db/columns.ts";
 import { user } from "@/server/orgs/schema.ts";
 import { space } from "@/server/spaces/schema.ts";
 import { thread } from "@/server/threads/schema.ts";
