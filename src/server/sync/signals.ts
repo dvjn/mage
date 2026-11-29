@@ -8,6 +8,8 @@
 
 import { EventEmitter } from "node:events";
 
+import { type SQL, sql } from "drizzle-orm";
+
 import type { Logger } from "@/server/kernel/logger.ts";
 
 // A thread whose list entry may read differently now; with `read`, only that someone saw it up to
@@ -53,7 +55,11 @@ export interface Listen {
 }
 
 export interface Signals {
-  publish(threadId: string, hint: ThreadHint): void;
+  // `notified` when a statement of the transaction under way notified the other instances of it
+  // already.
+  publish(threadId: string, hint: ThreadHint, notified?: boolean): void;
+  // The encoded hint of the thread's event, its seq the SQL given, for a statement to notify.
+  eventNotice(threadId: string, seq: SQL): SQL;
   // Calls `listener` with each hint published for the thread until unsubscribed.
   subscribe(threadId: string, listener: (hint: ThreadHint) => void): () => void;
   // Says the thread may have a run to start or stop.
@@ -126,7 +132,12 @@ export function createSignals(options: SignalsOptions) {
     return [GAP, null];
   }
 
-  function send(channel: string, payload: unknown) {
+  function send(channel: string, payload: unknown, notified = false) {
+    // A statement of the transaction notified it already; this process hears it as it commits.
+    if (notified) {
+      options.afterCommit(() => emitter.emit(channel, payload));
+      return;
+    }
     let message = encode(channel, payload);
     if (Buffer.byteLength(message) > MAX_BYTES) {
       logger.warn({ channel, bytes: Buffer.byteLength(message) }, "signal too large; read again");
@@ -164,8 +175,11 @@ export function createSignals(options: SignalsOptions) {
   }
 
   return {
-    publish(threadId: string, hint: ThreadHint) {
-      send(threadId, hint);
+    publish(threadId: string, hint: ThreadHint, notified = false) {
+      send(threadId, hint, notified);
+    },
+    eventNotice(threadId: string, seq: SQL): SQL {
+      return sql`json_build_object('o', ${instanceId}::text, 'c', ${threadId}::text, 'p', json_build_object('kind', 'event', 'seq', ${seq}))::text`;
     },
     subscribe(threadId: string, listener: (hint: ThreadHint) => void) {
       subscriptions += 1;

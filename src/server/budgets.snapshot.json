@@ -1,13 +1,12 @@
 {
   "background script": {
     "counts": {
-      "1": 321,
-      "2": 337
+      "1": 309,
+      "2": 323
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 3",
       "admit (queue/store.ts) < <anonymous> (queue/queue.ts) × 1",
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 22",
       "begin write (threads/log.ts) < end (calls/jobs.ts) × 1",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 4",
       "begin write (threads/log.ts) < write (calls/jobs.ts) × 7",
@@ -63,10 +62,11 @@
       "lock (threads/store.ts) × 8",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 6",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 22",
       "notify write (threads/log.ts) < end (calls/jobs.ts) × 1",
-      "notify write (threads/log.ts) < held (calls/calls.ts) × 4",
-      "notify write (threads/log.ts) < write (calls/jobs.ts) × 7",
-      "notify write (threads/log.ts) < write (execution/worker.ts) × 15",
+      "notify write (threads/log.ts) < held (calls/calls.ts) × 1",
+      "notify write (threads/log.ts) < write (calls/jobs.ts) × 1",
+      "notify write (threads/log.ts) < write (execution/worker.ts) × 10",
       "on (tools/thread-tool-store.ts) × 4",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 5",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 2",
@@ -240,11 +240,10 @@
   },
   "decision beside waiting calls": {
     "counts": {
-      "2": 52,
-      "6": 52
+      "2": 51,
+      "6": 51
     },
     "statements at 6": [
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 1",
       "begin write (threads/log.ts) < decide (calls/calls.ts) × 1",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "commit write (threads/log.ts) < decide (calls/calls.ts) × 1",
@@ -283,10 +282,9 @@
     ]
   },
   "first run": {
-    "count": 67,
+    "count": 65,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 4",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 5",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 1",
       "commit write (threads/log.ts) < write (execution/worker.ts) × 5",
@@ -309,7 +307,8 @@
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
       "inOrg (tools/policy-store.ts) < rulesIn (tools/registry.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "notify write (threads/log.ts) < write (execution/worker.ts) × 5",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 4",
+      "notify write (threads/log.ts) < write (execution/worker.ts) × 3",
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 1",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
@@ -378,12 +377,11 @@
   },
   "later run": {
     "counts": {
-      "5": 50,
-      "15": 50
+      "5": 49,
+      "15": 49
     },
     "statements at 15": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 3",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 4",
       "commit write (threads/log.ts) < write (execution/worker.ts) × 4",
       "end (execution/store.ts) < end (execution/worker.ts) × 1",
@@ -402,7 +400,8 @@
       "hold (execution/store.ts) < <anonymous> (execution/worker.ts) × 2",
       "hold (execution/store.ts) < endIfDone (execution/worker.ts) × 1",
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
-      "notify write (threads/log.ts) < write (execution/worker.ts) × 4",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 3",
+      "notify write (threads/log.ts) < write (execution/worker.ts) × 3",
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 1",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
@@ -550,7 +549,6 @@
     },
     "statements at 10": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 1",
       "begin write (threads/log.ts) < post (queue/posts.ts) × 1",
       "commit write (threads/log.ts) < post (queue/posts.ts) × 1",
       "eventsWhere (threads/store.ts) × 1",
@@ -568,6 +566,7 @@
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "lock (threads/store.ts) × 1",
       "mark (views/read-store.ts) < posted (views/reads.ts) × 1",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 1",
       "notify write (threads/log.ts) < post (queue/posts.ts) × 1",
       "org (orgs/directory-store.ts) < scopes (access/access.ts) × 1",
       "resolve (orgs/auth.ts) < <anonymous> (app.ts) × 2",
@@ -592,11 +591,10 @@
   },
   "script pause": {
     "counts": {
-      "1": 160,
-      "2": 174
+      "1": 153,
+      "2": 165
     },
     "statements at 2": [
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 9",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 9",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 7",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
@@ -628,8 +626,9 @@
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 3",
       "move (calls/store.ts) < pause (calls/calls.ts) × 1",
-      "notify write (threads/log.ts) < held (calls/calls.ts) × 9",
-      "notify write (threads/log.ts) < write (execution/worker.ts) × 7",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 9",
+      "notify write (threads/log.ts) < held (calls/calls.ts) × 3",
+      "notify write (threads/log.ts) < write (execution/worker.ts) × 4",
       "on (tools/thread-tool-store.ts) × 1",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 3",
       "org (orgs/directory-store.ts) < agentScope (access/access.ts) × 1",
@@ -654,10 +653,9 @@
     ]
   },
   "script resume": {
-    "count": 136,
+    "count": 133,
     "statements": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 5",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 5",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 5",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
@@ -692,8 +690,9 @@
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 4",
-      "notify write (threads/log.ts) < held (calls/calls.ts) × 5",
-      "notify write (threads/log.ts) < write (execution/worker.ts) × 5",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 5",
+      "notify write (threads/log.ts) < held (calls/calls.ts) × 3",
+      "notify write (threads/log.ts) < write (execution/worker.ts) × 4",
       "on (tools/thread-tool-store.ts) × 2",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 2",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",
@@ -718,12 +717,11 @@
   },
   "script run": {
     "counts": {
-      "1": 184,
-      "2": 198
+      "1": 176,
+      "2": 188
     },
     "statements at 2": [
       "activeOn (execution/store.ts) < <anonymous> (execution/execution.ts) × 1",
-      "append (threads/store.ts) < <anonymous> (threads/log.ts) × 12",
       "begin write (threads/log.ts) < held (calls/calls.ts) × 8",
       "begin write (threads/log.ts) < write (execution/worker.ts) × 11",
       "builtinSwitchesAt (skills/store.ts) < withinSpace (skills/service.ts) × 2",
@@ -760,8 +758,9 @@
       "list (models/connection-store.ts) < modelsOf (models/service.ts) × 1",
       "made (calls/store.ts) < resumeOf (calls/calls.ts) × 1",
       "move (calls/store.ts) × 4",
-      "notify write (threads/log.ts) < held (calls/calls.ts) × 8",
-      "notify write (threads/log.ts) < write (execution/worker.ts) × 11",
+      "notify append (threads/store.ts) < <anonymous> (threads/log.ts) × 12",
+      "notify write (threads/log.ts) < held (calls/calls.ts) × 2",
+      "notify write (threads/log.ts) < write (execution/worker.ts) × 7",
       "on (tools/thread-tool-store.ts) × 2",
       "openFor (calls/store.ts) < <anonymous> (calls/calls.ts) × 4",
       "openFor (calls/store.ts) < closeFor (calls/calls.ts) × 1",

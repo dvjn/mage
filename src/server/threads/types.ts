@@ -1,6 +1,8 @@
 // The shapes the thread systems share: a thread, its branches and events, and the stores that keep
 // them, how far people have seen them and the pieces of replies in progress.
 
+import type { SQL } from "drizzle-orm";
+
 import type { ThreadRequest } from "@/server/execution/compaction.ts";
 import type { OpenModel } from "@/server/models/service.ts";
 import type { Aside } from "@/shared/threads/history.ts";
@@ -213,12 +215,14 @@ export interface ThreadStore {
   // Adds the event with the thread's next seq in one transaction, to the branch, the current one
   // when none is named. `title` names the thread, as from its first message, when it has no title
   // yet. What a call gave back is kept apart from the log when it is large, and the event stored
-  // says so in place of the value.
+  // says so in place of the value. `notify`, given the SQL of the event's seq, is an expression the
+  // statement selects too, so that what it notifies costs no statement of its own.
   append(
     threadId: string,
     event: NewEvent,
     title?: string,
     branchId?: string,
+    notify?: (seq: SQL) => SQL,
   ): Promise<StoredEvent>;
   // What the calls gave back that is kept apart from the log, by the id of the event that ended
   // each.

@@ -1,6 +1,9 @@
-// Writes to threads' event logs: appends events in one transaction, then tells the thread's
-// followers about each, so nothing is announced that was not stored, and people's feeds that the
-// thread may read differently now.
+// Writes to threads' event logs: appends events in one transaction, telling the thread's
+// followers about each and people's feeds that the thread may read differently now as it commits,
+// so nothing is announced that was not stored. Each append notifies the other instances in its
+// own statement, of itself and what the write queued before it.
+
+import type { SQL } from "drizzle-orm";
 
 import type { Sync, Transact } from "@/server/sync/sync.ts";
 import type { Signals } from "@/server/sync/signals.ts";
@@ -16,6 +19,8 @@ export interface ThreadLogOptions {
   join?: Transact;
   ordered: Sync["ordered"];
   holds?: Sync["holds"];
+  // Without it, what the write tells is notified in a statement of its own as it commits.
+  notifyIn?: Sync["notifyIn"];
 }
 
 export type ThreadLog = ReturnType<typeof createThreadLog>;
@@ -47,7 +52,7 @@ export function eventSummary(event: StoredEvent): ThreadEventSummary {
 }
 
 export function createThreadLog(options: ThreadLogOptions) {
-  const { threads, signals, transact, ordered } = options;
+  const { threads, signals, transact, ordered, notifyIn } = options;
   // A write inside a transaction that already holds every thread it locks joins it; else it is a
   // transaction, or a savepoint, of its own.
   const held = (ids: string[]) =>
@@ -79,16 +84,17 @@ export function createThreadLog(options: ThreadLogOptions) {
           checked = true;
         });
         if (hold && !checked) await hold(false);
-        const result = await work(async (event, title, to) => {
-          const stored = await threads.append(threadId, event, title, to ?? branchId);
+        // Run changes made in the write, such as waiting for a decision, show too. Told as the
+        // write commits, and only if it does, as each event is; queued first, so the write's
+        // first append notifies it.
+        signals.changed({ threadId });
+        return work(async (event, title, to) => {
+          const notify = notifyIn && ((seq: SQL) => notifyIn(signals.eventNotice(threadId, seq)));
+          const stored = await threads.append(threadId, event, title, to ?? branchId, notify);
           appended.push(stored);
+          signals.publish(threadId, { kind: "event", seq: stored.seq }, !!notify);
           return stored;
         });
-        // Told as the write commits, and only if it does.
-        for (const event of appended) signals.publish(threadId, { kind: "event", seq: event.seq });
-        // Run changes made in the write, such as waiting for a decision, show too.
-        signals.changed({ threadId });
-        return result;
       });
       return { result, events: appended.map(eventSummary) };
     },

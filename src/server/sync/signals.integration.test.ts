@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createLogger } from "@/server/kernel/logger.ts";
@@ -71,6 +72,37 @@ describe("signals", () => {
       ).rejects.toThrow("no");
       a.signals.publish("thread", { kind: "event", seq: 2 });
     });
+    await vi.waitFor(() => expect(b.heard).toEqual([2]));
+    expect(a.heard).toEqual([2]);
+  });
+
+  it("notified by a statement of their transaction are heard only as it commits, after what it queued before", async () => {
+    const { a, b } = await twoKernels();
+    await a.transact(async () => {
+      a.signals.publish("thread", { kind: "event", seq: 1 });
+      await a.db.execute(sql`select ${a.notifyIn(a.signals.eventNotice("thread", sql`2`))}`);
+      a.signals.publish("thread", { kind: "event", seq: 2 }, true);
+      await pause(50);
+      expect(a.heard).toEqual([]);
+      expect(b.heard).toEqual([]);
+    });
+    expect(a.heard).toEqual([1, 2]);
+    await vi.waitFor(() => expect(b.heard).toEqual([1, 2]));
+    // Each once: what the statement notified left the queue.
+    a.signals.publish("thread", { kind: "event", seq: 3 });
+    await vi.waitFor(() => expect(b.heard).toEqual([1, 2, 3]));
+  });
+
+  it("notified by a statement of their transaction are never heard when it rolls back", async () => {
+    const { a, b } = await twoKernels();
+    await expect(
+      a.transact(async () => {
+        await a.db.execute(sql`select ${a.notifyIn(a.signals.eventNotice("thread", sql`1`))}`);
+        a.signals.publish("thread", { kind: "event", seq: 1 }, true);
+        throw new Error("no");
+      }),
+    ).rejects.toThrow("no");
+    a.signals.publish("thread", { kind: "event", seq: 2 });
     await vi.waitFor(() => expect(b.heard).toEqual([2]));
     expect(a.heard).toEqual([2]);
   });

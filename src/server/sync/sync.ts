@@ -3,7 +3,7 @@
 // it keeps, rows taken as they come due, work one instance does at a time, and the instance's name
 // among the others.
 
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { ulid } from "ulid";
 
 import type { Db } from "@/server/db/db.ts";
@@ -46,6 +46,15 @@ export function createSync(deps: {
   });
   const { db, transact, join, snapshot, afterCommit, inTransaction, ordered, holds, outside } =
     transactor;
+
+  // An expression for a statement of the transaction under way to select, which notifies what
+  // the transaction queued so far and then the messages given, so that its commit needs no
+  // statement of its own for them. Postgres delivers them as it commits, and never when it rolls
+  // back; what the statement took is off the queue, as a savepoint rolled back drops its queue.
+  function notifyIn(...messages: SQL[]): SQL {
+    const all = [...transactor.take().map((one) => sql`${one}::text`), ...messages];
+    return sql`(select count(*) from (select pg_notify(${CHANNEL}, m) from unnest(array[${sql.join(all, sql`, `)}]::text[]) as m) as n)`;
+  }
   const signals = createSignals({
     instanceId,
     logger: deps.logger,
@@ -100,6 +109,7 @@ export function createSync(deps: {
     transact,
     join,
     snapshot,
+    notifyIn,
     afterCommit,
     inTransaction,
     ordered,

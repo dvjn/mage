@@ -302,6 +302,7 @@ export function compose(deps: ComposeDeps) {
     join: sync.join,
     ordered: sync.ordered,
     holds: sync.holds,
+    notifyIn: sync.notifyIn,
   });
   const spaces = createSpaces({
     spaces: spaceStore,

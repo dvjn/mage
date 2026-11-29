@@ -625,7 +625,7 @@ export function createThreadStore(db: Db): ThreadStore {
 
     // Into the branch, the current one when none is named; what lists say of the thread's newest
     // message follows its current branch alone.
-    async append(threadId, event, title, branchId) {
+    async append(threadId, event, title, branchId, notify) {
       const id = ulid();
       const { data, result } = logged(event);
       const col = (c: { name: string }) => sql.identifier(c.name);
@@ -659,6 +659,7 @@ export function createThreadStore(db: Db): ThreadStore {
                  e.actor_kind as "actorKind", e.actor_user_id as "actorUserId",
                  ${user.name} as "actorName", ${userHandle.handle} as "actorHandle",
                  ${orgFormerMember.removedAt} as "actorRemovedAt", e.data, e.created_at as "createdAt"
+                 ${notify ? sql`, ${notify(sql`e.seq`)} as notified` : sql``}
             from e
             join t on true
             join ${space} on ${space.id} = t.space_id
@@ -668,8 +669,9 @@ export function createThreadStore(db: Db): ThreadStore {
                   and ${orgFormerMember.userId} = e.actor_user_id`)
       ).rows[0];
       if (!row) throw new Error(`thread ${threadId} not found`);
+      const { notified: _, ...stored } = row as EventRow & { notified?: unknown };
       return storedOf({
-        ...row,
+        ...stored,
         data: typeof row.data === "string" ? JSON.parse(row.data) : row.data,
         createdAt: new Date(row.createdAt),
         actorRemovedAt: row.actorRemovedAt === null ? null : new Date(row.actorRemovedAt),

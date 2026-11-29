@@ -227,6 +227,10 @@ export function createTransactor(root: Db, options: TransactorOptions) {
     // Runs the work outside whatever transaction its caller is in, as work that outlives it must.
     detached: <T>(work: () => T): T => units.exit(work),
 
+    // Takes what the transaction under way queued so far, at its own level, for a statement of it
+    // to notify; outside one, nothing.
+    take: (): unknown[] => current()?.queued.splice(0) ?? [],
+
     // Whether the transaction under way holds the lock of the scope's row.
     holds: (scope: string, id: string) => heldBy(current(), scope).includes(id),
 
