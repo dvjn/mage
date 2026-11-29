@@ -4,11 +4,11 @@
 
 import type { Run } from "@/server/execution/execution.ts";
 
-import type { Calls, WaitingCall } from "@/server/calls/calls.ts";
+import type { Calls, WaitingCall, WaitingLoaded } from "@/server/calls/calls.ts";
 
 export interface NeedsOptions {
   // The tool calls and the jobs tools start or people move there, when given.
-  calls?: Pick<Calls, "find" | "waitingOn">;
+  calls?: Pick<Calls, "find" | "waitingOn" | "waitingLoad">;
 }
 
 export type Needs = ReturnType<typeof createNeeds>;
@@ -62,9 +62,14 @@ export function createNeeds(options: NeedsOptions) {
     return waiting.find((one) => !one.call.background && one.call.runId === run.id) ?? null;
   }
 
-  // The calls of the threads that wait for a person, by thread, in the order they were asked for.
-  async function waitingIn(reader: WaitReader, threadIds: readonly string[]) {
-    const found = (await calls?.waitingOn(reader, threadIds)) ?? [];
+  // The calls of the threads that wait for a person, by thread, in the order they were asked for;
+  // from what was read of them for every reader when given.
+  async function waitingIn(
+    reader: WaitReader,
+    threadIds: readonly string[],
+    loaded?: WaitingLoaded,
+  ) {
+    const found = (await calls?.waitingOn(reader, threadIds, loaded)) ?? [];
     return Map.groupBy(
       found.toSorted((a, b) => a.row.seq - b.row.seq),
       (one) => one.call.threadId,
@@ -78,8 +83,12 @@ export function createNeeds(options: NeedsOptions) {
 
   return {
     // The calls of the threads that wait for a person, by thread, in the order they were asked
-    // for, each with whether the reader may act on it.
-    of: async (reader: WaitReader, threadIds: readonly string[]) => waitingIn(reader, threadIds),
+    // for, each with whether the reader may act on it; from what `load` read of them when given.
+    of: async (reader: WaitReader, threadIds: readonly string[], loaded?: WaitingLoaded) =>
+      waitingIn(reader, threadIds, loaded),
+    // What waits for a person in the threads, read alike for every reader.
+    load: async (threadIds: readonly string[]): Promise<WaitingLoaded> =>
+      (await calls?.waitingLoad(threadIds)) ?? [],
     standing: runActivity,
     runWaitsOn,
     waitsFor: callWaitsFor,

@@ -131,6 +131,16 @@ export interface WaitingCall {
   risk: ToolRisk;
 }
 
+// What waits for a person in some threads, read alike for every reader: by thread, its space, its
+// calls that wait, their rows and whose words its agent read.
+export type WaitingLoaded = {
+  thread: Thread;
+  space: Space;
+  calls: Call[];
+  records: ReadonlyMap<string, CallRecord>;
+  words: Word[];
+}[];
+
 export interface CallsOptions {
   store: CallStore;
   threads: Pick<ThreadStore, "find" | "findAll" | "eventsAt" | "lastRan" | "results">;
@@ -409,6 +419,30 @@ export function createCalls(options: CallsOptions) {
     ).result;
   }
 
+  // What waits for a person in the threads, alike for every reader: by thread, the thread, its
+  // space, its calls that wait, their rows and whose words its agent read, each read once.
+  async function waitingLoad(threadIds: readonly string[]): Promise<WaitingLoaded> {
+    const waiting = await store.waiting(threadIds);
+    const byThread = Map.groupBy(waiting, (call) => call.threadId);
+    // Their threads, and each space they are in, read once for them all.
+    const threadsOf = new Map(
+      (await threads.findAll([...byThread.keys()])).map((thread) => [thread.id, thread]),
+    );
+    const spaces = new Map<string, Awaited<ReturnType<typeof spaceStore.find>>>();
+    const loaded: WaitingLoaded = [];
+    for (const [threadId, calls] of byThread) {
+      const thread = threadsOf.get(threadId);
+      if (thread && !spaces.has(thread.spaceId)) {
+        spaces.set(thread.spaceId, await spaceStore.find(thread.spaceId));
+      }
+      const space = thread && spaces.get(thread.spaceId);
+      if (!thread || !space) continue;
+      const records = await callRecords(threads, threadId, calls);
+      const words = await options.queue.words(threadId);
+      loaded.push({ thread, space, calls, records, words });
+    }
+    return loaded;
+  }
   return {
     // Records the calls a model step asked for, each with whether it waits for a decision or an
     // answer. A call of a tool not offered, or left out of the request and not turned on, or with
@@ -974,30 +1008,20 @@ export function createCalls(options: CallsOptions) {
     // The calls of the threads that wait for a person, as their rows say.
     waitingIn: async (threadIds: readonly string[]) => store.waiting(threadIds),
 
-    // The calls of the threads that wait for a person, each with whether the reader may act on it.
+    waitingLoad,
+
+    // The calls of the threads that wait for a person, each with whether the reader may act on it;
+    // from what was read of them for every reader when given.
     async waitingOn(
       reader: { userId: string; states?: CallStates },
       threadIds: readonly string[],
+      loaded?: WaitingLoaded,
     ): Promise<WaitingCall[]> {
-      const waiting = await store.waiting(threadIds);
+      const each = loaded ?? (await waitingLoad(threadIds));
       const found: WaitingCall[] = [];
-      const byThread = Map.groupBy(waiting, (call) => call.threadId);
-      // Their threads, and each space they are in, read once for them all.
-      const threadsOf = new Map(
-        (await threads.findAll([...byThread.keys()])).map((thread) => [thread.id, thread]),
-      );
-      const spaces = new Map<string, Awaited<ReturnType<typeof spaceStore.find>>>();
       // The tools of each space and the reader in each thread tree, read once for them all.
       const states = reader.states ?? options.tools.callStates(reader.userId);
-      for (const [threadId, calls] of byThread) {
-        const thread = threadsOf.get(threadId);
-        if (thread && !spaces.has(thread.spaceId)) {
-          spaces.set(thread.spaceId, await spaceStore.find(thread.spaceId));
-        }
-        const space = thread && spaces.get(thread.spaceId);
-        if (!thread || !space) continue;
-        const records = await callRecords(threads, threadId, calls);
-        const words = await options.queue.words(threadId);
+      for (const { thread, space, calls, records, words } of each) {
         for (const call of calls) {
           const row = records.get(call.id);
           if (!row) continue;
