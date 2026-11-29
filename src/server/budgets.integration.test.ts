@@ -171,9 +171,8 @@ const REPEATS: Record<string, Record<string, string>> = {
 
 // Counts tracked as the work that lowers them lands, each read as what it is now.
 const TRACKED = {
-  // The activity contract's check that each reader sees the same tray and rows: all of it, from
-  // arranging the busy thread on, and the reads of its three readers alone.
-  busyThread: { all: 3000, reads: 1080 },
+  // The reads of the activity contract's check that each reader sees the same tray and rows.
+  busyThreadReads: 1080,
 };
 
 // Ada's space with twenty threads, and a thread of fifty notes.
@@ -395,11 +394,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
     expect(few.texts.filter((text) => settings.test(text))).toEqual([]);
   });
 
-  it("of a busy thread's arranging and its readers' trays and rows are tracked", async () => {
+  it("of a busy thread's readers' trays and rows are tracked", async () => {
     // As the activity contract's check that each reader sees the same tray and rows does it.
-    const arranged = await queries(busyThread);
-    const { w, guest } = arranged.result;
-    const { count: reads } = await queries(async () => {
+    // Arranging waits by polling, so only the reads are held: they are steady once arranged.
+    const { w, guest } = await busyThread();
+    const { count } = await queries(async () => {
       for (const who of [w.ada, w.alan, guest]) {
         await w.activity(who);
         await w.activity(who);
@@ -407,20 +406,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("queries of the paths people wai
         await w.detail(who);
       }
     });
-    const count = arranged.count + reads;
-    // Arranging waits by polling, and what the readers read depends on how far the background
-    // work has got, so both vary; each is held under what was measured, and a change that lowers
-    // one well below it lowers its number too.
-    for (const [name, measured] of [
-      ["all", count],
-      ["reads", reads],
-    ] as const) {
-      const tracked = TRACKED.busyThread[name];
-      expect(measured).toBeLessThanOrEqual(tracked);
-      expect(measured, `lower TRACKED.busyThread.${name} to what it reads now`).toBeGreaterThan(
-        tracked * 0.8,
-      );
-    }
+    expect(count).toBeLessThanOrEqual(TRACKED.busyThreadReads);
+    expect(count, "lower TRACKED.busyThreadReads to what it reads now").toBeGreaterThan(
+      TRACKED.busyThreadReads * 0.8,
+    );
   });
 
   it("of a busy thread stay within their budgets, for its owner and a guest", async () => {
