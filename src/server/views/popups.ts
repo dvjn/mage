@@ -4,6 +4,7 @@
 // thread's title.
 
 import { ASK_TOOL } from "@/shared/ask.ts";
+import { statusOf } from "@/shared/thread-status.ts";
 import type { ThreadListItem } from "@/shared/threads/list.ts";
 
 // How long a pop-up's line from a message may be.
@@ -48,6 +49,12 @@ export function marksOf(item: ThreadListItem): PopupMarks {
     failed: item.standing.failed?.seq ?? 0,
     waiting: waitingSince(item),
   };
+}
+
+// Whether the thread's newest notable event reaches the reader only once the work under way in it
+// ends, as a reply does that is read in the same moment as the run it ends, still running.
+export function heldByWork(item: ThreadListItem, me: string) {
+  return item.status !== "unread" && statusOf({ ...item.standing, run: null }, me) === "unread";
 }
 
 // The newer of each mark.

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { ASK_TOOL } from "@/shared/ask.ts";
 import type { ListedSubagent, ThreadListItem, ThreadStanding } from "@/shared/threads/list.ts";
 
-import { isNewer, latest, marksOf, popupLine, popupTag, reached } from "./popups.ts";
+import { heldByWork, isNewer, latest, marksOf, popupLine, popupTag, reached } from "./popups.ts";
 
 const since = "2026-11-01T00:00:00.000Z";
 
@@ -84,6 +84,21 @@ describe("a pop-up", () => {
   it("marks what a thread names whether or not it reaches the reader", () => {
     const read = item("read", { failed: { seq: 3, error: "No" }, run: guarded });
     expect(marksOf(read)).toEqual({ unread: 7, failed: 3, waiting: since });
+  });
+
+  it.each([
+    [
+      "a reply under a run still going",
+      item("working", { run: { status: "running", since } }),
+      true,
+    ],
+    ["a reply under a run paused", item("paused", { run: guarded }), true],
+    ["a reply that reaches them", item("unread"), false],
+    ["a reply in a thread they do not follow", item("working", { following: false }), false],
+    ["their own message", item("working", { lastNotableBy: "me" }), false],
+    ["what they have seen", item("working", { lastSeenSeq: 7 }), false],
+  ])("holds back %s, by the work alone", (_name, thread, held) => {
+    expect(heldByWork(thread, "me")).toBe(held);
   });
 
   it("is newer only for an event past the one marked", () => {

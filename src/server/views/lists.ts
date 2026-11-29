@@ -48,6 +48,7 @@ import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Levels } from "./levels.ts";
 import {
+  heldByWork,
   isNewer,
   latest,
   marksOf,
@@ -549,6 +550,8 @@ export function createLists(options: ListsOptions) {
       // The events each thread told named, whether or not they reached them, so a pop-up marks only
       // an event newer than any told of before: not one that reaches them only now, as when they
       // follow the thread. A thread not told before marks an event written since the feed opened.
+      // An event the work under way still hides is not yet told: it reaches them once the work ends,
+      // also when a beat read the thread with the event written and the work not yet ended.
       const told = new Map<string, PopupMarks>();
       const openedAt = now();
       // The changes among those told that newly reach them, with what their pop-ups say.
@@ -560,19 +563,36 @@ export function createLists(options: ListsOptions) {
         );
         const marked = new Map<string, Reached>();
         const unknown: { item: ThreadListItem; event: Reached }[] = [];
+        const heldUnknown: ThreadListItem[] = [];
         for (const item of items.values()) {
           const event = reached(item);
           const before = told.get(item.id);
           if (event && before && isNewer(event, before)) marked.set(item.id, event);
           else if (event && !before) unknown.push({ item, event });
-          told.set(item.id, before ? latest(before, marksOf(item)) : marksOf(item));
+          const marks = marksOf(item);
+          if (heldByWork(item, principal.userId)) {
+            marks.unread = 0;
+            if (!before) heldUnknown.push(item);
+          }
+          told.set(item.id, before ? latest(before, marks) : marks);
         }
         const written = await threads.writtenSince(
-          unknown.flatMap(({ item, event }) =>
-            event.kind === "waiting" ? [] : [{ threadId: item.id, seq: event.mark }],
-          ),
+          [
+            ...unknown.flatMap(({ item, event }) =>
+              event.kind === "waiting" ? [] : [{ threadId: item.id, seq: event.mark }],
+            ),
+            ...heldUnknown.map((item) => ({
+              threadId: item.id,
+              seq: item.standing.lastNotableSeq,
+            })),
+          ],
           openedAt,
         );
+        // A held event from before the feed opened was never theirs to be told of.
+        for (const item of heldUnknown) {
+          const seq = item.standing.lastNotableSeq;
+          if (!written.has(`${item.id}:${seq}`)) told.get(item.id)!.unread = seq;
+        }
         for (const { item, event } of unknown) {
           const fresh =
             event.kind === "waiting"
