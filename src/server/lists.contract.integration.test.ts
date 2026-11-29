@@ -5,7 +5,13 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
+import {
+  eventually,
+  expect,
+  type Person,
+  type World,
+  world,
+} from "@/server/app/testing/contract.ts";
 import type { SharedThread } from "@/shared/guests.ts";
 import type { ListedSubagent, ThreadListItem, ThreadSidebar } from "@/shared/threads/list.ts";
 import type { ThreadSearchResult } from "@/shared/threads/search.ts";

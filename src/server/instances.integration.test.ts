@@ -2,11 +2,11 @@ import { sql } from "drizzle-orm";
 import { UnsecuredJWT } from "jose";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { createCipher } from "@/server/kernel/cipher.ts";
-import { createCredentialStore } from "@/server/models/credential-store.ts";
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { probe } from "@/server/testing/contract.ts";
-import { expireLeases } from "@/server/testing/database.ts";
+import { createCipher } from "@/server/platform/kernel/cipher.ts";
+import { createCredentialStore } from "@/server/capabilities/models/credential-store.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { probe } from "@/server/app/testing/contract.ts";
+import { expireLeases } from "@/server/app/testing/database.ts";
 import {
   type AgentInstance,
   type Instance,
@@ -19,10 +19,10 @@ import {
   restore,
   stall,
   thaw,
-} from "@/server/testing/instances.ts";
-import { openFeed, openStream } from "@/server/testing/sse.ts";
-import { MCP_ORIGIN, setup } from "@/server/testing/workspace.ts";
-import { LIVE_LIMIT, RUNNING_LIMIT } from "@/server/subagents/subagents.ts";
+} from "@/server/app/testing/instances.ts";
+import { openFeed, openStream } from "@/server/app/testing/sse.ts";
+import { MCP_ORIGIN, setup } from "@/server/app/testing/workspace.ts";
+import { LIVE_LIMIT, RUNNING_LIMIT } from "@/server/runtime/subagents/subagents.ts";
 import { BACKGROUND_LIMIT } from "@/shared/jobs.ts";
 import { LARGE_RESULT_CHARS, type LiveChunk } from "@/shared/threads/events.ts";
 
@@ -1546,7 +1546,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("instances under load", () => {
     );
     replying = false;
     await reply;
-    expect(await b.queue.stranded()).toEqual([]);
+    expect(await b.runStore.stranded()).toEqual([]);
     const taken = await b.db.execute<{ count: string }>(
       sql`select count(*) from thread_input where status = 'waiting'`,
     );
@@ -1795,7 +1795,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("instances racing over subagents
       sql`select distinct thread_id from run where thread_id in ${sql.raw(`('${siblings.join("','")}')`)}`,
     );
     expect(ran.rows).toHaveLength(RUNNING_LIMIT + 3);
-    expect(await b.queue.stranded()).toEqual([]);
+    expect(await b.runStore.stranded()).toEqual([]);
   });
 
   it("bring back one of two archived subagents asked for at once on two instances, with one place left", async () => {

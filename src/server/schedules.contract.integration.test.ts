@@ -4,7 +4,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { expect, MINUTE, type World, world } from "@/server/testing/contract.ts";
+import { expect, MINUTE, type World, world } from "@/server/app/testing/contract.ts";
 
 const HOUR = 60 * MINUTE;
 

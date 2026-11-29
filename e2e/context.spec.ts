@@ -162,8 +162,12 @@ test.describe("at phone width", () => {
     await expect(replies(page).last()).toContainText("I have read 1 message,");
     await idle(page);
     const box = page.getByLabel("Message", { exact: true });
-    await box.fill("Big\n^status 400 prompt is too long: 250000 tokens > 200000 maximum");
+    const big = "Big\n^status 400 prompt is too long: 250000 tokens > 200000 maximum";
+    await box.fill(big);
+    await expect(box).toHaveValue(big);
     await box.press("Enter");
+    // The run fails first, then the composer gives way to the notice.
+    await expect(page.getByText("The thread is too long for the model.")).toBeVisible();
     const notice = page.getByText("Context full", { exact: true });
     await expect(notice).toBeVisible();
 

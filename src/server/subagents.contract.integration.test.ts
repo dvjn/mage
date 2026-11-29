@@ -4,7 +4,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, type World, world } from "@/server/testing/contract.ts";
+import { eventually, expect, type World, world } from "@/server/app/testing/contract.ts";
 
 // Has the thread's agent start subagents in one step, answering their threads by label.
 async function started(w: World, ...names: string[]) {

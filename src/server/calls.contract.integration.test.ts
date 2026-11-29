@@ -4,7 +4,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, type World, world } from "@/server/testing/contract.ts";
+import { eventually, expect, type World, world } from "@/server/app/testing/contract.ts";
 
 // The thread with a guarded call asked for and waiting for a decision.
 async function waitingCall(tool = "probe.guarded") {

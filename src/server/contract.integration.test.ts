@@ -1,11 +1,11 @@
 // The contract with the web client, kept as a file so that any change to it shows as a diff: every
 // route the server answers, every schema the two share, and every event of the live streams.
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { setup } from "@/server/testing/workspace.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 import { STREAMS } from "@/shared/streams.ts";
 
 const SNAPSHOT = "../shared/contract.snapshot.json";

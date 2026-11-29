@@ -2,8 +2,11 @@
 // the pieces of a reply each protocol writes as server-sent events, and the driver that streams
 // them at the script's pace, stalls, refuses, fails or drops as the script says.
 
-import type { ModelMessage } from "../../src/server/models/gateway.ts";
-import { type ScriptStep, scriptStep } from "../../src/server/models/hosts/fake-script.ts";
+import type { ModelMessage } from "../../src/server/capabilities/models/gateway.ts";
+import {
+  type ScriptStep,
+  scriptStep,
+} from "../../src/server/capabilities/models/hosts/fake-script.ts";
 import { wireToolName } from "../../src/shared/tools.ts";
 
 export type Message = Exclude<ModelMessage, { role: "change" }>;

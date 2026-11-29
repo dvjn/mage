@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { openFeed, openStream } from "@/server/testing/sse.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import { openFeed, openStream } from "@/server/app/testing/sse.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 
 // Posts quiet asides, which wake no agent, so the log holds only these messages.
 async function withThread(messages: string[]) {

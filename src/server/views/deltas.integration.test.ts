@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
-import { openStream } from "@/server/testing/sse.ts";
-import { setup } from "@/server/testing/workspace.ts";
+import { openStream } from "@/server/app/testing/sse.ts";
+import { setup } from "@/server/app/testing/workspace.ts";
 import type { DeltaBatch } from "@/shared/threads/events.ts";
 import { transcriptOf } from "@/shared/transcript.ts";
 import { withPieces } from "@/web/threads/event-stream.ts";
 
-import { eventSummary } from "@/server/threads/log.ts";
+import { eventSummary } from "@/server/journal/log/index.ts";
 
 async function until(check: () => boolean | Promise<boolean>) {
   for (let tries = 0; tries < 200; tries += 1) {

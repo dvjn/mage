@@ -3,8 +3,8 @@
 
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { agentThread } from "@/server/testing/agent-thread.ts";
-import { busyThread } from "@/server/testing/busy-thread.ts";
+import { agentThread } from "@/server/app/testing/agent-thread.ts";
+import { busyThread } from "@/server/app/testing/busy-thread.ts";
 
 describe("a reader", () => {
   it("is read once for a thread's detail, its rows and its tray", async () => {

@@ -7,16 +7,16 @@
 // follows those changes for every thread the reader can read. Threads of an archived space stay
 // out of search and the feed.
 
-import { filterAsync } from "@/server/kernel/async.ts";
-import type { Subagents } from "@/server/subagents/subagents.ts";
-import type { Run, RunReads } from "@/server/execution/execution.ts";
-import type { GuestStore, GuestThread } from "@/server/guests/service.ts";
+import { filterAsync } from "@/server/platform/kernel/index.ts";
+import type { Subagents } from "@/server/runtime/subagents/index.ts";
+import type { Run, RunReads } from "@/server/runtime/execution/index.ts";
+import type { GuestStore, GuestThread } from "@/server/tenancy/guests/index.ts";
 
-import type { Signals } from "@/server/sync/signals.ts";
-import type { Models, OrgModels } from "@/server/models/service.ts";
-import type { Principal } from "@/server/orgs/identity.ts";
-import { type Space, type SpaceStore, type Spaces } from "@/server/spaces/service.ts";
-import type { Access, ThreadAccess } from "@/server/access/access.ts";
+import type { Signals, Transact } from "@/server/platform/sync/index.ts";
+import type { Models, OrgModels } from "@/server/capabilities/models/index.ts";
+import type { Principal } from "@/server/platform/identity.ts";
+import type { Space, SpaceStore, Spaces } from "@/server/tenancy/spaces/index.ts";
+import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { SharedThread } from "@/shared/guests.ts";
 import type { Page, PageParams } from "@/shared/paging.ts";
 import { statusOf, type ThreadShow, type ThreadStatus } from "@/shared/thread-status.ts";
@@ -34,20 +34,21 @@ import type { ThreadSearchResult } from "@/shared/threads/search.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";
 
 import type {
-  ListedThread,
   Listed,
+  ListedThread,
   ListWindow,
   Thread,
   ThreadListFilter,
   ThreadStore,
   ThreadWriters,
-} from "@/server/threads/types.ts";
+} from "@/server/journal/thread/index.ts";
 
-import { threadSummary } from "@/server/threads/threads.ts";
+import { threadSummary } from "@/server/admission/threads/index.ts";
 import type { Needs } from "./needs.ts";
 import type { Follows } from "./follows.ts";
 import type { Levels } from "./levels.ts";
 import {
+  heldByWork,
   isNewer,
   latest,
   marksOf,
@@ -63,7 +64,7 @@ export interface ListsOptions {
   spaces: Spaces;
   // Reads a thread's space for its defaults, whoever reads the thread.
   spaceStore: Pick<SpaceStore, "find">;
-  access: Pick<ThreadAccess, "of">;
+  access: Pick<ThreadAccess, "scopes">;
   guests: Pick<GuestStore, "threadsOf" | "sharedListed">;
   threads: ThreadStore;
   runs: Pick<RunReads, "activeIn" | "activeInSpace">;
@@ -73,6 +74,8 @@ export interface ListsOptions {
   reads: Pick<Reads, "seen">;
   follows: Pick<Follows, "of">;
   levels: Pick<Levels, "standing">;
+  // Runs reads that must agree with each other as of one moment.
+  snapshot: Transact;
   // The subagents threads' agents start, when given.
   subagents?: Pick<Subagents, "ofParents">;
   now?: () => Date;
@@ -90,6 +93,10 @@ interface ItemsOptions {
 export const SEARCH_LIMIT = 200;
 // How long an feed gathers changes before telling them.
 const INBOX_DELAY_MS = 50;
+// The most threads one flush reads; the rest wait for the next. Many threads changing at once would
+// otherwise be read in one go, every query of the flush taking all their ids and its snapshot held
+// open for as long as that takes.
+const FLUSH_LIMIT = 200;
 // How far back the feed's next ask is held by a write still open. A run's writes are held no longer
 // than its lease (30 s by default): an instance that stalls past it has its run taken over and what
 // it writes after refused, so a transaction open longer holds back nothing that is still to be told.
@@ -139,6 +146,7 @@ export function createLists(options: ListsOptions) {
     follows,
     levels,
     subagents,
+    snapshot,
   } = options;
   const now = options.now ?? (() => new Date());
 
@@ -273,29 +281,16 @@ export function createLists(options: ListsOptions) {
     );
   }
 
-  // How the reader comes to the thread, when they can read it and its space is not archived.
-  async function listedAccess(principal: Principal, thread: Thread) {
-    const read = await access.of(principal, thread);
-    return read && !read.space?.archived ? read.via : null;
-  }
-
   // How the reader comes to each thread, when they can read it and its space is not archived; read
-  // once per space for a member of it, whose standing there holds for all its threads, and per
-  // thread for a guest.
+  // at once for all of them.
   async function listedAccessOf(principal: Principal, list: readonly Thread[]) {
-    const vias = new Map<string, Access | null>();
-    for (const inSpace of Map.groupBy(list, (thread) => thread.spaceId).values()) {
-      const [first, ...rest] = inSpace;
-      const read = await access.of(principal, first!);
-      if (read?.space?.archived || read?.via?.via === "space") {
-        const via = read.space?.archived ? null : read.via;
-        for (const thread of inSpace) vias.set(thread.id, via);
-        continue;
-      }
-      vias.set(first!.id, read?.via ?? null);
-      for (const thread of rest) vias.set(thread.id, await listedAccess(principal, thread));
-    }
-    return vias;
+    const read = await access.scopes(principal, list);
+    return new Map(
+      list.map((thread) => {
+        const one = read.get(thread.id);
+        return [thread.id, one && !one.space?.archived ? one.via : null];
+      }),
+    );
   }
 
   // The threads as the reader's list feed tells them, by the id asked for, or null for one not in
@@ -562,6 +557,8 @@ export function createLists(options: ListsOptions) {
       // The events each thread told named, whether or not they reached them, so a pop-up marks only
       // an event newer than any told of before: not one that reaches them only now, as when they
       // follow the thread. A thread not told before marks an event written since the feed opened.
+      // An event the work under way still hides is not yet told: it reaches them once the work ends,
+      // also when a beat read the thread with the event written and the work not yet ended.
       const told = new Map<string, PopupMarks>();
       const openedAt = now();
       // The changes among those told that newly reach them, with what their pop-ups say.
@@ -573,19 +570,36 @@ export function createLists(options: ListsOptions) {
         );
         const marked = new Map<string, Reached>();
         const unknown: { item: ThreadListItem; event: Reached }[] = [];
+        const heldUnknown: ThreadListItem[] = [];
         for (const item of items.values()) {
           const event = reached(item);
           const before = told.get(item.id);
           if (event && before && isNewer(event, before)) marked.set(item.id, event);
           else if (event && !before) unknown.push({ item, event });
-          told.set(item.id, before ? latest(before, marksOf(item)) : marksOf(item));
+          const marks = marksOf(item);
+          if (heldByWork(item, principal.userId)) {
+            marks.unread = 0;
+            if (!before) heldUnknown.push(item);
+          }
+          told.set(item.id, before ? latest(before, marks) : marks);
         }
         const written = await threads.writtenSince(
-          unknown.flatMap(({ item, event }) =>
-            event.kind === "waiting" ? [] : [{ threadId: item.id, seq: event.mark }],
-          ),
+          [
+            ...unknown.flatMap(({ item, event }) =>
+              event.kind === "waiting" ? [] : [{ threadId: item.id, seq: event.mark }],
+            ),
+            ...heldUnknown.map((item) => ({
+              threadId: item.id,
+              seq: item.standing.lastNotableSeq,
+            })),
+          ],
           openedAt,
         );
+        // A held event from before the feed opened was never theirs to be told of.
+        for (const item of heldUnknown) {
+          const seq = item.standing.lastNotableSeq;
+          if (!written.has(`${item.id}:${seq}`)) told.get(item.id)!.unread = seq;
+        }
         for (const { item, event } of unknown) {
           const fresh =
             event.kind === "waiting"
@@ -609,17 +623,28 @@ export function createLists(options: ListsOptions) {
       };
       async function flush() {
         timer = undefined;
-        // What changes while these are read waits for the next time.
-        const ids = [...pending];
-        pending.clear();
+        // What changes while these are read, and those past the limit, wait for the next time.
+        const ids = [...pending].slice(0, FLUSH_LIMIT);
+        for (const id of ids) pending.delete(id);
+        if (pending.size > 0) soon();
         let items: Awaited<ReturnType<typeof feedItems>>;
         let popups: Awaited<ReturnType<typeof popupsOf>>;
         try {
-          items = await feedItems(principal, ids);
-          popups = await popupsOf([...items.values()].flatMap((item) => item ?? []));
+          // As of one moment, so a thread is not told with a run read before a commit and what
+          // that run wrote read after it.
+          ({ items, popups } = await snapshot(async () => {
+            const items = await feedItems(principal, ids);
+            return {
+              items,
+              popups: await popupsOf([...items.values()].flatMap((item) => item ?? [])),
+            };
+          }));
         } catch (err) {
-          // Told at the next flush, as the beat that found them does not find them again.
-          for (const id of ids) pending.add(id);
+          // Told at the next flush, as the beat that found them does not find them again, ahead
+          // of what came after them.
+          const after = [...pending];
+          pending.clear();
+          for (const id of [...ids, ...after]) pending.add(id);
           throw err;
         }
         // One thread's pop-up goes with the first change that tells it.

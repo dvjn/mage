@@ -5,21 +5,24 @@ import type {
   ModelGateway,
   ModelMessage,
   ModelRequest,
-} from "@/server/models/gateway.ts";
-import { ModelError } from "@/server/models/gateway.ts";
+} from "@/server/capabilities/models/gateway.ts";
+import { ModelError } from "@/server/capabilities/models/gateway.ts";
 import {
   createAnthropicKeyCatalog,
   createAnthropicKeyGateway,
-} from "@/server/models/hosts/anthropic-api.ts";
-import { createGeminiCatalog, createGeminiGateway } from "@/server/models/hosts/google-gemini.ts";
+} from "@/server/capabilities/models/hosts/anthropic-api.ts";
+import {
+  createGeminiCatalog,
+  createGeminiGateway,
+} from "@/server/capabilities/models/hosts/google-gemini.ts";
 import {
   createOpenAIKeyCatalog,
   createOpenAIKeyGateway,
-} from "@/server/models/hosts/openai-api.ts";
+} from "@/server/capabilities/models/hosts/openai-api.ts";
 import {
   createCompatibleCatalog,
   createCompatibleGateway,
-} from "@/server/models/hosts/openai-compatible.ts";
+} from "@/server/capabilities/models/hosts/openai-compatible.ts";
 
 import { modelsStandIn } from "./models.ts";
 

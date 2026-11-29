@@ -3,7 +3,6 @@
     "ALL /*",
     "ALL /api/*",
     "ALL /api/v1/*",
-    "ALL /api/v1/connections/*",
     "DELETE /api/auth/scim/v2/*",
     "DELETE /api/v1/artifacts/:id",
     "DELETE /api/v1/artifacts/:id/groups/:groupId",
@@ -9017,6 +9016,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "signature": {
+          "type": "string"
+        },
+        "redacted": {
+          "type": "string"
         }
       },
       "required": [

@@ -16,12 +16,18 @@ export type { Usage } from "@/shared/usage.ts";
 
 export const textPartSchema = z.object({ type: z.literal("text"), text: z.string() });
 
-// What a model thought before it answered, or the provider's summary of it, and for how long.
+// What a model thought before it answered, or the provider's summary of it, and for how long. A
+// provider that is sent its reasoning back signs each block, kept one part each: its exact text
+// with the signature, or, for reasoning it withheld, its encrypted data with no text.
 export const reasoningPartSchema = z.object({
   type: z.literal("reasoning"),
   text: z.string(),
   durationMs: z.number().int().nonnegative().optional(),
+  signature: z.string().optional(),
+  redacted: z.string().optional(),
 });
+
+export type ReasoningPart = z.infer<typeof reasoningPartSchema>;
 
 // What a reply is made of: its thinking and text, then the images the model gave back, kept as
 // files the thread holds.

@@ -5,7 +5,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { expect, type World, world } from "@/server/testing/contract.ts";
+import { expect, type World, world } from "@/server/app/testing/contract.ts";
 
 async function hooks(w: World, who = w.ada) {
   return (await w.activity(who)).flatMap((item) =>

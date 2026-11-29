@@ -1,0 +1,78 @@
+// The server's subsystems by rank, as ARCHITECTURE.md describes them. A module imports from its own
+// subsystem or a lower rank only. The lint boundaries in vite.config.ts and the architecture test
+// both read this table, so a move changes the paths here and nothing else.
+//
+// Paths are relative to src/server: a folder, or a single file where a folder's files belong to
+// different ranks. The longest path that holds a file names its subsystem. Data only: this file
+// imports nothing, so the config can load it.
+
+export interface Subsystem {
+  name: string;
+  rank: number;
+  // What it does, as ARCHITECTURE.md says it.
+  job: string;
+  paths: string[];
+}
+
+export const subsystems: Subsystem[] = [
+  {
+    name: "platform",
+    rank: 0,
+    job: "storage, transactions, signals, HTTP plumbing",
+    paths: [
+      "platform/db",
+      "platform/kernel",
+      "platform/sync",
+      "platform/http.ts",
+      "platform/identity.ts",
+    ],
+  },
+  {
+    name: "journal",
+    rank: 1,
+    job: "records what happened in a thread",
+    paths: ["journal"],
+  },
+  {
+    name: "tenancy",
+    rank: 2,
+    job: "who and where",
+    paths: ["tenancy"],
+  },
+  {
+    name: "capabilities",
+    rank: 3,
+    job: "what the agent can reach",
+    paths: ["capabilities"],
+  },
+  {
+    name: "policy",
+    rank: 4,
+    job: "every may",
+    paths: ["policy"],
+  },
+  {
+    name: "admission",
+    rank: 5,
+    job: "how work enters and changes threads",
+    paths: ["admission"],
+  },
+  {
+    name: "runtime",
+    rank: 6,
+    job: "doing the work",
+    paths: ["runtime"],
+  },
+  {
+    name: "views",
+    rank: 7,
+    job: "what people see",
+    paths: ["views"],
+  },
+  {
+    name: "app",
+    rank: 8,
+    job: "wiring",
+    paths: ["app"],
+  },
+];

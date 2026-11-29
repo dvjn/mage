@@ -4,7 +4,7 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, rowWords, world } from "@/server/testing/contract.ts";
+import { eventually, expect, rowWords, world } from "@/server/app/testing/contract.ts";
 import type { RowsUpdate } from "@/shared/threads/rows.ts";
 
 const words = (update: Record<string, any>) => (update as RowsUpdate).rows.map(rowWords);

@@ -4,12 +4,12 @@
 
 import { describe, it } from "vite-plus/test";
 
-import type { ThreadBody } from "@/server/testing/workspace.ts";
+import type { ThreadBody } from "@/server/app/testing/workspace.ts";
 import { SAVE_SKILL } from "@/shared/memory.ts";
 import { LOAD_SKILL, type SpaceSkillList } from "@/shared/skills.ts";
 import type { ThreadCommand } from "@/shared/threads/commands.ts";
 
-import { eventually, expect, type World, world } from "@/server/testing/contract.ts";
+import { eventually, expect, type World, world } from "@/server/app/testing/contract.ts";
 
 const NOTES = {
   name: "deploy-notes",

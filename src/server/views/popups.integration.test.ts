@@ -5,7 +5,13 @@
 
 import { describe, it } from "vite-plus/test";
 
-import { eventually, expect, type Person, type World, world } from "@/server/testing/contract.ts";
+import {
+  eventually,
+  expect,
+  type Person,
+  type World,
+  world,
+} from "@/server/app/testing/contract.ts";
 
 type Feed = Awaited<ReturnType<World["feed"]>>;
 type Told = Awaited<ReturnType<Feed["next"]>>;
@@ -17,6 +23,16 @@ const ofThread = (threadId: string) => (item: Told) =>
 async function popped(feed: Feed, threadId: string) {
   const told = await feed.nextThat((item) => ofThread(threadId)(item) && !!item.data.popup);
   return told.data.popup as { tag: string; line: string };
+}
+
+// The pop-up of the reply with the line, past the one of the message it answers: a message and
+// its reply are told in one change or in two, as the beats fall.
+async function poppedReply(feed: Feed, threadId: string, message: string, line: string) {
+  for (;;) {
+    const popup = await popped(feed, threadId);
+    if (popup.line === line) return popup;
+    expect(popup.line).toBe(message);
+  }
 }
 
 // What the feed marks with a pop-up through a few beats.
@@ -42,8 +58,7 @@ describe("a pop-up", () => {
     await w.post(w.ada, "Hello");
     await w.answers(w.threadId, "Hi there.\nMore below.");
     await w.settled();
-    const popup = await popped(grace, w.threadId);
-    expect(popup.line).toBe("Hi there. More below.");
+    const popup = await poppedReply(grace, w.threadId, "Hello", "Hi there. More below.");
     expect(popup.tag).toMatch(new RegExp(`^${w.threadId}:unread:\\d+$`));
     expect(await poppedAfter(alan)).toEqual([]);
 
@@ -51,8 +66,7 @@ describe("a pop-up", () => {
     await w.post(w.ada, "Again");
     await w.answers(w.threadId, "Again.");
     await w.settled();
-    const next = await popped(grace, w.threadId);
-    expect(next.line).toBe("Again.");
+    const next = await poppedReply(grace, w.threadId, "Again", "Again.");
     expect(next.tag).not.toBe(popup.tag);
 
     // A change that leaves what reaches her as it was does not.

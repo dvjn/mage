@@ -2,7 +2,7 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import type { Db } from "@/server/db/db.ts";
+import type { Db } from "@/server/platform/db/index.ts";
 
 import { threadActivitySeen, threadRead } from "./schema.ts";
 

@@ -11,7 +11,7 @@ import {
   type Person,
   type World,
   world,
-} from "@/server/testing/contract.ts";
+} from "@/server/app/testing/contract.ts";
 import type { Page } from "@/shared/paging.ts";
 import type { ThreadListItem, ThreadSidebar } from "@/shared/threads/list.ts";
 
