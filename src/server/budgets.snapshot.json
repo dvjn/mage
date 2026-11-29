@@ -1068,13 +1068,12 @@
   },
   "thread stream event": {
     "counts": {
-      "1": 17,
-      "3": 49
+      "1": 16,
+      "3": 46
     },
     "statements at 3": [
       "activitySeen (views/read-store.ts) × 3",
       "branches (threads/store.ts) < versionsIn (threads/branches.ts) × 3",
-      "children (threads/store.ts) < subagentsOf (views/thread.ts) × 3",
       "eventsWhere (threads/store.ts) × 1",
       "eventsWhere (threads/store.ts) < withContent (queue/queue.ts) × 6",
       "find (spaces/store.ts) < scopes (access/access.ts) × 3",
