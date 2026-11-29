@@ -571,6 +571,34 @@ export interface ToolRules {
   rule: ToolRule;
 }
 
+// Each tool's definition in the toolsets, as people see it, named with its toolset.
+function definitionsOf(sets: Toolset[]): ToolDefinition[] {
+  return sets.flatMap((toolset) =>
+    toolset.tools.map((spec) => ({ ...definitionOf(spec), toolset: toolset.title })),
+  );
+}
+
+function specsOf(sets: Toolset[]) {
+  return sets.flatMap((toolset) => toolset.tools);
+}
+
+// What the person is shown of the space's tools: each tool's definition, and their level for it,
+// whether they may use it without approval.
+export function toolsShown(
+  now: Pick<SpaceTools, "sets" | "rules">,
+  person: Person,
+): { levels: Record<string, ToolLevel>; definitions: ToolDefinition[] } {
+  return {
+    levels: Object.fromEntries(
+      specsOf(now.sets).map((spec) => [
+        spec.name,
+        canUse(person, now.rules(spec.name).rule) ? "run" : "approve",
+      ]),
+    ),
+    definitions: definitionsOf(now.sets),
+  };
+}
+
 function ruleOf(policy: ToolPolicyRecord): Rule {
   return {
     use: policy.use,
@@ -680,16 +708,6 @@ export function createTools(options: ToolsOptions) {
     return (await toolsIn(space)).sets;
   }
 
-  function definitionsOf(sets: Toolset[]): ToolDefinition[] {
-    return sets.flatMap((toolset) =>
-      toolset.tools.map((spec) => ({ ...definitionOf(spec), toolset: toolset.title })),
-    );
-  }
-
-  function specsOf(sets: Toolset[]) {
-    return sets.flatMap((toolset) => toolset.tools);
-  }
-
   // What applies to each tool in the space. The org's tools take the org's policy, or are open
   // when it set none (asking, for a tool that asks by default), with the space's extra rule on
   // top; the space's own take the space's policy, or are open. Off in either is off. A policy that
@@ -731,11 +749,12 @@ export function createTools(options: ToolsOptions) {
 
   // What the space has of tools now, read once for what is asked of them together: its toolsets,
   // what applies to each tool, what orgs and spaces add, and what the toolsets that load read.
-  async function toolsIn(space: Pick<Space, "id" | "orgId">): Promise<SpaceTools> {
+  // `known` reads the org's settings, for a caller that has them already.
+  async function toolsIn(space: Pick<Space, "id" | "orgId">, known?: OrgRead): Promise<SpaceTools> {
     let read: Promise<OrgSettings> | undefined;
-    const org = options.orgSettings
-      ? () => (read ??= options.orgSettings!(space.orgId))
-      : undefined;
+    const org =
+      known ??
+      (options.orgSettings ? () => (read ??= options.orgSettings!(space.orgId)) : undefined);
     const added = await scoped.readIn(space, org);
     const rules = await rulesIn(space, added.forOrgSettings);
     const loaded = new Map<string, unknown>();
@@ -862,9 +881,16 @@ export function createTools(options: ToolsOptions) {
 
   // Calls' states as one reader sees them across a request: each space's tools read once, and the
   // reader as they reach each thread tree read once, a subagent's thread as its starter's. `known`
-  // is how they reach one tree, when already read in its space's org.
-  function callStates(userId: string, known?: { tree: string; via: Access | null }) {
-    const spaces = new Map<string, Promise<CallTools>>();
+  // is how they reach one tree, when already read in its space's org; `loaded`, a space's tools
+  // already read.
+  function callStates(
+    userId: string,
+    known?: { tree: string; via: Access | null },
+    loaded?: { spaceId: string; now: CallTools },
+  ) {
+    const spaces = new Map<string, Promise<CallTools>>(
+      loaded ? [[loaded.spaceId, Promise.resolve(loaded.now)]] : [],
+    );
     const people = new Map<string, Promise<Person>>();
     const toolsOf = (space: Pick<Space, "id" | "orgId">) => {
       const found = spaces.get(space.id) ?? callTools(space);
@@ -1145,12 +1171,14 @@ export function createTools(options: ToolsOptions) {
     callState,
     callStates,
     // The calls' states as the reader of a thread sees them, how they reach its tree already read
-    // when the access rule read it in its space's org.
-    callStatesFor(read: Pick<Reader, "principal" | "space" | "thread" | "via">) {
+    // when the access rule read it in its space's org; the thread's space's tools, when given,
+    // not read again.
+    callStatesFor(read: Pick<Reader, "principal" | "space" | "thread" | "via">, now?: CallTools) {
       const sameOrg = !!read.space && read.principal.orgId === read.space.orgId;
       return callStates(
         read.principal.userId,
         sameOrg ? { tree: read.thread.rootThreadId ?? read.thread.id, via: read.via } : undefined,
+        read.space && now ? { spaceId: read.space.id, now } : undefined,
       );
     },
     callTools,
@@ -1171,8 +1199,8 @@ export function createTools(options: ToolsOptions) {
       return (await (await spec.connection(parsed.data, space))?.(userId)) ?? null;
     },
 
-    // What the person is shown of the space's tools in the thread: each tool's definition, as
-    // `definitions` gives it, and their level for it, whether they may use it without approval.
+    // What the person is shown of the space's tools in the thread, as `toolsShown` says, the
+    // space's tools and the person read once.
     async shownTo(
       userId: string,
       thread: Thread,
@@ -1181,16 +1209,7 @@ export function createTools(options: ToolsOptions) {
       read?: Person,
     ): Promise<{ levels: Record<string, ToolLevel>; definitions: ToolDefinition[] }> {
       const person = read ?? (await personIn(userId, thread, space, via));
-      const { rules, sets } = await toolsIn(space);
-      return {
-        levels: Object.fromEntries(
-          specsOf(sets).map((spec) => [
-            spec.name,
-            canUse(person, rules(spec.name).rule) ? "run" : "approve",
-          ]),
-        ),
-        definitions: definitionsOf(sets),
-      };
+      return toolsShown(await toolsIn(space), person);
     },
 
     // The toolsets of the org, with each tool's definition; a fixed one is always on.
