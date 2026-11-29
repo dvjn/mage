@@ -190,6 +190,7 @@ const folderOf = (at: string) => (isFolder(at) ? at : path.posix.dirname(at).rep
 function subsystemOf(file: string): Subsystem {
   return held.findLast(({ at }) => file === at || file.startsWith(`${at}/`))!.subsystem;
 }
+const holds = (wider: string, at: string) => at === wider || at.startsWith(`${wider}/`);
 // A table path as an import spells it, from anywhere and, when it is inside `folder`, from there.
 function spellings(at: string, folder: string): string[] {
   const glob = isFolder(at) ? `${at}/**` : at;
@@ -200,11 +201,17 @@ function spellings(at: string, folder: string): string[] {
 // matches decides, as the longest table path does: each path is barred if its rank is higher, and
 // let through again if not.
 function rankPattern(subsystem: Subsystem, folder: string, allowed: string[], table: boolean) {
-  const group = held.flatMap(({ at, subsystem: holder }) =>
-    spellings(at, folder).map((glob) => (holder.rank > subsystem.rank ? glob : `!${glob}`)),
-  );
-  // Letting a path through before anything is barred does nothing, so the group starts at a bar.
-  const barred = group.slice(group.findIndex((glob) => !glob.startsWith("!")));
+  // Letting a path through does something only inside a wider path barred before it, and a file
+  // let through for nothing would let it through the folder's own rule as well, so a path of this
+  // rank or lower is named only inside a barred one.
+  const barred = held.flatMap(({ at, subsystem: holder }, index) => {
+    const higher = holder.rank > subsystem.rank;
+    const inBarred = held
+      .slice(0, index)
+      .some((wider) => wider.subsystem.rank > subsystem.rank && holds(wider.at, at));
+    if (!higher && !inBarred) return [];
+    return spellings(at, folder).map((glob) => (higher ? glob : `!${glob}`));
+  });
   const through = [
     ...allowed.flatMap((at) => spellings(at, folder)),
     ...(table ? ["@/server/**/schema.ts", "./schema.ts"] : []),
