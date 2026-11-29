@@ -31,7 +31,7 @@ export const subsystems: Subsystem[] = [
     name: "journal",
     rank: 1,
     job: "records what happened in a thread",
-    paths: ["journal", "threads/parent.ts"],
+    paths: ["journal"],
   },
   {
     name: "tenancy",

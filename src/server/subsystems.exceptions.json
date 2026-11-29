@@ -1,11 +1,5 @@
 {
   "upward": {
-    "journal → tenancy": {
-      "journal/thread/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
-    },
-    "journal → runtime": {
-      "threads/parent.ts": ["subagents/schema.ts"]
-    },
     "tenancy → capabilities": {
       "orgs/directory-store.ts": ["environments/schema.ts"],
       "spaces/store.ts": ["environments/schema.ts"]
@@ -34,12 +28,6 @@
     }
   },
   "cycles": {
-    "journal → tenancy": {
-      "journal/thread/store.ts": ["orgs/schema.ts", "spaces/schema.ts"]
-    },
-    "journal → runtime": {
-      "threads/parent.ts": ["subagents/schema.ts"]
-    },
     "tenancy → capabilities": {
       "orgs/directory-store.ts": ["environments/schema.ts"],
       "spaces/store.ts": ["environments/schema.ts"]

@@ -17,12 +17,11 @@ import { ulid } from "ulid";
 import { NOW } from "@/server/platform/db/columns.ts";
 import type { Db } from "@/server/platform/db/db.ts";
 import { failureSentence } from "@/server/journal/transcripts/failure-text.ts";
-import { orgFormerMember, user, userHandle } from "@/server/orgs/schema.ts";
-import { space } from "@/server/spaces/schema.ts";
 import { previewText } from "@/shared/plain-text.ts";
 import { type EventDataMap, LARGE_RESULT_CHARS } from "@/shared/threads/events.ts";
 import { UNTITLED } from "@/shared/threads/thread.ts";
 
+import type { ThreadJoins } from "./ports.ts";
 import { kept, listedThread, newestFirst, statused, type StatusedRow, windowOf } from "./lists.ts";
 import { thread, threadBranch, threadBranchSource, threadEvent, toolResult } from "./schema.ts";
 import type {
@@ -34,7 +33,6 @@ import type {
   ThreadStore,
   ThreadWriters,
 } from "./types.ts";
-import { parentOf } from "@/server/threads/parent.ts";
 
 // The events a reader is told about: a person's message, a finished reply and a failed run.
 const NOTABLE = ["message", "message.completed", "run.failed"];
@@ -56,35 +54,6 @@ const ofCurrent = ofBranch(
   sql`(select t.current_branch_id from ${thread} t where t.id = ${threadEvent.threadId})`,
 );
 
-const branchColumns = {
-  id: threadBranch.id,
-  threadId: threadBranch.threadId,
-  parentBranchId: threadBranch.parentBranchId,
-  forkSeq: threadBranch.forkSeq,
-  kind: threadBranch.kind,
-  rowId: threadBranch.rowId,
-  groupRowId: threadBranch.groupRowId,
-  createdBy: threadBranch.createdBy,
-  createdByName: user.name,
-  createdAt: threadBranch.createdAt,
-};
-
-const columns = {
-  id: thread.id,
-  spaceId: thread.spaceId,
-  title: thread.title,
-  titleSource: thread.titleSource,
-  model: thread.model,
-  effort: thread.effort,
-  createdBy: thread.createdBy,
-  parentThreadId: parentOf(thread.id),
-  rootThreadId: thread.rootThreadId,
-  currentBranchId: thread.currentBranchId,
-  lastEventSeq: thread.lastEventSeq,
-  createdAt: thread.createdAt,
-  updatedAt: thread.updatedAt,
-};
-
 // The event's data as the log holds it, and what its call gave back when that is too large for
 // the log, to be kept apart.
 function logged(event: NewEvent): { data: NewEvent["data"]; result?: unknown } {
@@ -105,7 +74,7 @@ type EventRow = {
   actorUserId: string | null;
   actorName: string | null;
   actorHandle: string | null;
-  actorRemovedAt: Date | null;
+  actorFormer: boolean;
   data: unknown;
   createdAt: Date;
 };
@@ -115,7 +84,7 @@ function storedOf({
   actorUserId,
   actorName,
   actorHandle,
-  actorRemovedAt,
+  actorFormer,
   ...rest
 }: EventRow): StoredEvent {
   return {
@@ -126,20 +95,45 @@ function storedOf({
         : { kind: "agent" },
     actorName: actorName ?? null,
     actorHandle: actorHandle ?? null,
-    actorFormer: actorRemovedAt !== null,
+    actorFormer,
   } as StoredEvent;
 }
 
-export function createThreadStore(db: Db): ThreadStore {
+// The joins come from above the journal: a subagent's parent, and the people who act in threads.
+export function createThreadStore(db: Db, { parentOf, people }: ThreadJoins): ThreadStore {
+  const branchColumns = {
+    id: threadBranch.id,
+    threadId: threadBranch.threadId,
+    parentBranchId: threadBranch.parentBranchId,
+    forkSeq: threadBranch.forkSeq,
+    kind: threadBranch.kind,
+    rowId: threadBranch.rowId,
+    groupRowId: threadBranch.groupRowId,
+    createdBy: threadBranch.createdBy,
+    createdByName: people.nameOf(threadBranch.createdBy),
+    createdAt: threadBranch.createdAt,
+  };
+
+  const columns = {
+    id: thread.id,
+    spaceId: thread.spaceId,
+    title: thread.title,
+    titleSource: thread.titleSource,
+    model: thread.model,
+    effort: thread.effort,
+    createdBy: thread.createdBy,
+    parentThreadId: parentOf(thread.id),
+    rootThreadId: thread.rootThreadId,
+    currentBranchId: thread.currentBranchId,
+    lastEventSeq: thread.lastEventSeq,
+    createdAt: thread.createdAt,
+    updatedAt: thread.updatedAt,
+  };
+
   async function branchOf(id: string) {
     return (
       ((
-        await db
-          .select(branchColumns)
-          .from(threadBranch)
-          .leftJoin(user, eq(user.id, threadBranch.createdBy))
-          .where(eq(threadBranch.id, id))
-          .limit(1)
+        await db.select(branchColumns).from(threadBranch).where(eq(threadBranch.id, id)).limit(1)
       )[0] as Branch | undefined) ?? null
     );
   }
@@ -159,24 +153,14 @@ export function createThreadStore(db: Db): ThreadStore {
           type: threadEvent.type,
           actorKind: threadEvent.actorKind,
           actorUserId: threadEvent.actorUserId,
-          actorName: user.name,
-          actorHandle: userHandle.handle,
-          actorRemovedAt: orgFormerMember.removedAt,
+          actorName: people.nameOf(threadEvent.actorUserId),
+          actorHandle: people.handleOf(threadEvent.actorUserId),
+          actorFormer: people.formerIn(threadEvent.actorUserId, thread.spaceId),
           data: threadEvent.data,
           createdAt: threadEvent.createdAt,
         })
         .from(threadEvent)
-        .leftJoin(user, eq(user.id, threadEvent.actorUserId))
-        .leftJoin(userHandle, eq(userHandle.userId, threadEvent.actorUserId))
         .innerJoin(thread, eq(thread.id, threadEvent.threadId))
-        .innerJoin(space, eq(space.id, thread.spaceId))
-        .leftJoin(
-          orgFormerMember,
-          and(
-            eq(orgFormerMember.organizationId, space.organizationId),
-            eq(orgFormerMember.userId, threadEvent.actorUserId),
-          ),
-        )
         .where(where)
         .orderBy(order === "asc" ? asc(threadEvent.seq) : desc(threadEvent.seq))
         .limit(limit ?? -1)
@@ -184,18 +168,7 @@ export function createThreadStore(db: Db): ThreadStore {
   }
 
   return {
-    async person(userId) {
-      return (
-        (
-          await db
-            .select({ name: user.name, handle: userHandle.handle })
-            .from(user)
-            .leftJoin(userHandle, eq(userHandle.userId, user.id))
-            .where(eq(user.id, userId))
-            .limit(1)
-        )[0] ?? null
-      );
-    },
+    person: people.person,
 
     // Its root branch takes its id. The thread names the branch before the branch is there, so
     // that link is checked when the transaction ends rather than as the thread is written.
@@ -225,7 +198,6 @@ export function createThreadStore(db: Db): ThreadStore {
       return (await db
         .select(branchColumns)
         .from(threadBranch)
-        .leftJoin(user, eq(user.id, threadBranch.createdBy))
         .where(eq(threadBranch.threadId, threadId))
         .orderBy(asc(threadBranch.createdAt), asc(threadBranch.id))) as Branch[];
     },
@@ -475,22 +447,13 @@ export function createThreadStore(db: Db): ThreadStore {
         .selectDistinctOn([threadEvent.threadId, threadEvent.actorUserId], {
           threadId: threadEvent.threadId,
           userId: threadEvent.actorUserId,
-          name: user.name,
-          removedAt: orgFormerMember.removedAt,
+          name: people.nameOf(threadEvent.actorUserId),
+          former: people.formerIn(threadEvent.actorUserId, thread.spaceId),
           last: threadEvent.seq,
           guest: sql<boolean | null>`(${threadEvent.data}->>'guest')::boolean`,
         })
         .from(threadEvent)
-        .leftJoin(user, eq(user.id, threadEvent.actorUserId))
         .innerJoin(thread, eq(thread.id, threadEvent.threadId))
-        .innerJoin(space, eq(space.id, thread.spaceId))
-        .leftJoin(
-          orgFormerMember,
-          and(
-            eq(orgFormerMember.organizationId, space.organizationId),
-            eq(orgFormerMember.userId, threadEvent.actorUserId),
-          ),
-        )
         .where(
           and(
             inArray(threadEvent.threadId, threadIds),
@@ -502,11 +465,11 @@ export function createThreadStore(db: Db): ThreadStore {
         .orderBy(threadEvent.threadId, threadEvent.actorUserId, desc(threadEvent.seq));
       // Whoever wrote last comes first.
       rows.sort((one, other) => other.last - one.last);
-      for (const { threadId, userId, name, removedAt, guest } of rows) {
+      for (const { threadId, userId, name, former, guest } of rows) {
         if (!userId) continue;
         writers.set(threadId, [
           ...(writers.get(threadId) ?? []),
-          { userId, name, former: removedAt !== null, guest: !!guest },
+          { userId, name, former, guest: !!guest },
         ]);
       }
       return writers;
@@ -633,6 +596,7 @@ export function createThreadStore(db: Db): ThreadStore {
       const branch = branchId ?? current;
       const message = event.type === "message" || event.type === "message.completed";
       const notified = notify?.(sql`e.seq`);
+      const actorUserId = sql.raw("e.actor_user_id");
       // One statement, so it is atomic without a transaction of its own and answers the row it
       // wrote, with who wrote it, instead of reading it back.
       const row = (
@@ -658,16 +622,11 @@ export function createThreadStore(db: Db): ThreadStore {
           )${result !== undefined ? sql`, r as (insert into ${toolResult} (${col(toolResult.eventId)}, ${col(toolResult.value)}) select e.id, ${JSON.stringify(result)}::json from e)` : sql``}
           select e.id, e.thread_id as "threadId", e.branch_id as "branchId", e.seq, e.type,
                  e.actor_kind as "actorKind", e.actor_user_id as "actorUserId",
-                 ${user.name} as "actorName", ${userHandle.handle} as "actorHandle",
-                 ${orgFormerMember.removedAt} as "actorRemovedAt", e.data, e.created_at as "createdAt"
+                 ${people.nameOf(actorUserId)} as "actorName", ${people.handleOf(actorUserId)} as "actorHandle",
+                 ${people.formerIn(actorUserId, sql.raw("t.space_id"))} as "actorFormer", e.data, e.created_at as "createdAt"
                  ${notified ? sql`, ${notified} as notified` : sql``}
             from e
-            join t on true
-            join ${space} on ${space.id} = t.space_id
-            left join ${user} on ${user.id} = e.actor_user_id
-            left join ${userHandle} on ${userHandle.userId} = e.actor_user_id
-            left join ${orgFormerMember} on ${orgFormerMember.organizationId} = ${space.organizationId}
-                  and ${orgFormerMember.userId} = e.actor_user_id`)
+            join t on true`)
       ).rows[0];
       if (!row) throw new Error(`thread ${threadId} not found`);
       const { notified: _, ...stored } = row as EventRow & { notified?: unknown };
@@ -675,7 +634,6 @@ export function createThreadStore(db: Db): ThreadStore {
         ...stored,
         data: typeof row.data === "string" ? JSON.parse(row.data) : row.data,
         createdAt: new Date(row.createdAt),
-        actorRemovedAt: row.actorRemovedAt === null ? null : new Date(row.actorRemovedAt),
       });
     },
 

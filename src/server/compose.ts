@@ -18,6 +18,7 @@ import { createQueueStore } from "@/server/queue/store.ts";
 import { createPosts, type PostListener } from "@/server/queue/posts.ts";
 import { createTasks } from "@/server/tasks/tasks.ts";
 import { createTaskStore } from "@/server/tasks/store.ts";
+import { parentOf } from "@/server/subagents/parent.ts";
 import { createSubagentStore } from "@/server/subagents/store.ts";
 import { createSubagents } from "@/server/subagents/subagents.ts";
 import { createOAuthAttempts } from "@/server/oauth/attempts.ts";
@@ -87,6 +88,7 @@ import { createAuth, createIdentity } from "@/server/orgs/auth.ts";
 import { createDirectory } from "@/server/orgs/directory-store.ts";
 import { createGroups } from "@/server/orgs/groups.ts";
 import { createOrgInviteStore } from "@/server/orgs/invite-store.ts";
+import { createPeople } from "@/server/orgs/people.ts";
 import { createOrgs } from "@/server/orgs/service.ts";
 import { createOrgSettingStore } from "@/server/orgs/setting-store.ts";
 import { createGitReader } from "@/server/skills/git.ts";
@@ -261,7 +263,7 @@ export function compose(deps: ComposeDeps) {
     logger,
   });
   const spaceStore = createSpaceStore(db);
-  const threadStore = createThreadStore(db);
+  const threadStore = createThreadStore(db, { parentOf, people: createPeople(db) });
   const settingStore = createOrgSettingStore(db);
   // Where files people attach are kept, when there is storage for them.
   const configured =
@@ -318,7 +320,7 @@ export function compose(deps: ComposeDeps) {
     hooks,
     attaching: storage !== null,
   });
-  const guestStore = createGuestStore(db);
+  const guestStore = createGuestStore(db, parentOf);
   const readStore = createThreadReadStore(db);
   const followStore = createThreadFollowStore(db);
   const access = createAccess({

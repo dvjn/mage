@@ -9,6 +9,7 @@ import {
   kept,
   listedThread,
   newestFirst,
+  type ParentOf,
   statused,
   type StatusedRow,
   windowOf,
@@ -26,7 +27,6 @@ import type {
   ThreadGuest,
   ThreadInvite,
 } from "./service.ts";
-import { parentOf } from "@/server/threads/parent.ts";
 
 const guestColumns = {
   threadId: threadGuest.threadId,
@@ -61,22 +61,6 @@ const inviteColumns = {
   acceptedBy: threadInvite.acceptedBy,
   acceptedAt: threadInvite.acceptedAt,
   revokedAt: threadInvite.revokedAt,
-};
-
-const threadColumns = {
-  id: thread.id,
-  spaceId: thread.spaceId,
-  title: thread.title,
-  titleSource: thread.titleSource,
-  model: thread.model,
-  effort: thread.effort,
-  createdBy: thread.createdBy,
-  parentThreadId: parentOf(thread.id),
-  rootThreadId: thread.rootThreadId,
-  currentBranchId: sql<string>`coalesce(${thread.currentBranchId}, ${thread.id})`,
-  lastEventSeq: thread.lastEventSeq,
-  createdAt: thread.createdAt,
-  updatedAt: thread.updatedAt,
 };
 
 // A guest row whose access has not ended at `now`.
@@ -165,7 +149,24 @@ interface SharedRow extends StatusedRow {
   access_until: number | null;
 }
 
-export function createGuestStore(db: Db): GuestStore {
+// A thread's parent is read from above tenancy, through the subagents' `parentOf`.
+export function createGuestStore(db: Db, parentOf: ParentOf): GuestStore {
+  const threadColumns = {
+    id: thread.id,
+    spaceId: thread.spaceId,
+    title: thread.title,
+    titleSource: thread.titleSource,
+    model: thread.model,
+    effort: thread.effort,
+    createdBy: thread.createdBy,
+    parentThreadId: parentOf(thread.id),
+    rootThreadId: thread.rootThreadId,
+    currentBranchId: sql<string>`coalesce(${thread.currentBranchId}, ${thread.id})`,
+    lastEventSeq: thread.lastEventSeq,
+    createdAt: thread.createdAt,
+    updatedAt: thread.updatedAt,
+  };
+
   // The thread stamped as changed by the database's clock in the same statement that shares it,
   // so the list feed, which asks by that stamp, finds it for whoever it now reaches.
   const touched = (threadId: string) =>

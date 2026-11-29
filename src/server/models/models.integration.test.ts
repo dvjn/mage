@@ -31,6 +31,8 @@ import type { Spaces } from "@/server/spaces/service.ts";
 import { createSpaceStore } from "@/server/spaces/store.ts";
 import type { Threads } from "@/server/threads/threads.ts";
 import { createThreadStore } from "@/server/journal/thread/index.ts";
+import { createPeople } from "@/server/orgs/people.ts";
+import { parentOf } from "@/server/subagents/parent.ts";
 import { HOST_IDS, type HostId } from "@/shared/hosts.ts";
 import { replyCandidates } from "@/shared/models.ts";
 import { FIRST_SPACE_NAME } from "@/shared/spaces.ts";
@@ -1680,7 +1682,11 @@ describe("turning models on and off", () => {
         .limit(1)
     )[0];
     await db.update(schema.space).set({ defaultModel: old });
-    await createThreadStore(db).create({ spaceId: space!.id, model: old, createdBy: owner.userId });
+    await createThreadStore(db, { parentOf, people: createPeople(db) }).create({
+      spaceId: space!.id,
+      model: old,
+      createdBy: owner.userId,
+    });
     const turn = (enabled: boolean) =>
       api("PATCH", `/connections/${owner.anthropicId}/models`, owner.cookie, {
         set: { ids: ["claude-old"], enabled },
