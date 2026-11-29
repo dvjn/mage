@@ -29,6 +29,7 @@ import { createExecution, type Execution } from "@/server/execution/execution.ts
 import type { RunWorkerOptions } from "@/server/execution/worker.ts";
 import { createAgentViews } from "@/server/execution/agent-view.ts";
 import { createSystemTools } from "@/server/execution/system-tools.ts";
+import { summarise } from "@/server/execution/compaction.ts";
 import {
   authority,
   createToolPolicies,
@@ -814,6 +815,7 @@ export function compose(deps: ComposeDeps) {
     calls,
     files,
     ask,
+    summarise,
   });
   // What readers are shown: built from the systems above, and read by routes alone.
   const needs = createNeeds({ calls });

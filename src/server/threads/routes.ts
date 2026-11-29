@@ -5,8 +5,6 @@ import type { Logger } from "@/server/platform/kernel/logger.ts";
 import type { ThreadAccess } from "@/server/policy/access/index.ts";
 import type { Queue } from "@/server/queue/queue.ts";
 import type { Posts } from "@/server/queue/posts.ts";
-import type { Execution } from "@/server/execution/execution.ts";
-import type { Subagents } from "@/server/subagents/subagents.ts";
 import { type ApiEnv, signedIn, jsonBody } from "@/server/platform/http.ts";
 import {
   messageInputSchema,
@@ -27,6 +25,7 @@ import {
 import type { Asides } from "./asides.ts";
 import type { Branches } from "./branches.ts";
 import type { Commands } from "./commands.ts";
+import type { RunControl, SubagentReturn } from "./ports.ts";
 import { COMMAND_FILES, type Threads } from "./threads.ts";
 import type { Asking } from "@/server/journal/thread/index.ts";
 
@@ -89,11 +88,11 @@ export function threadRoutes(options: {
   access?: Pick<ThreadAccess, "require">;
   queue?: Pick<Queue, "change" | "withdraw">;
   posts?: Pick<Posts, "message" | "command">;
-  execution?: Pick<Execution, "stopBy" | "retry">;
+  execution?: Pick<RunControl, "stopBy" | "retry">;
   branches?: Pick<Branches, "act" | "branchOf">;
   asides?: Pick<Asides, "of" | "ask" | "followUp" | "stop">;
   commands?: Pick<Commands, "inThread" | "inSpace">;
-  subagents?: Pick<Subagents, "unarchive">;
+  subagents?: SubagentReturn;
   logger?: Logger;
   heartbeatMs?: number;
   shutdown?: AbortSignal;

@@ -1,10 +1,7 @@
 {
   "upward": {
     "admission → runtime": {
-      "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"],
-      "threads/branches.ts": ["execution/execution.ts"],
-      "threads/routes.ts": ["execution/execution.ts", "subagents/subagents.ts"],
-      "threads/threads.ts": ["calls/calls.ts", "execution/compaction.ts", "execution/execution.ts"]
+      "queue/store.ts": ["execution/schema.ts", "subagents/schema.ts"]
     }
   },
   "cycles": {}

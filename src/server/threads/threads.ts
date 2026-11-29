@@ -4,8 +4,6 @@
 // of a branch, copied or summarised. What a call gave back that its row left out is read here too.
 
 import { someAsync } from "@/server/platform/kernel/async.ts";
-import { summarise } from "@/server/execution/compaction.ts";
-import type { RunReads } from "@/server/execution/execution.ts";
 import { silentChange } from "@/server/journal/notices/index.ts";
 import type { Posts } from "@/server/queue/posts.ts";
 import type { Files } from "@/server/capabilities/files/index.ts";
@@ -18,12 +16,12 @@ import type { Principal } from "@/server/platform/identity.ts";
 import type { Spaces } from "@/server/tenancy/spaces/index.ts";
 import type { ThreadAccess, ThreadAction } from "@/server/policy/access/index.ts";
 import type { CommandInput } from "@/shared/threads/commands.ts";
-import type { Calls } from "@/server/calls/calls.ts";
 import { type Change, fileIdsOf } from "@/shared/threads/events.ts";
 import { type Effort, UNTITLED, type ThreadSummary } from "@/shared/threads/thread.ts";
 
 import type { ThreadAsk } from "./asides.ts";
 import type { Branches } from "./branches.ts";
+import type { ActiveRuns, CopiedCalls, Summarise } from "./ports.ts";
 import type { NewEvent, StoredEvent, Thread, ThreadStore } from "@/server/journal/thread/index.ts";
 import {
   cutThrough,
@@ -37,7 +35,7 @@ export interface ThreadsOptions {
   spaces: Spaces;
   access: Pick<ThreadAccess, "can" | "require">;
   threads: ThreadStore;
-  runs: Pick<RunReads, "active">;
+  runs: ActiveRuns;
   models: Pick<Models, "defaults" | "requireModel" | "aliasOf">;
   log: ThreadLog;
   signals: Signals;
@@ -49,13 +47,15 @@ export interface ThreadsOptions {
   branches: Pick<Branches, "branchIn" | "abilitiesIn">;
   transcripts: Pick<Transcripts, "of">;
   // The tool calls of a thread copied, when kept.
-  calls?: Pick<Calls, "fromLog">;
+  calls?: CopiedCalls;
   // The files a thread copied holds with it.
   files?: Pick<Files, "link">;
   // The thread's model, opened, and what its next call would send were the branch to end at the
   // row, or at its last; for asking from outside its runs. Threads are not started from summaries
   // without it.
   ask?: ThreadAsk;
+  // What writes the summary a thread starts from.
+  summarise: Summarise;
 }
 
 export type Threads = ReturnType<typeof createThreads>;
@@ -389,7 +389,7 @@ export function createThreads(options: ThreadsOptions) {
       }
       if (!options.ask) throw new ServiceError(409, "Summaries can't be written here");
       const asked = await options.ask(id, from, input.rowId);
-      const written = await summarise({
+      const written = await options.summarise({
         threadId: id,
         rows: asked.rows,
         model: asked.model,
